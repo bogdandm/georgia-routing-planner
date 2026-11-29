@@ -1,5 +1,5 @@
 import { I18nProvider } from '@lingui/react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -157,5 +157,28 @@ describe('AcquisitionCalendar', () => {
     expect(
       screen.getByRole('button', { name: 'Next acquisition year' }),
     ).toBeDisabled();
+  });
+
+  it('starts weeks on Monday and places a Sunday month start in the last column', () => {
+    // 1 March 2026 was a Sunday.
+    renderCalendar('2026-03');
+
+    const grid = within(screen.getByRole('grid', { name: 'March 2026' }));
+    expect(grid.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    // The first two weeks: six leading blanks, the Sunday 1st, then Monday 2nd to 8th.
+    expect(
+      grid
+        .getAllByRole('gridcell', { hidden: true })
+        .slice(0, 14)
+        .map((cell) => cell.textContent),
+    ).toEqual(['', '', '', '', '', '', '1', '2', '3', '4', '5', '6', '7', '8']);
   });
 });

@@ -57,9 +57,9 @@ function createCalendarLabels(locale: string) {
     timeZone: 'UTC',
   });
   return {
-    // The grid starts on Sunday; 7 January 2024 was a Sunday.
+    // The grid starts on Monday in every locale; 1 January 2024 was a Monday.
     weekDays: Array.from({ length: 7 }, (_value, weekday) =>
-      weekdayFormatter.format(Date.UTC(2024, 0, 7 + weekday)),
+      weekdayFormatter.format(Date.UTC(2024, 0, 1 + weekday)),
     ),
     monthNames: Array.from({ length: 12 }, (_value, month) =>
       monthNameFormatter.format(Date.UTC(2020, month, 1)),
@@ -167,7 +167,8 @@ export function AcquisitionCalendar({
     { length: maximumYear - minimumYear + 1 },
     (_value, index) => maximumYear - index,
   );
-  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  // Monday-first column of the 1st: `getUTCDay()` counts from Sunday (0).
+  const firstWeekday = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const calendarCellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
   const cells = Array.from({ length: calendarCellCount }, (_value, index) => {

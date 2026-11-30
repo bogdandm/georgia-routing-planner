@@ -238,7 +238,7 @@ sequenceDiagram
   else
     Worker->>DEM: 3×3 mosaics at z, z−2, z−4 (cached tiles skipped)
     Worker->>Worker: single GPU queue; its head waits until the camera settles
-    Worker->>Worker: WebGL2 visibility and shade passes, readback copy, fence wait
+    Worker->>Worker: WebGL2 visibility and shade passes, fence wait, readback
     Worker-->>Provider: ImageBitmap colored from the mask (transferred)
   end
   Provider-->>Map: raster tile data
@@ -371,11 +371,12 @@ level), or, once the Sun is below the sea-level horizon, how far twilight has fa
 toward the night elevation.
 
 The shade target is RGBA32F: weighted direct energy, weighted sky energy (including
-night overhead), sunlight code, and 1. Right after the shade pass the worker copies it
-into a pixel-pack buffer on the GPU, so the fence also covers that copy; after the fence
-it reads FLOAT pixels into two float32 energy planes plus a 128 × 128 byte grid of
-sunlight codes. Neither source is clipped, compressed, tone mapped, nor converted to
-0–255 colors. The CPU flat-ground path produces the same separated representation,
+night overhead), sunlight code, and 1. After the fence the worker reads it with a plain
+`readPixels`: Chrome never served a fenced pixel-pack buffer from its fast readback copy
+in the worker, so that buffer only added a GPU copy and a console warning per tile. The
+FLOAT pixels become two float32 energy planes plus a 128 × 128 byte grid of sunlight
+codes. Neither source is clipped, compressed, tone mapped, nor converted to 0–255
+colors. The CPU flat-ground path produces the same separated representation,
 interpolating each energy independently.
 
 `createShadeColorizer` precomputes six linear source-color coefficients for each of 256

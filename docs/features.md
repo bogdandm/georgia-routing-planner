@@ -1254,10 +1254,10 @@ The sun-shadow variant runs the same phases with shadows on, then times shadow u
 over two fixed Caucasus scenes (first view, ten minutes later, and back) and an orbit.
 Each update reports the shadow tiles computed and taken from the cache, and per stage
 the tile count, total, and maximum time: the worker's GPU queue wait, the wait there for
-a camera move to end, DEM mosaic assembly, sky view, visibility, and shade passes and
-the readback copy (GPU time from WebGL timer queries, absent without them), the GPU
-fence wait, the CPU readback, mask compression or expansion, flat-ground drafts,
-coloring, and `createImageBitmap`.
+a camera move to end, DEM mosaic assembly, sky view, visibility, and shade passes (GPU
+time from WebGL timer queries, absent without them), the GPU fence wait, the CPU
+readback, mask compression or expansion, flat-ground drafts, coloring, and
+`createImageBitmap`.
 
 ## Configuration
 

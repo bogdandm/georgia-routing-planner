@@ -188,8 +188,7 @@
     "archiveUrlTemplate": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles",
     "sourceLayers": {
       "water": "water",
-      "land": "land",
-      "infrastructure": "infrastructure"
+      "land": "land"
     },
     "attribution": "<a href=\"https://docs.overturemaps.org/attribution/\" target=\"_blank\">Overture Maps Foundation</a>"
   },

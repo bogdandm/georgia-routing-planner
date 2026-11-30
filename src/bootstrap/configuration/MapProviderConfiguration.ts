@@ -145,8 +145,8 @@ const defaultSovietTopographicMap = {
 };
 
 /**
- * Overture Maps base theme as PMTiles: OSM springs, waterfalls, cave entrances, and
- * defensive towers as points, which OpenMapTiles and Shortbread omit. Only the latest
+ * Overture Maps base theme as PMTiles: OSM springs, waterfalls, and cave entrances as
+ * points, which OpenMapTiles and Shortbread omit. Only the latest
  * releases stay online, so the archive URL is completed with the catalog's `latest`.
  */
 const defaultPointFeatures = {
@@ -158,7 +158,6 @@ const defaultPointFeatures = {
   sourceLayers: {
     water: 'water',
     land: 'land',
-    infrastructure: 'infrastructure',
   },
   // Overture's ODbL credit is "© OpenStreetMap contributors, Overture Maps Foundation";
   // the OSM half is already credited by the detail vector source.
@@ -283,7 +282,6 @@ const pointFeaturesSchema = z
       .object({
         water: z.string().min(1),
         land: z.string().min(1),
-        infrastructure: z.string().min(1),
       })
       .strict(),
     attribution: safeAttributionSchema,
@@ -559,7 +557,6 @@ interface MapProviderConfigurationInput {
     readonly sourceLayers: {
       readonly water: string;
       readonly land: string;
-      readonly infrastructure: string;
     };
     readonly attribution: string;
   };

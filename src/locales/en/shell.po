@@ -1348,10 +1348,10 @@ msgstr "Row {row} grade, %"
 msgid "Row {row} speed, km/h"
 msgstr "Row {row} speed, km/h"
 
-#. js-lingui-id: GEfUdt
+#. js-lingui-id: 2mX_wb
 #: src/presentation/shell/MapLegend.tsx
-msgid "Ruins or defensive tower"
-msgstr "Ruins or defensive tower"
+msgid "Ruins"
+msgstr "Ruins"
 
 #. js-lingui-id: pDVOHm
 #: src/presentation/shell/OnboardingTour.tsx

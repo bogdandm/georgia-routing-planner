@@ -213,9 +213,9 @@ the terrain backend to `maplibre-contour`; `SatelliteCogTileProvider` registers 
 `georgia-satellite-cog` protocol; `MapLibreTerrainShadowTileProvider` registers the
 `terrain-shadow` protocol; `MapLibrePointFeaturesProtocol`, created by the composition
 root before any map, registers the `pmtiles` protocol for Overture springs, waterfalls,
-caves, and defensive towers. `SunShadowControl.tsx` renders the rail button and its
-panel; `TerrainLightingTuningPanel.tsx` renders the temporary lighting tuning panel
-below the rail. Runtime behavior is described in [runtime-flows.md](runtime-flows.md).
+and caves. `SunShadowControl.tsx` renders the rail button and its panel;
+`TerrainLightingTuningPanel.tsx` renders the temporary lighting tuning panel below the
+rail. Runtime behavior is described in [runtime-flows.md](runtime-flows.md).
 
 The solar and shadow model is independent of MapLibre and reusable for other terrain
 analysis, such as classifying track points as sunlit or shaded:

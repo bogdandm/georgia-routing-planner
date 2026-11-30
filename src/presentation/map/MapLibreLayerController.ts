@@ -418,7 +418,6 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.hikingPois]: ['icon-opacity'],
   [mapLayerIds.waterPoints]: ['icon-opacity', 'text-opacity'],
   [mapLayerIds.caves]: ['icon-opacity', 'text-opacity'],
-  [mapLayerIds.defensiveTowers]: ['icon-opacity', 'text-opacity'],
   [mapLayerIds.hikingPoiLabels]: ['text-opacity'],
   [mapLayerIds.peaks]: ['circle-opacity', 'circle-stroke-opacity'],
   [mapLayerIds.mountainPasses]: ['icon-opacity'],
@@ -741,7 +740,6 @@ const logicalNativeLayerGroups: Readonly<
   'places-and-pois': [
     mapLayerIds.hikingPois,
     mapLayerIds.hikingPoiLabels,
-    mapLayerIds.defensiveTowers,
     mapLayerIds.peaks,
     mapLayerIds.mountainPasses,
     mapLayerIds.peakLabels,

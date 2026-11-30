@@ -1254,19 +1254,6 @@ function createBasemapLayers(
       basemapImageIds.cave,
       mapVisualPalette.text.primary,
     ),
-    // Defensive towers (Svaneti, Tusheti, Khevsureti) share the ruins sign.
-    overturePointLayer(
-      mapLayerIds.defensiveTowers,
-      pointFeatureSourceLayers.infrastructure,
-      [
-        'all',
-        ['==', ['geometry-type'], 'Point'],
-        ['==', ['get', 'subtype'], 'tower'],
-        ['==', ['get', 'class'], 'defensive'],
-      ],
-      basemapImageIds.ruins,
-      mapVisualPalette.text.primary,
-    ),
     {
       id: mapLayerIds.hikingPoiLabels,
       type: 'symbol',

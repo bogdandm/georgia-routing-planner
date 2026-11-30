@@ -10,7 +10,7 @@ const configuration = {
   label: 'Overture Maps',
   releaseCatalogUrl: 'https://catalog.test/catalog.json',
   archiveUrlTemplate: 'https://archive.test/tiles/{release}/base.pmtiles',
-  sourceLayers: { water: 'water', land: 'land', infrastructure: 'infrastructure' },
+  sourceLayers: { water: 'water', land: 'land' },
   attribution: 'Overture Maps Foundation',
 } as const;
 

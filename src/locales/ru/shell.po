@@ -1348,10 +1348,10 @@ msgstr "Строка {row}: уклон, %"
 msgid "Row {row} speed, km/h"
 msgstr "Строка {row}: скорость, км/ч"
 
-#. js-lingui-id: GEfUdt
+#. js-lingui-id: 2mX_wb
 #: src/presentation/shell/MapLegend.tsx
-msgid "Ruins or defensive tower"
-msgstr "Руины или сторожевая башня"
+msgid "Ruins"
+msgstr "Руины"
 
 #. js-lingui-id: pDVOHm
 #: src/presentation/shell/OnboardingTour.tsx

@@ -177,7 +177,6 @@ export const mapLayerIds = {
   hikingPois: 'basemap-hiking-pois',
   waterPoints: 'basemap-water-points',
   caves: 'basemap-caves',
-  defensiveTowers: 'basemap-defensive-towers',
   hikingPoiLabels: 'basemap-hiking-poi-labels',
   peaks: 'basemap-peaks',
   mountainPasses: 'basemap-mountain-passes',

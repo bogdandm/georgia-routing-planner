@@ -211,10 +211,6 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
-    [mapLayerIds.defensiveTowers]: {
-      'text-opacity': 1,
-      'text-halo-color': mapVisualPalette.text.haloVector,
-    },
     [mapLayerIds.peakLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
@@ -295,10 +291,6 @@ export const mapVisualModePaint = {
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },
     [mapLayerIds.caves]: {
-      'text-opacity': 1,
-      'text-halo-color': mapVisualPalette.text.haloSatellite,
-    },
-    [mapLayerIds.defensiveTowers]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },

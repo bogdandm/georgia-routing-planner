@@ -82,12 +82,15 @@ drawn. OpenMapTiles puts hiking and historic POIs only in z14 tiles (its z12–1
 layer carries only stations and large campuses), so these icons appear from map zoom 14
 whatever the style's `minzoom`. Cliffs follow the OSM convention that the lower side
 lies to the right of the way, so the teeth point downhill as on Soviet GOST topographic
-maps. Neither source carries springs (`natural=spring`), waterfalls, cave entrances, or
-defensive towers, which come from Overture (below), nor trail difficulty or path
-visibility, and both start paths and tracks at z12–13. Lift gates (`barrier=lift_gate`)
-are in the `poi` layer but not drawn: Tbilisi and Batumi carry 550–720 of them in nine
-z14 tiles from parking lots and yards against one or two in a mountain area, and a style
-filter cannot tell a city barrier from one on a mountain track.
+maps. Neither source carries springs (`natural=spring`), waterfalls, or cave entrances,
+which come from Overture (below), nor trail difficulty or path visibility, and both
+start paths and tracks at z12–13. Defensive towers are not drawn: OSM maps most of them
+(the Ushguli towers included) as buildings with `tower:type=defensive`, a tag no tile
+source here keeps on buildings; Overture's `infrastructure` points cover only the few
+mapped as nodes. Lift gates (`barrier=lift_gate`) are in the `poi` layer but not drawn:
+Tbilisi and Batumi carry 550–720 of them in nine z14 tiles from parking lots and yards
+against one or two in a mountain area, and a style filter cannot tell a city barrier
+from one on a mountain track.
 
 Land cover carries sparse GOST signs over its fill from z10: OpenFreeMap `landcover`
 everywhere plus Shortbread `land` from z12, which adds small areas OpenFreeMap omits.
@@ -133,20 +136,18 @@ map-first surface (`MapWorkspace.tsx`). OpenFreeMap's
 OpenStreetMap credit. The OpenMapTiles schema is CC-BY, its implementation BSD; OSM data
 is ODbL.
 
-## Springs, waterfalls, caves, and towers: Overture Maps base theme
+## Springs, waterfalls, and caves: Overture Maps base theme
 
 The [Overture Maps](https://docs.overturemaps.org/guides/base) base theme is read as a
 PMTiles archive at
 `https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles`
 (z0–13, overzoomed above): anonymous HTTPS with byte ranges and
 `access-control-allow-origin: *`. Its layers are OSM-derived and carry points that both
-basemaps drop. The style draws, from z12 with their own icons and from z13 with their
-names:
+basemaps drop. Under Natural features, the style draws, from z12 with their own icons
+and from z13 with their names:
 
-- `water`: `class` `spring`, `hot_spring`, and `waterfall`, under Natural features;
-- `land`: `class` `cave_entrance`, under Natural features;
-- `infrastructure`: `subtype` `tower` with `class` `defensive` (Svan, Tusheti, and
-  Khevsur towers) with the ruins sign, under Places and POIs.
+- `water`: `class` `spring`, `hot_spring`, and `waterfall`;
+- `land`: `class` `cave_entrance`.
 
 Overture stores names as a JSON string (`names`) that style expressions cannot parse, so
 the label cuts the English common name out of that text and otherwise romanizes the

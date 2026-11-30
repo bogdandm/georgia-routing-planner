@@ -231,7 +231,7 @@ const legendGroups: readonly {
         symbol: { kind: 'icon', image: basemapImageIds.castle },
       },
       {
-        label: msg`Ruins or defensive tower`,
+        label: msg`Ruins`,
         symbol: { kind: 'icon', image: basemapImageIds.ruins },
       },
       {

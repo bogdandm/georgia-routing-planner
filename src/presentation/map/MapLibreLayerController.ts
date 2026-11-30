@@ -374,10 +374,11 @@ function isSatelliteBasemapSourceId(
 }
 
 /**
- * Fill and line layers take the OSM overlay opacity as layer opacity, so overlapping
- * features of one layer (road junctions, nested reserves) do not darken where alpha
- * would accumulate. MapLibre then draws each such layer through an offscreen pass, which
- * it skips at opacity 1. Symbols and circles have no layer opacity.
+ * Fill and line layers take the OSM overlay opacity as layer opacity, multiplied by the
+ * mode's layer opacity, so overlapping features of one layer (road junctions, nested
+ * reserves) do not darken where alpha would accumulate. MapLibre draws each such layer
+ * through an offscreen pass, which it skips at layer opacity 1. Symbols and circles have
+ * no layer opacity.
  */
 const openStreetMapOpacityProperties = {
   [mapLayerIds.landcover]: ['fill-layer-opacity'],
@@ -430,9 +431,8 @@ type MapVisualModePaintProperty = (typeof mapVisualModePaintPropertyNames)[numbe
 
 /**
  * Paint the OSM overlay opacity writes in a visual mode: over imagery it scales each
- * reference layer, either as layer opacity on top of the mode's per-feature opacity or,
- * for symbols and circles, multiplied into it. On the vector map every layer keeps its
- * mode opacity.
+ * reference layer's mode opacity (layer opacity for fills and lines, per-feature opacity
+ * for symbols and circles). On the vector map every layer keeps its mode opacity.
  */
 export function openStreetMapOpacityPaint(
   mode: MapVisualMode,

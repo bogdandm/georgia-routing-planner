@@ -755,7 +755,7 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.waterways,
       filter: ['==', ['get', 'intermittent'], 1],
-      layout: { 'line-join': 'round' },
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': waterwayColor,
         'line-dasharray': [4, 3],
@@ -779,11 +779,16 @@ function createBasemapLayers(
     },
     {
       // Shorelines replace the water fill over imagery, which already shows the water.
+      // OpenMapTiles splits ocean polygons into a grid, so their rings are not coastlines.
       id: mapLayerIds.waterOutlines,
       type: 'line',
       source,
       'source-layer': sourceLayers.water,
-      filter: ['!=', ['get', 'intermittent'], 1],
+      filter: [
+        'all',
+        ['!=', ['get', 'intermittent'], 1],
+        ['!=', ['get', 'class'], 'ocean'],
+      ],
       paint: {
         'line-color': mapVisualPalette.water.line,
         'line-width': waterOutlineWidth,

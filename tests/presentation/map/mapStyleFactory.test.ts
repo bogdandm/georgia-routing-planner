@@ -1052,11 +1052,11 @@ describe('createSatelliteCompareMapStyle', () => {
     );
     expect(layer(style, mapLayerIds.roads)).toHaveProperty(
       ['paint', 'line-opacity'],
-      0.96,
+      1,
     );
     expect(layer(style, mapLayerIds.roads)).toHaveProperty(
       ['paint', 'line-layer-opacity'],
-      0.5,
+      0.48,
     );
     expect(layer(style, mapLayerIds.placeLabels)).toHaveProperty(
       ['paint', 'text-opacity'],

@@ -3,10 +3,7 @@ import type { MarkerColorKey, MarkerIconKey } from '@/domain/markers/savedMarker
 export const mapSourceIds = {
   basemapVector: 'basemap-vector',
   basemapDetailVector: 'basemap-detail-vector',
-  /** 3D terrain only; MapLibre loads a terrain source one zoom level coarser. */
   terrainDem: 'terrain-dem',
-  /** Same provider DEM for the relief layer, so 3D does not coarsen the shading. */
-  terrainReliefDem: 'terrain-relief-dem',
   terrainContours: 'terrain-contours',
   terrainSunShadow: 'terrain-sun-shadow',
   weatherClouds: 'weather-clouds',

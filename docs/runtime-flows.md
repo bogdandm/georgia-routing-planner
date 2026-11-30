@@ -190,13 +190,11 @@ freeze them at the previous value, leaving land-cover fills over imagery after a
 to satellite, or missing after a switch back, until the camera moves. Changing the
 contour interval updates the existing vector source's tiles without touching the camera.
 
-The `terrain-relief-dem` and `terrain-dem` raster-dem sources point at the provider URL,
-so MapLibre fetches, caches, and decodes relief and 3D terrain tiles on its own workers;
-each has its own source because a terrain source loads one zoom level coarser. Contours
-use a separate `maplibre-contour` protocol: MapLibre abort signals flow through it, the
-worker channel, and the library's shared fetch, parsed-DEM, and contour caches, where
-each consumer cancels independently and the producer aborts when the last one releases
-it.
+The `terrain-dem` raster-dem source points at the provider URL, so MapLibre fetches,
+caches, and decodes relief and 3D terrain tiles on its own workers. Contours use a
+separate `maplibre-contour` protocol: MapLibre abort signals flow through it, the worker
+channel, and the library's shared fetch, parsed-DEM, and contour caches, where each
+consumer cancels independently and the producer aborts when the last one releases it.
 
 One module worker owns provider DEM fetches for contours, `createImageBitmap` decoding,
 parsed DEM data, and contour generation. `movestart` marks the channel interactive: new
@@ -213,8 +211,8 @@ warning; the next page session starts with a worker again. Cached contour buffer
 sliced before transfer so MapLibre detachment cannot corrupt later cache hits. Timing
 aggregates exclude tile coordinates, URLs, pixels, and geometry.
 
-The controller also watches both DEM sources. While visible relief or 3D terrain waits
-for its DEM tiles for longer than 300 ms, it sets `terrainDemLoading` in
+The controller also watches the `terrain-dem` source. While visible relief or 3D terrain
+waits for DEM tiles for longer than 300 ms, it sets `terrainDemLoading` in
 `mapLayerStore`, and the operational status replaces Ready with a pending
 `Loading terrain…` line and an indeterminate bar. Shorter loads, such as cached pans, do
 not change the status; the flag clears as soon as the source is loaded or no longer in

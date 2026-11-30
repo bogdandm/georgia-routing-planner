@@ -37,11 +37,9 @@ export interface TerrainOverlaySnapshot {
 }
 
 /**
- * Builds the provider DEM source that MapLibre loads directly, declared with the user's
- * `TerrainDemTileSize` rather than the image size. 3D terrain and relief shading each get
- * their own copy: a terrain source loads tiles one zoom level coarser, which a shared
- * source would also give the relief. Elevation decoding reads the real image size either
- * way.
+ * Builds the provider DEM source that MapLibre loads directly for 3D terrain and relief
+ * shading, declared with the user's `TerrainDemTileSize` rather than the image size.
+ * Elevation decoding reads the real image size either way.
  */
 export function createTerrainDemSource(
   terrain: MapProviderConfiguration['terrain'],
@@ -293,7 +291,7 @@ export function createReliefShadeLayer(visible: boolean): HillshadeLayerSpecific
   return {
     id: terrainOverlayLayerIds.reliefShade,
     type: 'hillshade',
-    source: mapSourceIds.terrainReliefDem,
+    source: mapSourceIds.terrainDem,
     layout: { visibility: layoutVisibility(visible) },
     paint: {
       ...mapVisualModePaint.vector[terrainOverlayLayerIds.reliefShade],

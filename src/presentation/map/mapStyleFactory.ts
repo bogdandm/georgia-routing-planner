@@ -1422,7 +1422,7 @@ export function createSatelliteCompareMapStyle(
   const overlayLayers: (readonly [beforeId: string, layer: LayerSpecification])[] = [];
   let paintByLayer: MapVisualModePaint;
   if (imagery === null) {
-    sources[mapSourceIds.terrainReliefDem] = terrain.demSource;
+    sources[mapSourceIds.terrainDem] = terrain.demSource;
     sources[mapSourceIds.terrainContours] = terrain.contourSource;
     overlayLayers.push(
       [

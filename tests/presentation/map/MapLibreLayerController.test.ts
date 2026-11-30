@@ -4400,6 +4400,31 @@ describe('MapLibreLayerController', () => {
     );
   });
 
+  it('draws a scene applied from Vector OSM above land cover while its tiles load', async () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    await controller.applyScene(scene('earlier-scene'), new AbortController().signal);
+    expect(controller.setMapLayerPreset('vector-osm')).toEqual({ status: 'success' });
+    expect(map.paintProperties.get(`${mapLayerIds.landcover}.fill-opacity`)).toBe(
+      mapVisualModePaint.vector[mapLayerIds.landcover]['fill-opacity'],
+    );
+    map.sourceLoaded = false;
+
+    const request = controller.applyScene(
+      scene('scene-from-vector'),
+      new AbortController().signal,
+    );
+    expect(mapLayerStore.getState().visibility['satellite-imagery']).toBe(true);
+    expect(map.paintProperties.get(`${mapLayerIds.landcover}.fill-opacity`)).toBe(
+      mapVisualModePaint.satellite[mapLayerIds.landcover]['fill-opacity'],
+    );
+    controller.clearScene();
+    await expect(request).resolves.toEqual({ status: 'cancelled' });
+  });
+
   it('creates comparison tiles with the persisted rendering mode and imagery tuning', async () => {
     const services = createTestServices();
     const controller = services.mapLayers;

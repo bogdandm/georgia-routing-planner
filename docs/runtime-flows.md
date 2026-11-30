@@ -743,10 +743,11 @@ The persisted rendering mode selects the initial template: Auto and Server use t
 hosted renderer; Direct starts on the `georgia-satellite-cog` protocol. Server never
 switches. A new scene or mode change removes both raster slots and the old footprint,
 restores the vector basemap, and aborts the previous controller-owned signal; a late
-completion from the cancelled operation cannot overwrite the replacement. The basemap
-stays visible until the new source's first raster data. The direct worker preserves the
-visual asset's 8-bit values and ignores hosted stretch tuning. Raster readiness has no
-application deadline.
+completion from the cancelled operation cannot overwrite the replacement. Applying a
+scene makes Sentinel the visible imagery before its first tile request, also from the
+Vector OSM preset or a static basemap, so the satellite paints hide OSM land cover and
+each tile shows as it arrives. The direct worker preserves the visual asset's 8-bit
+values and ignores hosted stretch tuning. Raster readiness has no application deadline.
 
 Once active, retryable tile errors refresh failed tiles with bounded exponential delay,
 up to three attempts; HTTP 4xx, status-zero, and unknown failures are not retried.

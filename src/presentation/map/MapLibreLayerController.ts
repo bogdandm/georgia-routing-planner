@@ -3367,8 +3367,14 @@ export class MapLibreLayerController {
     persist: boolean,
     replaceCurrentScene: boolean,
   ): Promise<SatelliteImageryCommandResult> {
+    // A scene is drawn from its first tile, so Sentinel must be the visible imagery before
+    // loading starts. Otherwise a Vector OSM preset keeps the vector paints, whose opaque
+    // land cover hides the arriving tiles until the whole scene has loaded.
     const visibility = mapLayerStore.getState().visibility;
-    if (staticSatelliteLayerIds.some((layerId) => visibility[layerId])) {
+    if (
+      !visibility['satellite-imagery'] ||
+      staticSatelliteLayerIds.some((layerId) => visibility[layerId])
+    ) {
       mapLayerStore.setState({
         visibility: {
           ...visibility,

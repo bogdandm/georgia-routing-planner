@@ -214,8 +214,12 @@ the source at z12 and MapLibre overzooms above it. Georgia is built from Coperni
 GLO-30 (about 30 m source spacing); one z12 pixel is about 14 m there.
 
 MapLibre loads this URL directly as the `terrain-dem` raster-dem source for hillshade
-relief and 3D terrain (exaggeration 1.15) and decodes it on its own workers. By default
-the source declares the images' real 512-pixel size. MapLibre sizes every 3D
+relief and 3D terrain (exaggeration 1.15) and decodes it on its own workers. In 3D,
+MapLibre loads a terrain source one zoom level coarser, so the relief shares that
+coarser DEM and MapLibre warns once that hillshade and terrain use the same source. The
+sharing is deliberate: a separate relief source made no visible difference in a
+before/after comparison but decoded and uploaded every DEM tile twice. By default the
+source declares the images' real 512-pixel size. MapLibre sizes every 3D
 render-to-texture tile at four times the declared tile size, so this means 2048-pixel
 draped textures over fewer terrain tiles; it measured well on the maintainer's devices.
 The Layers tab's **Elevation tiles** choice can declare 256 pixels instead: 1024-pixel

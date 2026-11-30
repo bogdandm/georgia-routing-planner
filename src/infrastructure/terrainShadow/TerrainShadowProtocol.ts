@@ -84,12 +84,11 @@ export type TerrainShadowTileRequest = z.infer<typeof terrainShadowTileRequestSc
  * - `queueWait`: waiting for the worker's single GPU queue;
  * - `interactionGate`: a map tile's wait at the head of that queue for the end of a
  *   camera move;
- * - `assembly` (DEM mosaics and their maximum reductions), `skyView`, `visibility`,
- *   `shade`, and `readbackCopy` (the shade target into a pixel-pack buffer): GPU time
- *   from `EXT_disjoint_timer_query_webgl2`, absent without the extension or after a
- *   disjoint GPU event;
+ * - `assembly` (DEM mosaics and their maximum reductions), `skyView`, `visibility`, and
+ *   `shade`: GPU time from `EXT_disjoint_timer_query_webgl2`, absent without the
+ *   extension or after a disjoint GPU event;
  * - `gpuWait`: the fence wait for those passes;
- * - `readback`: reading that buffer into the CPU mask;
+ * - `readback`: reading the shade target into the CPU mask;
  * - `maskCodec`: compressing masks the cache can no longer keep uncompressed, or
  *   expanding a compressed one;
  * - `flatMask`: the CPU flat-ground draft or coarse tile;
@@ -102,7 +101,6 @@ export const terrainShadowTileStages = [
   'skyView',
   'visibility',
   'shade',
-  'readbackCopy',
   'gpuWait',
   'readback',
   'maskCodec',

@@ -677,6 +677,11 @@ msgstr "Hiking time settings"
 msgid "Horizontal speed, km/h"
 msgstr "Horizontal speed, km/h"
 
+#. js-lingui-id: XJcPAl
+#: src/presentation/shell/MapLegend.tsx
+msgid "Hot spring"
+msgstr "Hot spring"
+
 #. js-lingui-id: nWpAGx
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "Images are searched at the map center. Right-click the map to search at another point."
@@ -1612,6 +1617,7 @@ msgstr "Speed, km/h"
 
 #. js-lingui-id: og87nv
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Spring"
 msgstr "Spring"
 
@@ -1856,6 +1862,7 @@ msgstr "Water body"
 
 #. js-lingui-id: u-lTLZ
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Waterfall"
 msgstr "Waterfall"
 

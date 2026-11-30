@@ -40,6 +40,7 @@ import {
   mapVisualPalette,
   type MapVisualModePaint,
 } from '@/presentation/map/mapVisualPalette';
+import { waterPointsSourceUrl } from '@/presentation/map/WaterPointsProtocol';
 import type { SatelliteComparisonOverlays } from '@/presentation/map/MapLibreLayerController';
 import {
   createContourLabelLayer,
@@ -322,41 +323,80 @@ function romanizedCharacterExpression(index: number): ExpressionSpecification {
 }
 
 /**
- * English name first, then the provider transliteration, then the native name; the
- * result is romanized like track names (Georgian road-sign style, BGN/PCGN Cyrillic)
- * so the map never shows Georgian or Cyrillic script.
+ * Romanizes `label` like track names (Georgian road-sign style, BGN/PCGN Cyrillic) so the
+ * map never shows Georgian or Cyrillic script. Only `nativeName` decides whether the
+ * feature is Georgian: `name:ka` also exists on foreign places (Qatar).
  */
-export const englishFirstLabelExpression: ExpressionSpecification = [
-  'let',
-  'label',
-  [
-    'coalesce',
-    ['get', 'name:en'],
-    ['get', 'name:latin'],
-    ['get', 'name_en'],
-    ['get', 'name'],
-    '',
-  ],
-  // Only the native `name` decides: `name:ka` also exists on foreign places (Qatar).
-  'georgianName',
-  [
+function romanizedLabelExpression(
+  label: ExpressionSpecification,
+  nativeName: ExpressionSpecification,
+): ExpressionSpecification {
+  return [
     'let',
-    'initial',
-    ['downcase', ['slice', ['coalesce', ['get', 'name'], ''], 0, 1]],
-    ['all', ['>=', ['var', 'initial'], 'ა'], ['<=', ['var', 'initial'], 'ჿ']],
-  ],
-  [
-    'case',
-    ['<=', ['length', ['var', 'label']], romanizedLabelMaximumLength],
+    'label',
+    label,
+    'georgianName',
     [
-      'concat',
-      ...Array.from({ length: romanizedLabelMaximumLength }, (_, index) =>
-        romanizedCharacterExpression(index),
-      ),
+      'let',
+      'initial',
+      ['downcase', ['slice', ['coalesce', nativeName, ''], 0, 1]],
+      ['all', ['>=', ['var', 'initial'], 'ა'], ['<=', ['var', 'initial'], 'ჿ']],
     ],
-    ['var', 'label'],
-  ],
-];
+    [
+      'case',
+      ['<=', ['length', ['var', 'label']], romanizedLabelMaximumLength],
+      [
+        'concat',
+        ...Array.from({ length: romanizedLabelMaximumLength }, (_, index) =>
+          romanizedCharacterExpression(index),
+        ),
+      ],
+      ['var', 'label'],
+    ],
+  ];
+}
+
+/** English name first, then the provider transliteration, then the native name. */
+export const englishFirstLabelExpression: ExpressionSpecification =
+  romanizedLabelExpression(
+    [
+      'coalesce',
+      ['get', 'name:en'],
+      ['get', 'name:latin'],
+      ['get', 'name_en'],
+      ['get', 'name'],
+      '',
+    ],
+    ['get', 'name'],
+  );
+
+/**
+ * Overture's English common name, else its primary name, romanized. Overture packs names
+ * into a JSON string that expressions cannot parse, so the English value is cut out of
+ * the text between `"en":"` and the next quote.
+ */
+const overtureEnglishFirstLabelExpression: ExpressionSpecification =
+  romanizedLabelExpression(
+    [
+      'let',
+      'names',
+      ['coalesce', ['get', 'names'], ''],
+      'start',
+      ['+', ['index-of', '"en":"', ['coalesce', ['get', 'names'], '']], 6],
+      [
+        'case',
+        ['>=', ['var', 'start'], 6],
+        [
+          'slice',
+          ['var', 'names'],
+          ['var', 'start'],
+          ['index-of', '"', ['var', 'names'], ['var', 'start']],
+        ],
+        ['coalesce', ['get', '@name'], ''],
+      ],
+    ],
+    ['get', '@name'],
+  );
 
 const labelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': englishFirstLabelExpression,
@@ -413,9 +453,17 @@ const waterOutlineWidth: ExpressionSpecification = [
   1.4,
 ];
 
+/** Overture water points the style draws: springs and waterfalls. */
+const waterPointFilter: ExpressionSpecification = [
+  'all',
+  ['==', ['geometry-type'], 'Point'],
+  ['in', ['get', 'class'], ['literal', ['spring', 'hot_spring', 'waterfall']]],
+];
+
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
+  waterPointsSourceLayer: string,
 ): readonly LayerSpecification[] {
   const source = mapSourceIds.basemapVector;
   const detailSource = mapSourceIds.basemapDetailVector;
@@ -1135,6 +1183,28 @@ function createBasemapLayers(
       },
     },
     {
+      // Springs and waterfalls come from Overture's copy of OSM: OpenMapTiles drops them.
+      id: mapLayerIds.waterPoints,
+      type: 'symbol',
+      source: mapSourceIds.waterPoints,
+      'source-layer': waterPointsSourceLayer,
+      minzoom: 12,
+      filter: waterPointFilter,
+      layout: {
+        'icon-image': [
+          'match',
+          ['get', 'class'],
+          'waterfall',
+          basemapImageIds.waterfall,
+          'hot_spring',
+          basemapImageIds.hotSpring,
+          basemapImageIds.spring,
+        ],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
+    {
       id: mapLayerIds.hikingPoiLabels,
       type: 'symbol',
       source,
@@ -1159,6 +1229,24 @@ function createBasemapLayers(
       layout: { ...labelLayout, 'text-radial-offset': 1 },
       paint: {
         'text-color': mapVisualPalette.text.primary,
+        'text-halo-color': mapVisualPalette.text.haloVector,
+        'text-halo-width': 1.2,
+      },
+    },
+    {
+      id: mapLayerIds.waterPointLabels,
+      type: 'symbol',
+      source: mapSourceIds.waterPoints,
+      'source-layer': waterPointsSourceLayer,
+      minzoom: 13,
+      filter: ['all', waterPointFilter, ['has', '@name']],
+      layout: {
+        ...labelLayout,
+        'text-field': overtureEnglishFirstLabelExpression,
+        'text-radial-offset': 1,
+      },
+      paint: {
+        'text-color': mapVisualPalette.water.label,
         'text-halo-color': mapVisualPalette.text.haloVector,
         'text-halo-width': 1.2,
       },
@@ -1356,6 +1444,11 @@ export function createHikingMapStyle(
         url: configuration.detailVector.tileJsonUrl,
         attribution: configuration.detailVector.attribution,
       },
+      [mapSourceIds.waterPoints]: {
+        type: 'vector',
+        url: waterPointsSourceUrl(configuration.waterPoints),
+        attribution: configuration.waterPoints.attribution,
+      },
       [mapSourceIds.satelliteBasemap]: {
         type: 'raster',
         tiles: [...configuration.satelliteBasemap.tileUrls],
@@ -1433,6 +1526,7 @@ export function createHikingMapStyle(
       ...createBasemapLayers(
         configuration.vector.sourceLayers,
         configuration.detailVector.sourceLayers,
+        configuration.waterPoints.sourceLayer,
       ),
     ],
   };

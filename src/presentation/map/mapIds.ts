@@ -3,6 +3,7 @@ import type { MarkerColorKey, MarkerIconKey } from '@/domain/markers/savedMarker
 export const mapSourceIds = {
   basemapVector: 'basemap-vector',
   basemapDetailVector: 'basemap-detail-vector',
+  waterPoints: 'water-points',
   terrainDem: 'terrain-dem',
   terrainContours: 'terrain-contours',
   terrainSunShadow: 'terrain-sun-shadow',
@@ -174,7 +175,9 @@ export const mapLayerIds = {
   cliffs: 'basemap-cliffs',
   fords: 'basemap-fords',
   hikingPois: 'basemap-hiking-pois',
+  waterPoints: 'basemap-water-points',
   hikingPoiLabels: 'basemap-hiking-poi-labels',
+  waterPointLabels: 'basemap-water-point-labels',
   peaks: 'basemap-peaks',
   mountainPasses: 'basemap-mountain-passes',
   peakLabels: 'basemap-peak-labels',
@@ -189,6 +192,9 @@ export const mapLayerIds = {
 /** Icons and line patterns the basemap style references; generated on first use. */
 export const basemapImageIds = {
   drinkingWater: 'basemap-drinking-water',
+  spring: 'basemap-spring',
+  hotSpring: 'basemap-hot-spring',
+  waterfall: 'basemap-waterfall',
   hut: 'basemap-hut',
   shelter: 'basemap-shelter',
   campSite: 'basemap-camp-site',

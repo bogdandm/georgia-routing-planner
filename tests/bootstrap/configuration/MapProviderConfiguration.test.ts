@@ -202,7 +202,23 @@ describe('MapProviderConfiguration', () => {
       naprOrthophotoOrigins: ['https://nt0.napr.gov.ge', 'https://mp.napr.gov.ge'],
       sovietTopographicMapId: 'soviet-topographic',
       sovietTopographicMapOrigins: ['https://mp.napr.gov.ge'],
+      waterPointsId: 'overture-base',
+      waterPointsOrigin:
+        'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com',
     });
+  });
+
+  it('defaults Overture water points and keeps the release token of the archive URL', () => {
+    const input = structuredClone(
+      defaultMapProviderConfigurationInput,
+    ) as unknown as Record<string, unknown>;
+    delete input.waterPoints;
+
+    const configuration = parseMapProviderConfiguration(input, baseUrl);
+
+    expect(configuration.waterPoints.archiveUrlTemplate).toBe(
+      'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles',
+    );
   });
 
   it('defaults all static satellite basemaps for existing external configuration', () => {

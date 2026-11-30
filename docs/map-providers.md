@@ -21,9 +21,9 @@ Overrides are JSON validated by strict Zod schemas; see the
 defaults. Map endpoints must be HTTPS or application-relative, templates must contain
 their tile tokens, and attribution rejects script markup. The imagery basemap sections
 (`satelliteBasemap`, `bingSatelliteBasemap`, `esriSatelliteBasemap`, `naprOrthophoto`,
-and `sovietTopographicMap`) fall back to their defaults when omitted. An invalid
-override fails closed with a message that never echoes URLs or contents; diagnostics
-record only provider IDs and origins.
+and `sovietTopographicMap`) and `waterPoints` fall back to their defaults when omitted.
+An invalid override fails closed with a message that never echoes URLs or contents;
+diagnostics record only provider IDs and origins.
 
 Replacing a provider requires a compatible schema or tile format, updated attribution,
 and a review of the style mapping and limits below, not changes to React workflows.
@@ -82,8 +82,9 @@ drawn. OpenMapTiles puts hiking and historic POIs only in z14 tiles (its z12–1
 layer carries only stations and large campuses), so these icons appear from map zoom 14
 whatever the style's `minzoom`. Cliffs follow the OSM convention that the lower side
 lies to the right of the way, so the teeth point downhill as on Soviet GOST topographic
-maps. Neither source carries springs (`natural=spring`), waterfalls, trail difficulty,
-or path visibility, and both start paths and tracks at z12–13.
+maps. Neither source carries springs (`natural=spring`) or waterfalls, which come from
+Overture (below), nor trail difficulty or path visibility, and both start paths and
+tracks at z12–13.
 
 Land cover carries sparse GOST signs over its fill from z10: OpenFreeMap `landcover`
 everywhere plus Shortbread `land` from z12, which adds small areas OpenFreeMap omits.
@@ -128,6 +129,33 @@ map-first surface (`MapWorkspace.tsx`). OpenFreeMap's
 [attribution section](https://openfreemap.org/#attribution) requires OpenMapTiles and
 OpenStreetMap credit. The OpenMapTiles schema is CC-BY, its implementation BSD; OSM data
 is ODbL.
+
+## Springs and waterfalls: Overture Maps base theme
+
+The [Overture Maps](https://docs.overturemaps.org/guides/base) base theme is read as a
+PMTiles archive at
+`https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles`
+(z0–13, overzoomed above): anonymous HTTPS with byte ranges and
+`access-control-allow-origin: *`. Its `water` layer is OSM-derived and carries points
+that both basemaps drop; the style draws `class` `spring`, `hot_spring`, and `waterfall`
+from z12 with their own icons and, from z13, their names. Overture stores names as a
+JSON string (`names`) that style expressions cannot parse, so the label cuts the English
+common name out of that text and otherwise romanizes the primary name (`@name`) like
+other map labels. Other classes and the theme's other layers are ignored.
+
+Overture publishes a release roughly monthly and keeps only the latest few archives
+online, so a fixed URL would break within weeks. On the first tile request the `pmtiles`
+protocol (`src/presentation/map/WaterPointsProtocol.ts`) reads `latest` from the release
+catalog `https://stac.overturemaps.org/catalog.json` (also CORS `*`) and keeps that
+archive for the session. A failed catalog request leaves the source without tiles for
+the session, and a failed archive read fails only its tiles; both show the recoverable
+basemap-tile notice, with no retry or fallback. The points follow the Layers tab's
+Natural features choice and the OSM overlay opacity.
+
+The bucket publishes no SLA or usage policy, and the 192 GB planet archive sits in
+us-west-2, so each new area costs a few transatlantic range requests. Overture's ODbL
+credit is "© OpenStreetMap contributors, Overture Maps Foundation"; the OSM half is the
+Shortbread credit, and this source adds the Overture link.
 
 ## Routing tiles
 

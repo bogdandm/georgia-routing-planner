@@ -677,6 +677,11 @@ msgstr "Настройки времени прохождения"
 msgid "Horizontal speed, km/h"
 msgstr "Скорость по горизонтали, км/ч"
 
+#. js-lingui-id: XJcPAl
+#: src/presentation/shell/MapLegend.tsx
+msgid "Hot spring"
+msgstr "Горячий источник"
+
 #. js-lingui-id: nWpAGx
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "Images are searched at the map center. Right-click the map to search at another point."
@@ -1612,6 +1617,7 @@ msgstr "Скорость, км/ч"
 
 #. js-lingui-id: og87nv
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Spring"
 msgstr "Родник"
 
@@ -1856,6 +1862,7 @@ msgstr "Водоём"
 
 #. js-lingui-id: u-lTLZ
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Waterfall"
 msgstr "Водопад"
 

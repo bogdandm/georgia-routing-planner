@@ -1110,8 +1110,11 @@ and ruins have their own icons, and hotels and guest houses are not drawn. Water
 widen by class (rivers, then canals, then streams; ditches and drains only from z12),
 intermittent streams are dashed, and culverts are paler. Seasonal lakes have a paler
 fill and a dashed shoreline. Over imagery, water bodies lose their fill and keep only
-their shorelines. Invalid configuration prevents the map from mounting with a safe fatal
-message; a single vector-source failure is recoverable.
+their shorelines. Springs, hot springs, and waterfalls from the Overture Maps copy of
+OSM have their own icons from z12 and English-first romanized names from z13, and follow
+Natural features; when that source is unavailable, only these points are missing.
+Invalid configuration prevents the map from mounting with a safe fatal message; a single
+vector-source failure is recoverable.
 
 Relief shading, 3D terrain, and client-generated contours (labeled 200 m index lines,
 minor spacing 20–100 m, default 50 m) use the Mapterhorn DEM as published, without

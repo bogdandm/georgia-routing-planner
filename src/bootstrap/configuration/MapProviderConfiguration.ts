@@ -144,6 +144,24 @@ const defaultSovietTopographicMap = {
     'Topographic maps: <a href="https://nsdi.gov.ge/en/geoportal?layers=1%3A112%2C1%3A113%2C2%3A112%2C2%3A113%2C3%3A112%2C3%3A113" target="_blank">National Agency of Public Registry (NAPR) / NSDI, Soviet-era scans 1:10,000 and 1:25,000</a>',
 };
 
+/**
+ * Overture Maps base theme as PMTiles: its `water` layer carries OSM springs and
+ * waterfalls as points, which OpenMapTiles and Shortbread omit. Only the latest releases
+ * stay online, so the archive URL is completed with the catalog's `latest` release.
+ */
+const defaultWaterPoints = {
+  id: 'overture-base',
+  label: 'Overture Maps',
+  releaseCatalogUrl: 'https://stac.overturemaps.org/catalog.json',
+  archiveUrlTemplate:
+    'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles',
+  sourceLayer: 'water',
+  // Overture's ODbL credit is "© OpenStreetMap contributors, Overture Maps Foundation";
+  // the OSM half is already credited by the detail vector source.
+  attribution:
+    '<a href="https://docs.overturemaps.org/attribution/" target="_blank">Overture Maps Foundation</a>',
+};
+
 const sourceLayerMappingSchema = z
   .object({
     landcover: z.string().min(1),
@@ -244,6 +262,20 @@ const satelliteBasemapSchema = z
       .min(1)
       .max(4),
     tileSize: z.union([z.literal(256), z.literal(512)]),
+    attribution: safeAttributionSchema,
+  })
+  .strict();
+
+const waterPointsSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/u),
+    label: z.string().min(1).max(80),
+    releaseCatalogUrl: endpointSchema,
+    archiveUrlTemplate: endpointSchema.refine(
+      (value) => value.includes('{release}'),
+      'Water-point archive endpoint must contain {release}.',
+    ),
+    sourceLayer: z.string().min(1),
     attribution: safeAttributionSchema,
   })
   .strict();
@@ -388,6 +420,7 @@ const mapProviderConfigurationInputSchema = z
       })
       .strict()
       .default(defaultSovietTopographicMap),
+    waterPoints: waterPointsSchema.default(defaultWaterPoints),
     policy: z
       .object({
         requestTimeoutMs: z.number().int().min(1_000).max(30_000),
@@ -508,6 +541,14 @@ interface MapProviderConfigurationInput {
     };
     readonly attribution: string;
   };
+  readonly waterPoints: {
+    readonly id: string;
+    readonly label: string;
+    readonly releaseCatalogUrl: string;
+    readonly archiveUrlTemplate: string;
+    readonly sourceLayer: string;
+    readonly attribution: string;
+  };
   readonly policy: {
     readonly requestTimeoutMs: number;
     readonly equivalentErrorWindowMs: number;
@@ -542,6 +583,8 @@ interface MapProviderConfigurationSummary {
   readonly naprOrthophotoOrigins: readonly string[];
   readonly sovietTopographicMapId: string;
   readonly sovietTopographicMapOrigins: readonly string[];
+  readonly waterPointsId: string;
+  readonly waterPointsOrigin: string;
 }
 
 /** Anonymous, credential-free provider defaults used when no public override is supplied. */
@@ -626,6 +669,7 @@ export const defaultMapProviderConfigurationInput = {
   esriSatelliteBasemap: defaultEsriSatelliteBasemap,
   naprOrthophoto: defaultNaprOrthophoto,
   sovietTopographicMap: defaultSovietTopographicMap,
+  waterPoints: defaultWaterPoints,
   policy: {
     requestTimeoutMs: 15_000,
     equivalentErrorWindowMs: 10_000,
@@ -735,6 +779,14 @@ export function parseMapProviderConfiguration(
         },
       },
     },
+    waterPoints: {
+      ...parsed.waterPoints,
+      releaseCatalogUrl: resolveEndpoint(parsed.waterPoints.releaseCatalogUrl, baseUrl),
+      archiveUrlTemplate: resolveEndpoint(
+        parsed.waterPoints.archiveUrlTemplate,
+        baseUrl,
+      ),
+    },
   };
 }
 
@@ -818,5 +870,7 @@ export function summarizeMapProviderConfiguration(
         ),
       ),
     ],
+    waterPointsId: configuration.waterPoints.id,
+    waterPointsOrigin: new URL(configuration.waterPoints.archiveUrlTemplate).origin,
   };
 }

@@ -203,6 +203,10 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
+    [mapLayerIds.waterPointLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
     [mapLayerIds.peakLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
@@ -275,6 +279,10 @@ export const mapVisualModePaint = {
       'text-halo-color': 'rgba(255, 255, 255, 0.94)',
     },
     [mapLayerIds.hikingPoiLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.waterPointLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },

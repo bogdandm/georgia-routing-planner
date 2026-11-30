@@ -127,6 +127,7 @@ artifacts; merged validation output stays under `node_modules/.tmp/locales`, and
 | Direct visual-COG scene registry and raster worker                | `SatelliteCogTileProvider` / `SatelliteCogRasterizer`           |
 | Contour DEM fetch, parse, contour caches, worker fallback         | `TerrainComputeEngine` / `TerrainComputeBackend`                |
 | Sun-shadow protocol, worker lifecycle, camera-move forwarding     | `MapLibreTerrainShadowTileProvider`                             |
+| Spring and waterfall archive, latest Overture release lookup      | `MapLibreWaterPointsProtocol` / `LatestReleaseArchiveSource`    |
 | Temporary sun-shadow lighting tuning values and Before/After      | Zustand `terrainLightingTuningStore` mirrored to `localStorage` |
 | Tracks, folders, markers, camera, layer and UI preferences        | `AppDatabase` behind the application ports                      |
 | Loaded folders, previews, route plan, selection, multi-view       | `TracksWorkspaceProvider` React state                           |
@@ -210,7 +211,9 @@ visibility commands. It validates and persists layer preferences and projects it
 into `mapLayerStore`. `ContourTileGenerator` registers the contour protocol and adapts
 the terrain backend to `maplibre-contour`; `SatelliteCogTileProvider` registers the
 `georgia-satellite-cog` protocol; `MapLibreTerrainShadowTileProvider` registers the
-`terrain-shadow` protocol. `SunShadowControl.tsx` renders the rail button and its panel;
+`terrain-shadow` protocol; `MapLibreWaterPointsProtocol`, created by the composition
+root before any map, registers the `pmtiles` protocol for Overture springs and
+waterfalls. `SunShadowControl.tsx` renders the rail button and its panel;
 `TerrainLightingTuningPanel.tsx` renders the temporary lighting tuning panel below the
 rail. Runtime behavior is described in [runtime-flows.md](runtime-flows.md).
 

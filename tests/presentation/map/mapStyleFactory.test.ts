@@ -558,6 +558,37 @@ describe('createHikingMapStyle', () => {
     expect(drawn('conservation')).toEqual([false, false, false]);
   });
 
+  it('labels Overture springs and waterfalls by English common name, else the romanized primary', () => {
+    const style = createHikingMapStyle(configuration);
+    const labels = style.layers.find(
+      (layer) => layer.id === mapLayerIds.waterPointLabels,
+    );
+    if (labels?.type !== 'symbol') throw new Error('Missing water point labels');
+    const parsed = createExpression(labels.layout?.['text-field'], 'text-field');
+    if (parsed.result !== 'success') throw new Error(JSON.stringify(parsed.value));
+    const label = (properties: Record<string, string>) =>
+      parsed.value.evaluate({ zoom: 14 }, { type: 'Point', properties }) as string;
+
+    // Property shapes as published in the Overture base theme over Georgia.
+    expect(
+      label({
+        '@name': 'არშას პატარა ჩანჩქერი',
+        names:
+          '{"common":{"ru":"Малый водопад Арша","en":"Arsha Small Waterfall","ka":"არშას პატარა ჩანჩქერი"},"primary":"არშას პატარა ჩანჩქერი"}',
+      }),
+    ).toBe('Arsha Small Waterfall');
+    expect(
+      label({
+        '@name': 'არშას დიდი ჩანჩქერი',
+        names:
+          '{"rules":[{"variant":"alternate","language":"en","value":"Woman\'s Hair Waterfall"}],"common":{"ru":"Большой водопад Арша","ka":"არშას დიდი ჩანჩქერი"},"primary":"არშას დიდი ჩანჩქერი"}',
+      }),
+    ).toBe(romanizePlaceLabel('არშას დიდი ჩანჩქერი'));
+    expect(label({ '@name': 'Pansheti Mineral Spring' })).toBe(
+      'Pansheti Mineral Spring',
+    );
+  });
+
   it('labels English first and romanizes native names like track names', () => {
     const parsed = createExpression(englishFirstLabelExpression, 'text-field');
     if (parsed.result !== 'success') throw new Error(JSON.stringify(parsed.value));

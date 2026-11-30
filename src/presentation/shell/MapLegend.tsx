@@ -199,6 +199,18 @@ const legendGroups: readonly {
         symbol: { kind: 'icon', image: basemapImageIds.drinkingWater },
       },
       {
+        label: msg`Spring`,
+        symbol: { kind: 'icon', image: basemapImageIds.spring },
+      },
+      {
+        label: msg`Hot spring`,
+        symbol: { kind: 'icon', image: basemapImageIds.hotSpring },
+      },
+      {
+        label: msg`Waterfall`,
+        symbol: { kind: 'icon', image: basemapImageIds.waterfall },
+      },
+      {
         label: msg`Ford`,
         symbol: { kind: 'icon', image: basemapImageIds.ford },
       },

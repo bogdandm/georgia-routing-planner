@@ -100,6 +100,9 @@ importers:
       pbf:
         specifier: 4.0.2
         version: 4.0.2
+      pmtiles:
+        specifier: 4.5.0
+        version: 4.5.0
       proj4:
         specifier: 2.20.9
         version: 2.20.9(geotiff@3.0.5)
@@ -4238,6 +4241,12 @@ packages:
     engines: { node: '>=18' }
     hasBin: true
 
+  pmtiles@4.5.0:
+    resolution:
+      {
+        integrity: sha512-CBeD4SoUluFziGdy/8k7FOjQxQy486n+929W/tWophauvMICpkZ26vGBWhDt/6b1FZQWNaf4jFdT/5+q0Wii5w==,
+      }
+
   pofile-ts@4.0.3:
     resolution:
       {
@@ -7610,6 +7619,10 @@ snapshots:
       playwright-core: 1.61.1
     optionalDependencies:
       fsevents: 2.3.2
+
+  pmtiles@4.5.0:
+    dependencies:
+      fflate: 0.8.3
 
   pofile-ts@4.0.3: {}
 

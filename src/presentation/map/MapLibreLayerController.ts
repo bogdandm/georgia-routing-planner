@@ -140,6 +140,7 @@ import {
   type ImportedTrackTimeLabel,
 } from '@/presentation/map/mapStyleFactory';
 import type { ContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
+import { FlashlightLayer } from '@/presentation/map/flashlightLayer';
 import {
   MapVideoRecorder,
   readWhenMapIdle,
@@ -1680,11 +1681,12 @@ export class MapLibreLayerController {
 
   /**
    * Records a track time-lapse planned by `planTrackVideo` as the bytes of an MP4 video:
-   * per frame, the camera jumps to the hiker, the track trace point marks them, and sun
-   * shadows show the frame's minute. It counts as playback exactly like
-   * `recordSunShadowDay`, except that its own camera jumps, tagged with
-   * `trackVideoCameraJump`, are not moves that stop it; a user's move still does. The
-   * caller restores the camera; the trace point is cleared here.
+   * per frame, the camera jumps to the hiker, the track trace point marks them, after
+   * dark their flashlight lights the map ahead, and sun shadows show the frame's minute.
+   * It counts as playback exactly like `recordSunShadowDay`, except that its own camera
+   * jumps, tagged with `trackVideoCameraJump`, are not moves that stop it; a user's move
+   * still does. The caller restores the camera; the trace point and the flashlight are
+   * cleared here.
    */
   public async recordTrackVideo(
     plan: TrackVideoPlan,
@@ -1707,6 +1709,7 @@ export class MapLibreLayerController {
     };
     // The hiker is the point of the video, so it shows even with imported tracks hidden.
     showTrace(true);
+    const flashlight = new FlashlightLayer();
     try {
       return await this.recordSunShadowFrames(
         map,
@@ -1726,11 +1729,23 @@ export class MapLibreLayerController {
           this.setImportedTrackTracePoint(frame.position);
           // Again each frame: hiding imported tracks mid-recording must not drop the hiker.
           showTrace(true);
+          // Added at the first dark frame, and again after a style change dropped it;
+          // below the imported tracks, so it lights the ground, not the drawn lines.
+          if (frame.flashlight !== null && map.getLayer(flashlight.id) === undefined) {
+            const trackLayerIds: readonly string[] =
+              Object.values(importedTrackLayerIds);
+            map.addLayer(
+              flashlight,
+              map.getLayersOrder().find((layerId) => trackLayerIds.includes(layerId)),
+            );
+          }
+          flashlight.setFlashlight(frame.flashlight);
         },
       );
     } finally {
       this.setImportedTrackTracePoint(null);
       showTrace(mapLayerStore.getState().visibility['imported-tracks']);
+      if (map.getLayer(flashlight.id) !== undefined) map.removeLayer(flashlight.id);
     }
   }
 

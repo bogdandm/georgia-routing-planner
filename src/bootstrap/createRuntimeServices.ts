@@ -57,7 +57,7 @@ import { MapLibreLayerController } from '@/presentation/map/MapLibreLayerControl
 import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
-import { MapLibreWaterPointsProtocol } from '@/presentation/map/WaterPointsProtocol';
+import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseTrackShareService } from '@/infrastructure/supabase/SupabaseTrackShareService';
 import { SupabaseUserDataService } from '@/infrastructure/user/SupabaseUserDataService';
@@ -199,10 +199,10 @@ export function createRuntimeServices(): RuntimeServices {
       ? new MapLibreSatelliteCogTileProvider()
       : null;
   // Registered before any map exists: every hiking style references this protocol.
-  const waterPointsProtocol =
+  const pointFeaturesProtocol =
     mapProviderConfiguration.status === 'valid'
-      ? new MapLibreWaterPointsProtocol(
-          mapProviderConfiguration.value.waterPoints,
+      ? new MapLibrePointFeaturesProtocol(
+          mapProviderConfiguration.value.pointFeatures,
           httpClient,
           mapProviderConfiguration.value.policy.requestTimeoutMs,
         )
@@ -365,7 +365,7 @@ export function createRuntimeServices(): RuntimeServices {
     dispose: () => {
       trailRouter?.dispose();
       mapLayers?.dispose();
-      waterPointsProtocol?.dispose();
+      pointFeaturesProtocol?.dispose();
       userData.dispose();
       database.close();
     },

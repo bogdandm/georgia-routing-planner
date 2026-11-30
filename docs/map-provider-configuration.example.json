@@ -181,12 +181,16 @@
     },
     "attribution": "Topographic maps: <a href=\"https://nsdi.gov.ge/en/geoportal?layers=1%3A112%2C1%3A113%2C2%3A112%2C2%3A113%2C3%3A112%2C3%3A113\" target=\"_blank\">National Agency of Public Registry (NAPR) / NSDI, Soviet-era scans 1:10,000 and 1:25,000</a>"
   },
-  "waterPoints": {
+  "pointFeatures": {
     "id": "overture-base",
     "label": "Overture Maps",
     "releaseCatalogUrl": "https://stac.overturemaps.org/catalog.json",
     "archiveUrlTemplate": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles",
-    "sourceLayer": "water",
+    "sourceLayers": {
+      "water": "water",
+      "land": "land",
+      "infrastructure": "infrastructure"
+    },
     "attribution": "<a href=\"https://docs.overturemaps.org/attribution/\" target=\"_blank\">Overture Maps Foundation</a>"
   },
   "policy": {

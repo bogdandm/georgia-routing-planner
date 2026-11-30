@@ -219,6 +219,11 @@ msgstr "Вид карты: векторная карта, спутниковые
 msgid "Bay"
 msgstr "Залив"
 
+#. js-lingui-id: nlITqv
+#: src/presentation/shell/MapLegend.tsx
+msgid "Border checkpoint"
+msgstr "Пограничный пункт пропуска"
+
 #. js-lingui-id: IFenxZ
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Breaks and lunch"
@@ -279,6 +284,11 @@ msgstr "Отменить размещение, выбор точки или ли
 msgid "Castle or fortress"
 msgstr "Замок или крепость"
 
+#. js-lingui-id: -dKWeV
+#: src/presentation/shell/MapLegend.tsx
+msgid "Cave"
+msgstr "Пещера"
+
 #. js-lingui-id: 9sT6Sd
 #: src/presentation/shell/MapLegend.tsx
 msgid "Cemetery"
@@ -308,6 +318,11 @@ msgstr "Выберите дни и часы прогноза для всех м�
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Chrome manages HTTP and MapLibre tile caches internally. Web apps cannot measure or clear that browser cache. Applied raster sources are removed from MapLibre when they are replaced."
 msgstr "Chrome самостоятельно управляет кешами HTTP и тайлов MapLibre. Веб-приложения не могут измерять или очищать этот кеш браузера. Применённые растровые источники удаляются из MapLibre при замене."
+
+#. js-lingui-id: E04nlL
+#: src/presentation/shell/MapLegend.tsx
+msgid "Church or monastery"
+msgstr "Церковь или монастырь"
 
 #. js-lingui-id: 3wV73y
 #: src/presentation/shell/formatPlaceSearchCategory.ts
@@ -1333,10 +1348,10 @@ msgstr "Строка {row}: уклон, %"
 msgid "Row {row} speed, km/h"
 msgstr "Строка {row}: скорость, км/ч"
 
-#. js-lingui-id: 2mX_wb
+#. js-lingui-id: GEfUdt
 #: src/presentation/shell/MapLegend.tsx
-msgid "Ruins"
-msgstr "Руины"
+msgid "Ruins or defensive tower"
+msgstr "Руины или сторожевая башня"
 
 #. js-lingui-id: pDVOHm
 #: src/presentation/shell/OnboardingTour.tsx

@@ -40,7 +40,7 @@ import {
   mapVisualPalette,
   type MapVisualModePaint,
 } from '@/presentation/map/mapVisualPalette';
-import { waterPointsSourceUrl } from '@/presentation/map/WaterPointsProtocol';
+import { pointFeaturesSourceUrl } from '@/presentation/map/PointFeaturesProtocol';
 import type { SatelliteComparisonOverlays } from '@/presentation/map/MapLibreLayerController';
 import {
   createContourLabelLayer,
@@ -408,6 +408,41 @@ const labelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
 };
 
 /**
+ * One Overture point family: icons from z12 and, from z13, the English-first name. A
+ * name that collides is hidden while its icon stays, as for the hiking POIs.
+ */
+function overturePointLayer(
+  id: string,
+  sourceLayer: string,
+  filter: ExpressionSpecification,
+  iconImage: ExpressionSpecification | string,
+  textColor: string,
+): SymbolLayerSpecification {
+  return {
+    id,
+    type: 'symbol',
+    source: mapSourceIds.pointFeatures,
+    'source-layer': sourceLayer,
+    minzoom: 12,
+    filter,
+    layout: {
+      ...labelLayout,
+      'text-field': ['step', ['zoom'], '', 13, overtureEnglishFirstLabelExpression],
+      'text-radial-offset': 1,
+      'text-optional': true,
+      'icon-image': iconImage,
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+    paint: {
+      'text-color': textColor,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+      'text-halo-width': 1.2,
+    },
+  };
+}
+
+/**
  * Protected land drawn by the style. `conservation` (protected landscapes) covers
  * inhabited and farmed land too broadly to mark as a reserve, so it is left out.
  */
@@ -453,17 +488,10 @@ const waterOutlineWidth: ExpressionSpecification = [
   1.4,
 ];
 
-/** Overture water points the style draws: springs and waterfalls. */
-const waterPointFilter: ExpressionSpecification = [
-  'all',
-  ['==', ['geometry-type'], 'Point'],
-  ['in', ['get', 'class'], ['literal', ['spring', 'hot_spring', 'waterfall']]],
-];
-
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
-  waterPointsSourceLayer: string,
+  pointFeatureSourceLayers: MapProviderConfiguration['pointFeatures']['sourceLayers'],
 ): readonly LayerSpecification[] {
   const source = mapSourceIds.basemapVector;
   const detailSource = mapSourceIds.basemapDetailVector;
@@ -1132,10 +1160,20 @@ function createBasemapLayers(
       minzoom: 11,
       // Lodging is limited to mountain huts: hotels and guest houses are not hiking POIs.
       // OpenMapTiles class `castle` carries `historic=castle` (fortresses included) and
-      // `historic=ruins` as subclasses `castle` and `ruins`.
+      // `historic=ruins` as subclasses `castle` and `ruins`. Churches and monasteries are
+      // Christian places of worship, whose subclass may list several religions.
       filter: [
         'any',
-        ['in', ['get', 'class'], ['literal', ['campsite', 'attraction', 'castle']]],
+        [
+          'in',
+          ['get', 'class'],
+          ['literal', ['campsite', 'attraction', 'castle', 'border_control']],
+        ],
+        [
+          'all',
+          ['==', ['get', 'class'], 'place_of_worship'],
+          ['in', 'christian', ['coalesce', ['get', 'subclass'], '']],
+        ],
         [
           'in',
           ['get', 'subclass'],
@@ -1175,6 +1213,10 @@ function createBasemapLayers(
             ['get', 'class'],
             'campsite',
             basemapImageIds.campSite,
+            'place_of_worship',
+            basemapImageIds.church,
+            'border_control',
+            basemapImageIds.borderControl,
             basemapImageIds.attraction,
           ],
         ],
@@ -1182,28 +1224,49 @@ function createBasemapLayers(
         'icon-ignore-placement': true,
       },
     },
-    {
-      // Springs and waterfalls come from Overture's copy of OSM: OpenMapTiles drops them.
-      id: mapLayerIds.waterPoints,
-      type: 'symbol',
-      source: mapSourceIds.waterPoints,
-      'source-layer': waterPointsSourceLayer,
-      minzoom: 12,
-      filter: waterPointFilter,
-      layout: {
-        'icon-image': [
-          'match',
-          ['get', 'class'],
-          'waterfall',
-          basemapImageIds.waterfall,
-          'hot_spring',
-          basemapImageIds.hotSpring,
-          basemapImageIds.spring,
-        ],
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-      },
-    },
+    overturePointLayer(
+      mapLayerIds.waterPoints,
+      pointFeatureSourceLayers.water,
+      [
+        'all',
+        ['==', ['geometry-type'], 'Point'],
+        ['in', ['get', 'class'], ['literal', ['spring', 'hot_spring', 'waterfall']]],
+      ],
+      [
+        'match',
+        ['get', 'class'],
+        'waterfall',
+        basemapImageIds.waterfall,
+        'hot_spring',
+        basemapImageIds.hotSpring,
+        basemapImageIds.spring,
+      ],
+      mapVisualPalette.water.label,
+    ),
+    overturePointLayer(
+      mapLayerIds.caves,
+      pointFeatureSourceLayers.land,
+      [
+        'all',
+        ['==', ['geometry-type'], 'Point'],
+        ['==', ['get', 'class'], 'cave_entrance'],
+      ],
+      basemapImageIds.cave,
+      mapVisualPalette.text.primary,
+    ),
+    // Defensive towers (Svaneti, Tusheti, Khevsureti) share the ruins sign.
+    overturePointLayer(
+      mapLayerIds.defensiveTowers,
+      pointFeatureSourceLayers.infrastructure,
+      [
+        'all',
+        ['==', ['geometry-type'], 'Point'],
+        ['==', ['get', 'subtype'], 'tower'],
+        ['==', ['get', 'class'], 'defensive'],
+      ],
+      basemapImageIds.ruins,
+      mapVisualPalette.text.primary,
+    ),
     {
       id: mapLayerIds.hikingPoiLabels,
       type: 'symbol',
@@ -1223,30 +1286,14 @@ function createBasemapLayers(
             'viewpoint',
             'castle',
             'ruins',
+            'christian',
+            'border_control',
           ],
         ],
       ],
       layout: { ...labelLayout, 'text-radial-offset': 1 },
       paint: {
         'text-color': mapVisualPalette.text.primary,
-        'text-halo-color': mapVisualPalette.text.haloVector,
-        'text-halo-width': 1.2,
-      },
-    },
-    {
-      id: mapLayerIds.waterPointLabels,
-      type: 'symbol',
-      source: mapSourceIds.waterPoints,
-      'source-layer': waterPointsSourceLayer,
-      minzoom: 13,
-      filter: ['all', waterPointFilter, ['has', '@name']],
-      layout: {
-        ...labelLayout,
-        'text-field': overtureEnglishFirstLabelExpression,
-        'text-radial-offset': 1,
-      },
-      paint: {
-        'text-color': mapVisualPalette.water.label,
         'text-halo-color': mapVisualPalette.text.haloVector,
         'text-halo-width': 1.2,
       },
@@ -1444,10 +1491,10 @@ export function createHikingMapStyle(
         url: configuration.detailVector.tileJsonUrl,
         attribution: configuration.detailVector.attribution,
       },
-      [mapSourceIds.waterPoints]: {
+      [mapSourceIds.pointFeatures]: {
         type: 'vector',
-        url: waterPointsSourceUrl(configuration.waterPoints),
-        attribution: configuration.waterPoints.attribution,
+        url: pointFeaturesSourceUrl(configuration.pointFeatures),
+        attribution: configuration.pointFeatures.attribution,
       },
       [mapSourceIds.satelliteBasemap]: {
         type: 'raster',
@@ -1526,7 +1573,7 @@ export function createHikingMapStyle(
       ...createBasemapLayers(
         configuration.vector.sourceLayers,
         configuration.detailVector.sourceLayers,
-        configuration.waterPoints.sourceLayer,
+        configuration.pointFeatures.sourceLayers,
       ),
     ],
   };

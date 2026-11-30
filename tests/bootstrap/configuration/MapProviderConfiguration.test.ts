@@ -202,21 +202,21 @@ describe('MapProviderConfiguration', () => {
       naprOrthophotoOrigins: ['https://nt0.napr.gov.ge', 'https://mp.napr.gov.ge'],
       sovietTopographicMapId: 'soviet-topographic',
       sovietTopographicMapOrigins: ['https://mp.napr.gov.ge'],
-      waterPointsId: 'overture-base',
-      waterPointsOrigin:
+      pointFeaturesId: 'overture-base',
+      pointFeaturesOrigin:
         'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com',
     });
   });
 
-  it('defaults Overture water points and keeps the release token of the archive URL', () => {
+  it('defaults Overture point features and keeps the release token of the archive URL', () => {
     const input = structuredClone(
       defaultMapProviderConfigurationInput,
     ) as unknown as Record<string, unknown>;
-    delete input.waterPoints;
+    delete input.pointFeatures;
 
     const configuration = parseMapProviderConfiguration(input, baseUrl);
 
-    expect(configuration.waterPoints.archiveUrlTemplate).toBe(
+    expect(configuration.pointFeatures.archiveUrlTemplate).toBe(
       'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles',
     );
   });

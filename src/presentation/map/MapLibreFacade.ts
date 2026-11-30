@@ -246,7 +246,7 @@ function categorizeMapError(
   if (
     sourceId === mapSourceIds.basemapVector ||
     sourceId === mapSourceIds.basemapDetailVector ||
-    sourceId === mapSourceIds.waterPoints
+    sourceId === mapSourceIds.pointFeatures
   ) {
     return 'base-vector';
   }

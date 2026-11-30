@@ -203,7 +203,15 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
-    [mapLayerIds.waterPointLabels]: {
+    [mapLayerIds.waterPoints]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
+    [mapLayerIds.caves]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
+    [mapLayerIds.defensiveTowers]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
@@ -282,7 +290,15 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },
-    [mapLayerIds.waterPointLabels]: {
+    [mapLayerIds.waterPoints]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.caves]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.defensiveTowers]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },

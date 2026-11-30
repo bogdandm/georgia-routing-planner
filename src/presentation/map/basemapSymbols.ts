@@ -1,7 +1,10 @@
 import fordSvg from '@waysidemapping/pinhead/dist/icons/arrows_left_right_above_water.svg?raw';
 import viewpointSvg from '@waysidemapping/pinhead/dist/icons/binoculars.svg?raw';
+import borderControlSvg from '@waysidemapping/pinhead/dist/icons/border_officer_with_stop_arm_with_passport.svg?raw';
 import hutSvg from '@waysidemapping/pinhead/dist/icons/cabin.svg?raw';
 import campSiteSvg from '@waysidemapping/pinhead/dist/icons/campsite.svg?raw';
+import caveSvg from '@waysidemapping/pinhead/dist/icons/cave.svg?raw';
+import churchSvg from '@waysidemapping/pinhead/dist/icons/chapel.svg?raw';
 import springSvg from '@waysidemapping/pinhead/dist/icons/droplet.svg?raw';
 import castleSvg from '@waysidemapping/pinhead/dist/icons/fortress.svg?raw';
 import guidepostSvg from '@waysidemapping/pinhead/dist/icons/guidepost.svg?raw';
@@ -285,6 +288,21 @@ const pinheadIcons: Readonly<
   [basemapImageIds.waterfall]: {
     svg: waterfallSvg,
     color: mapVisualPalette.water.label,
+    sizeCss: 16,
+  },
+  [basemapImageIds.cave]: {
+    svg: caveSvg,
+    color: mapVisualPalette.terrain.cliff,
+    sizeCss: 16,
+  },
+  [basemapImageIds.church]: {
+    svg: churchSvg,
+    color: mapVisualPalette.poi.historic,
+    sizeCss: 16,
+  },
+  [basemapImageIds.borderControl]: {
+    svg: borderControlSvg,
+    color: mapVisualPalette.restricted.line,
     sizeCss: 16,
   },
   [basemapImageIds.hut]: { svg: hutSvg, color: mapVisualPalette.poi.hut, sizeCss: 16 },

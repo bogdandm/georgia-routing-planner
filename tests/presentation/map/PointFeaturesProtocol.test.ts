@@ -2,7 +2,7 @@ import ky from 'ky';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { LatestReleaseArchiveSource } from '@/presentation/map/WaterPointsProtocol';
+import { LatestReleaseArchiveSource } from '@/presentation/map/PointFeaturesProtocol';
 import { mswServer } from '@test/setup/mswServer';
 
 const configuration = {
@@ -10,7 +10,7 @@ const configuration = {
   label: 'Overture Maps',
   releaseCatalogUrl: 'https://catalog.test/catalog.json',
   archiveUrlTemplate: 'https://archive.test/tiles/{release}/base.pmtiles',
-  sourceLayer: 'water',
+  sourceLayers: { water: 'water', land: 'land', infrastructure: 'infrastructure' },
   attribution: 'Overture Maps Foundation',
 } as const;
 

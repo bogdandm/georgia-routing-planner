@@ -219,6 +219,11 @@ msgstr "Base map: vector, satellite, orthophoto, or Soviet topographic maps."
 msgid "Bay"
 msgstr "Bay"
 
+#. js-lingui-id: nlITqv
+#: src/presentation/shell/MapLegend.tsx
+msgid "Border checkpoint"
+msgstr "Border checkpoint"
+
 #. js-lingui-id: IFenxZ
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Breaks and lunch"
@@ -279,6 +284,11 @@ msgstr "Cancel placing, point selection, or the ruler"
 msgid "Castle or fortress"
 msgstr "Castle or fortress"
 
+#. js-lingui-id: -dKWeV
+#: src/presentation/shell/MapLegend.tsx
+msgid "Cave"
+msgstr "Cave"
+
 #. js-lingui-id: 9sT6Sd
 #: src/presentation/shell/MapLegend.tsx
 msgid "Cemetery"
@@ -308,6 +318,11 @@ msgstr "Choose the days and hours of the forecast shown for every marker."
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Chrome manages HTTP and MapLibre tile caches internally. Web apps cannot measure or clear that browser cache. Applied raster sources are removed from MapLibre when they are replaced."
 msgstr "Chrome manages HTTP and MapLibre tile caches internally. Web apps cannot measure or clear that browser cache. Applied raster sources are removed from MapLibre when they are replaced."
+
+#. js-lingui-id: E04nlL
+#: src/presentation/shell/MapLegend.tsx
+msgid "Church or monastery"
+msgstr "Church or monastery"
 
 #. js-lingui-id: 3wV73y
 #: src/presentation/shell/formatPlaceSearchCategory.ts
@@ -1333,10 +1348,10 @@ msgstr "Row {row} grade, %"
 msgid "Row {row} speed, km/h"
 msgstr "Row {row} speed, km/h"
 
-#. js-lingui-id: 2mX_wb
+#. js-lingui-id: GEfUdt
 #: src/presentation/shell/MapLegend.tsx
-msgid "Ruins"
-msgstr "Ruins"
+msgid "Ruins or defensive tower"
+msgstr "Ruins or defensive tower"
 
 #. js-lingui-id: pDVOHm
 #: src/presentation/shell/OnboardingTour.tsx

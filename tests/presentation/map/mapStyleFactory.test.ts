@@ -560,14 +560,15 @@ describe('createHikingMapStyle', () => {
 
   it('labels Overture springs and waterfalls by English common name, else the romanized primary', () => {
     const style = createHikingMapStyle(configuration);
-    const labels = style.layers.find(
-      (layer) => layer.id === mapLayerIds.waterPointLabels,
-    );
-    if (labels?.type !== 'symbol') throw new Error('Missing water point labels');
-    const parsed = createExpression(labels.layout?.['text-field'], 'text-field');
+    const points = style.layers.find((layer) => layer.id === mapLayerIds.waterPoints);
+    if (points?.type !== 'symbol') throw new Error('Missing water points');
+    const parsed = createExpression(points.layout?.['text-field'], 'text-field');
     if (parsed.result !== 'success') throw new Error(JSON.stringify(parsed.value));
-    const label = (properties: Record<string, string>) =>
-      parsed.value.evaluate({ zoom: 14 }, { type: 'Point', properties }) as string;
+    const label = (properties: Record<string, string>, zoom = 14) =>
+      parsed.value.evaluate({ zoom }, { type: 'Point', properties }) as string;
+
+    // Names join the icons from z13 only.
+    expect(label({ '@name': 'Pansheti Mineral Spring' }, 12)).toBe('');
 
     // Property shapes as published in the Overture base theme over Georgia.
     expect(
@@ -764,6 +765,17 @@ describe('createHikingMapStyle', () => {
     expect(poiIcon({ class: 'attraction', subclass: 'attraction' })).toBe(
       basemapImageIds.attraction,
     );
+    // OpenMapTiles subclasses seen over Georgia; a shared shrine still counts as a church.
+    for (const subclass of ['christian', 'christian;pagan']) {
+      expect(showsPoi({ class: 'place_of_worship', subclass })).toBe(true);
+      expect(poiIcon({ class: 'place_of_worship', subclass })).toBe(
+        basemapImageIds.church,
+      );
+    }
+    expect(showsPoi({ class: 'place_of_worship', subclass: 'muslim' })).toBe(false);
+    const borderControl = { class: 'border_control', subclass: 'border_control' };
+    expect(showsPoi(borderControl)).toBe(true);
+    expect(poiIcon(borderControl)).toBe(basemapImageIds.borderControl);
   });
 
   it('draws GOST signs for vegetation, plantings, swamps, scree, and cemeteries', () => {

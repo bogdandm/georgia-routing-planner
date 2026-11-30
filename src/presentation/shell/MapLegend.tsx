@@ -211,6 +211,10 @@ const legendGroups: readonly {
         symbol: { kind: 'icon', image: basemapImageIds.waterfall },
       },
       {
+        label: msg`Cave`,
+        symbol: { kind: 'icon', image: basemapImageIds.cave },
+      },
+      {
         label: msg`Ford`,
         symbol: { kind: 'icon', image: basemapImageIds.ford },
       },
@@ -227,8 +231,16 @@ const legendGroups: readonly {
         symbol: { kind: 'icon', image: basemapImageIds.castle },
       },
       {
-        label: msg`Ruins`,
+        label: msg`Ruins or defensive tower`,
         symbol: { kind: 'icon', image: basemapImageIds.ruins },
+      },
+      {
+        label: msg`Church or monastery`,
+        symbol: { kind: 'icon', image: basemapImageIds.church },
+      },
+      {
+        label: msg`Border checkpoint`,
+        symbol: { kind: 'icon', image: basemapImageIds.borderControl },
       },
       {
         label: msg`Other attraction`,

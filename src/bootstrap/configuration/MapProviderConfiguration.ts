@@ -145,17 +145,21 @@ const defaultSovietTopographicMap = {
 };
 
 /**
- * Overture Maps base theme as PMTiles: its `water` layer carries OSM springs and
- * waterfalls as points, which OpenMapTiles and Shortbread omit. Only the latest releases
- * stay online, so the archive URL is completed with the catalog's `latest` release.
+ * Overture Maps base theme as PMTiles: OSM springs, waterfalls, cave entrances, and
+ * defensive towers as points, which OpenMapTiles and Shortbread omit. Only the latest
+ * releases stay online, so the archive URL is completed with the catalog's `latest`.
  */
-const defaultWaterPoints = {
+const defaultPointFeatures = {
   id: 'overture-base',
   label: 'Overture Maps',
   releaseCatalogUrl: 'https://stac.overturemaps.org/catalog.json',
   archiveUrlTemplate:
     'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles',
-  sourceLayer: 'water',
+  sourceLayers: {
+    water: 'water',
+    land: 'land',
+    infrastructure: 'infrastructure',
+  },
   // Overture's ODbL credit is "© OpenStreetMap contributors, Overture Maps Foundation";
   // the OSM half is already credited by the detail vector source.
   attribution:
@@ -266,16 +270,22 @@ const satelliteBasemapSchema = z
   })
   .strict();
 
-const waterPointsSchema = z
+const pointFeaturesSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/u),
     label: z.string().min(1).max(80),
     releaseCatalogUrl: endpointSchema,
     archiveUrlTemplate: endpointSchema.refine(
       (value) => value.includes('{release}'),
-      'Water-point archive endpoint must contain {release}.',
+      'Point-feature archive endpoint must contain {release}.',
     ),
-    sourceLayer: z.string().min(1),
+    sourceLayers: z
+      .object({
+        water: z.string().min(1),
+        land: z.string().min(1),
+        infrastructure: z.string().min(1),
+      })
+      .strict(),
     attribution: safeAttributionSchema,
   })
   .strict();
@@ -420,7 +430,7 @@ const mapProviderConfigurationInputSchema = z
       })
       .strict()
       .default(defaultSovietTopographicMap),
-    waterPoints: waterPointsSchema.default(defaultWaterPoints),
+    pointFeatures: pointFeaturesSchema.default(defaultPointFeatures),
     policy: z
       .object({
         requestTimeoutMs: z.number().int().min(1_000).max(30_000),
@@ -541,12 +551,16 @@ interface MapProviderConfigurationInput {
     };
     readonly attribution: string;
   };
-  readonly waterPoints: {
+  readonly pointFeatures: {
     readonly id: string;
     readonly label: string;
     readonly releaseCatalogUrl: string;
     readonly archiveUrlTemplate: string;
-    readonly sourceLayer: string;
+    readonly sourceLayers: {
+      readonly water: string;
+      readonly land: string;
+      readonly infrastructure: string;
+    };
     readonly attribution: string;
   };
   readonly policy: {
@@ -583,8 +597,8 @@ interface MapProviderConfigurationSummary {
   readonly naprOrthophotoOrigins: readonly string[];
   readonly sovietTopographicMapId: string;
   readonly sovietTopographicMapOrigins: readonly string[];
-  readonly waterPointsId: string;
-  readonly waterPointsOrigin: string;
+  readonly pointFeaturesId: string;
+  readonly pointFeaturesOrigin: string;
 }
 
 /** Anonymous, credential-free provider defaults used when no public override is supplied. */
@@ -669,7 +683,7 @@ export const defaultMapProviderConfigurationInput = {
   esriSatelliteBasemap: defaultEsriSatelliteBasemap,
   naprOrthophoto: defaultNaprOrthophoto,
   sovietTopographicMap: defaultSovietTopographicMap,
-  waterPoints: defaultWaterPoints,
+  pointFeatures: defaultPointFeatures,
   policy: {
     requestTimeoutMs: 15_000,
     equivalentErrorWindowMs: 10_000,
@@ -779,11 +793,14 @@ export function parseMapProviderConfiguration(
         },
       },
     },
-    waterPoints: {
-      ...parsed.waterPoints,
-      releaseCatalogUrl: resolveEndpoint(parsed.waterPoints.releaseCatalogUrl, baseUrl),
+    pointFeatures: {
+      ...parsed.pointFeatures,
+      releaseCatalogUrl: resolveEndpoint(
+        parsed.pointFeatures.releaseCatalogUrl,
+        baseUrl,
+      ),
       archiveUrlTemplate: resolveEndpoint(
-        parsed.waterPoints.archiveUrlTemplate,
+        parsed.pointFeatures.archiveUrlTemplate,
         baseUrl,
       ),
     },
@@ -870,7 +887,7 @@ export function summarizeMapProviderConfiguration(
         ),
       ),
     ],
-    waterPointsId: configuration.waterPoints.id,
-    waterPointsOrigin: new URL(configuration.waterPoints.archiveUrlTemplate).origin,
+    pointFeaturesId: configuration.pointFeatures.id,
+    pointFeaturesOrigin: new URL(configuration.pointFeatures.archiveUrlTemplate).origin,
   };
 }

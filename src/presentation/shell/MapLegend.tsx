@@ -199,6 +199,22 @@ const legendGroups: readonly {
         symbol: { kind: 'icon', image: basemapImageIds.drinkingWater },
       },
       {
+        label: msg`Spring`,
+        symbol: { kind: 'icon', image: basemapImageIds.spring },
+      },
+      {
+        label: msg`Hot spring`,
+        symbol: { kind: 'icon', image: basemapImageIds.hotSpring },
+      },
+      {
+        label: msg`Waterfall`,
+        symbol: { kind: 'icon', image: basemapImageIds.waterfall },
+      },
+      {
+        label: msg`Cave`,
+        symbol: { kind: 'icon', image: basemapImageIds.cave },
+      },
+      {
         label: msg`Ford`,
         symbol: { kind: 'icon', image: basemapImageIds.ford },
       },
@@ -217,6 +233,14 @@ const legendGroups: readonly {
       {
         label: msg`Ruins`,
         symbol: { kind: 'icon', image: basemapImageIds.ruins },
+      },
+      {
+        label: msg`Church or monastery`,
+        symbol: { kind: 'icon', image: basemapImageIds.church },
+      },
+      {
+        label: msg`Border checkpoint`,
+        symbol: { kind: 'icon', image: basemapImageIds.borderControl },
       },
       {
         label: msg`Other attraction`,

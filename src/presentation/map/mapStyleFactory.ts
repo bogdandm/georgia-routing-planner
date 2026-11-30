@@ -40,6 +40,7 @@ import {
   mapVisualPalette,
   type MapVisualModePaint,
 } from '@/presentation/map/mapVisualPalette';
+import { pointFeaturesSourceUrl } from '@/presentation/map/PointFeaturesProtocol';
 import type { SatelliteComparisonOverlays } from '@/presentation/map/MapLibreLayerController';
 import {
   createContourLabelLayer,
@@ -322,41 +323,80 @@ function romanizedCharacterExpression(index: number): ExpressionSpecification {
 }
 
 /**
- * English name first, then the provider transliteration, then the native name; the
- * result is romanized like track names (Georgian road-sign style, BGN/PCGN Cyrillic)
- * so the map never shows Georgian or Cyrillic script.
+ * Romanizes `label` like track names (Georgian road-sign style, BGN/PCGN Cyrillic) so the
+ * map never shows Georgian or Cyrillic script. Only `nativeName` decides whether the
+ * feature is Georgian: `name:ka` also exists on foreign places (Qatar).
  */
-export const englishFirstLabelExpression: ExpressionSpecification = [
-  'let',
-  'label',
-  [
-    'coalesce',
-    ['get', 'name:en'],
-    ['get', 'name:latin'],
-    ['get', 'name_en'],
-    ['get', 'name'],
-    '',
-  ],
-  // Only the native `name` decides: `name:ka` also exists on foreign places (Qatar).
-  'georgianName',
-  [
+function romanizedLabelExpression(
+  label: ExpressionSpecification,
+  nativeName: ExpressionSpecification,
+): ExpressionSpecification {
+  return [
     'let',
-    'initial',
-    ['downcase', ['slice', ['coalesce', ['get', 'name'], ''], 0, 1]],
-    ['all', ['>=', ['var', 'initial'], 'ა'], ['<=', ['var', 'initial'], 'ჿ']],
-  ],
-  [
-    'case',
-    ['<=', ['length', ['var', 'label']], romanizedLabelMaximumLength],
+    'label',
+    label,
+    'georgianName',
     [
-      'concat',
-      ...Array.from({ length: romanizedLabelMaximumLength }, (_, index) =>
-        romanizedCharacterExpression(index),
-      ),
+      'let',
+      'initial',
+      ['downcase', ['slice', ['coalesce', nativeName, ''], 0, 1]],
+      ['all', ['>=', ['var', 'initial'], 'ა'], ['<=', ['var', 'initial'], 'ჿ']],
     ],
-    ['var', 'label'],
-  ],
-];
+    [
+      'case',
+      ['<=', ['length', ['var', 'label']], romanizedLabelMaximumLength],
+      [
+        'concat',
+        ...Array.from({ length: romanizedLabelMaximumLength }, (_, index) =>
+          romanizedCharacterExpression(index),
+        ),
+      ],
+      ['var', 'label'],
+    ],
+  ];
+}
+
+/** English name first, then the provider transliteration, then the native name. */
+export const englishFirstLabelExpression: ExpressionSpecification =
+  romanizedLabelExpression(
+    [
+      'coalesce',
+      ['get', 'name:en'],
+      ['get', 'name:latin'],
+      ['get', 'name_en'],
+      ['get', 'name'],
+      '',
+    ],
+    ['get', 'name'],
+  );
+
+/**
+ * Overture's English common name, else its primary name, romanized. Overture packs names
+ * into a JSON string that expressions cannot parse, so the English value is cut out of
+ * the text between `"en":"` and the next quote.
+ */
+const overtureEnglishFirstLabelExpression: ExpressionSpecification =
+  romanizedLabelExpression(
+    [
+      'let',
+      'names',
+      ['coalesce', ['get', 'names'], ''],
+      'start',
+      ['+', ['index-of', '"en":"', ['coalesce', ['get', 'names'], '']], 6],
+      [
+        'case',
+        ['>=', ['var', 'start'], 6],
+        [
+          'slice',
+          ['var', 'names'],
+          ['var', 'start'],
+          ['index-of', '"', ['var', 'names'], ['var', 'start']],
+        ],
+        ['coalesce', ['get', '@name'], ''],
+      ],
+    ],
+    ['get', '@name'],
+  );
 
 const labelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': englishFirstLabelExpression,
@@ -368,6 +408,41 @@ const labelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
 };
 
 /**
+ * One Overture point family: icons from z12 and, from z13, the English-first name. A
+ * name that collides is hidden while its icon stays, as for the hiking POIs.
+ */
+function overturePointLayer(
+  id: string,
+  sourceLayer: string,
+  filter: ExpressionSpecification,
+  iconImage: ExpressionSpecification | string,
+  textColor: string,
+): SymbolLayerSpecification {
+  return {
+    id,
+    type: 'symbol',
+    source: mapSourceIds.pointFeatures,
+    'source-layer': sourceLayer,
+    minzoom: 12,
+    filter,
+    layout: {
+      ...labelLayout,
+      'text-field': ['step', ['zoom'], '', 13, overtureEnglishFirstLabelExpression],
+      'text-radial-offset': 1,
+      'text-optional': true,
+      'icon-image': iconImage,
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+    paint: {
+      'text-color': textColor,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+      'text-halo-width': 1.2,
+    },
+  };
+}
+
+/**
  * Protected land drawn by the style. `conservation` (protected landscapes) covers
  * inhabited and farmed land too broadly to mark as a reserve, so it is left out.
  */
@@ -377,9 +452,46 @@ const protectedAreaFilter: ExpressionSpecification = [
   'conservation',
 ];
 
+/**
+ * OpenMapTiles waterway width by class: rivers stay readable from z8, ditches and drains
+ * appear only from z12. Zoom must be the outermost input, so each stop matches the class.
+ */
+const waterwayWidth: ExpressionSpecification = [
+  'interpolate',
+  ['exponential', 1.5],
+  ['zoom'],
+  8,
+  ['match', ['get', 'class'], 'river', 0.8, 'canal', 0.5, ['ditch', 'drain'], 0, 0.3],
+  12,
+  ['match', ['get', 'class'], 'river', 1.8, 'canal', 1.1, ['ditch', 'drain'], 0, 0.8],
+  14,
+  ['match', ['get', 'class'], 'river', 3.2, 'canal', 2.2, ['ditch', 'drain'], 0.8, 1.6],
+  16,
+  ['match', ['get', 'class'], 'river', 5, 'canal', 3.5, ['ditch', 'drain'], 1.4, 2.4],
+];
+
+/** Culverts and other piped waterways are paler, so they read as hidden, not open water. */
+const waterwayColor: ExpressionSpecification = [
+  'case',
+  ['==', ['get', 'brunnel'], 'tunnel'],
+  mapVisualPalette.water.faded,
+  mapVisualPalette.water.line,
+];
+
+const waterOutlineWidth: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  8,
+  0.6,
+  14,
+  1.4,
+];
+
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
+  pointFeatureSourceLayers: MapProviderConfiguration['pointFeatures']['sourceLayers'],
 ): readonly LayerSpecification[] {
   const source = mapSourceIds.basemapVector;
   const detailSource = mapSourceIds.basemapDetailVector;
@@ -707,9 +819,10 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.waterways,
       filter: ['!=', ['get', 'intermittent'], 1],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': mapVisualPalette.water.line,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2],
+        'line-color': waterwayColor,
+        'line-width': waterwayWidth,
       },
     },
     {
@@ -718,10 +831,11 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.waterways,
       filter: ['==', ['get', 'intermittent'], 1],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': mapVisualPalette.water.line,
+        'line-color': waterwayColor,
         'line-dasharray': [4, 3],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2],
+        'line-width': waterwayWidth,
       },
     },
     {
@@ -730,8 +844,45 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.water,
       paint: {
-        'fill-color': mapVisualPalette.water.fill,
+        'fill-color': [
+          'case',
+          ['==', ['get', 'intermittent'], 1],
+          mapVisualPalette.water.faded,
+          mapVisualPalette.water.fill,
+        ],
         ...mapVisualModePaint.vector[mapLayerIds.water],
+      },
+    },
+    {
+      // Shorelines replace the water fill over imagery, which already shows the water.
+      // OpenMapTiles splits ocean polygons into a grid, so their rings are not coastlines.
+      id: mapLayerIds.waterOutlines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.water,
+      filter: [
+        'all',
+        ['!=', ['get', 'intermittent'], 1],
+        ['!=', ['get', 'class'], 'ocean'],
+      ],
+      paint: {
+        'line-color': mapVisualPalette.water.line,
+        'line-width': waterOutlineWidth,
+        ...mapVisualModePaint.vector[mapLayerIds.waterOutlines],
+      },
+    },
+    {
+      // Seasonal lakes keep a dashed shoreline in both visual modes.
+      id: mapLayerIds.intermittentWaterOutlines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.water,
+      filter: ['==', ['get', 'intermittent'], 1],
+      paint: {
+        'line-color': mapVisualPalette.water.line,
+        'line-dasharray': [3, 2],
+        'line-width': waterOutlineWidth,
+        ...mapVisualModePaint.vector[mapLayerIds.intermittentWaterOutlines],
       },
     },
     {
@@ -1009,10 +1160,20 @@ function createBasemapLayers(
       minzoom: 11,
       // Lodging is limited to mountain huts: hotels and guest houses are not hiking POIs.
       // OpenMapTiles class `castle` carries `historic=castle` (fortresses included) and
-      // `historic=ruins` as subclasses `castle` and `ruins`.
+      // `historic=ruins` as subclasses `castle` and `ruins`. Churches and monasteries are
+      // Christian places of worship, whose subclass may list several religions.
       filter: [
         'any',
-        ['in', ['get', 'class'], ['literal', ['campsite', 'attraction', 'castle']]],
+        [
+          'in',
+          ['get', 'class'],
+          ['literal', ['campsite', 'attraction', 'castle', 'border_control']],
+        ],
+        [
+          'all',
+          ['==', ['get', 'class'], 'place_of_worship'],
+          ['in', 'christian', ['coalesce', ['get', 'subclass'], '']],
+        ],
         [
           'in',
           ['get', 'subclass'],
@@ -1052,6 +1213,10 @@ function createBasemapLayers(
             ['get', 'class'],
             'campsite',
             basemapImageIds.campSite,
+            'place_of_worship',
+            basemapImageIds.church,
+            'border_control',
+            basemapImageIds.borderControl,
             basemapImageIds.attraction,
           ],
         ],
@@ -1059,6 +1224,36 @@ function createBasemapLayers(
         'icon-ignore-placement': true,
       },
     },
+    overturePointLayer(
+      mapLayerIds.waterPoints,
+      pointFeatureSourceLayers.water,
+      [
+        'all',
+        ['==', ['geometry-type'], 'Point'],
+        ['in', ['get', 'class'], ['literal', ['spring', 'hot_spring', 'waterfall']]],
+      ],
+      [
+        'match',
+        ['get', 'class'],
+        'waterfall',
+        basemapImageIds.waterfall,
+        'hot_spring',
+        basemapImageIds.hotSpring,
+        basemapImageIds.spring,
+      ],
+      mapVisualPalette.water.label,
+    ),
+    overturePointLayer(
+      mapLayerIds.caves,
+      pointFeatureSourceLayers.land,
+      [
+        'all',
+        ['==', ['geometry-type'], 'Point'],
+        ['==', ['get', 'class'], 'cave_entrance'],
+      ],
+      basemapImageIds.cave,
+      mapVisualPalette.text.primary,
+    ),
     {
       id: mapLayerIds.hikingPoiLabels,
       type: 'symbol',
@@ -1078,6 +1273,8 @@ function createBasemapLayers(
             'viewpoint',
             'castle',
             'ruins',
+            'christian',
+            'border_control',
           ],
         ],
       ],
@@ -1281,6 +1478,11 @@ export function createHikingMapStyle(
         url: configuration.detailVector.tileJsonUrl,
         attribution: configuration.detailVector.attribution,
       },
+      [mapSourceIds.pointFeatures]: {
+        type: 'vector',
+        url: pointFeaturesSourceUrl(configuration.pointFeatures),
+        attribution: configuration.pointFeatures.attribution,
+      },
       [mapSourceIds.satelliteBasemap]: {
         type: 'raster',
         tiles: [...configuration.satelliteBasemap.tileUrls],
@@ -1358,6 +1560,7 @@ export function createHikingMapStyle(
       ...createBasemapLayers(
         configuration.vector.sourceLayers,
         configuration.detailVector.sourceLayers,
+        configuration.pointFeatures.sourceLayers,
       ),
     ],
   };

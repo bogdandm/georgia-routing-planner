@@ -309,6 +309,49 @@ const shortbreadTileJsonFixture = {
   })),
 };
 
+const overtureCatalogOrigin = 'https://stac.overturemaps.org';
+const overtureArchiveOrigin =
+  'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
+const overtureFixtureRelease = '2026-01-01.0';
+
+/**
+ * Smallest valid PMTiles v3 archive: an uncompressed header, an empty root directory,
+ * and `{}` metadata, so the Overture source loads and every tile is empty.
+ */
+function createEmptyPmtilesFixture(): Buffer {
+  const headerLength = 127;
+  const rootDirectory = Buffer.from([0]);
+  const metadata = Buffer.from('{}');
+  const header = Buffer.alloc(headerLength);
+  header.write('PMTiles', 0, 'ascii');
+  header[7] = 3;
+  const offsets = [
+    headerLength,
+    rootDirectory.length,
+    headerLength + rootDirectory.length,
+    metadata.length,
+    0,
+    0,
+    headerLength + rootDirectory.length + metadata.length,
+    0,
+    0,
+    0,
+    0,
+  ];
+  offsets.forEach((value, index) => {
+    header.writeBigUInt64LE(BigInt(value), 8 + index * 8);
+  });
+  // clustered, internal compression none, tile compression none, MVT, z0–13.
+  Buffer.from([1, 1, 1, 1, 0, 13]).copy(header, 96);
+  header.writeInt32LE(-1_800_000_000, 102);
+  header.writeInt32LE(-850_000_000, 106);
+  header.writeInt32LE(1_800_000_000, 110);
+  header.writeInt32LE(850_000_000, 114);
+  return Buffer.concat([header, rootDirectory, metadata]);
+}
+
+const overtureArchiveFixture = createEmptyPmtilesFixture();
+
 /**
  * Replaces all configured provider traffic with deterministic local responses.
  * The OpenFreeMap tile contains a synthetic water polygon and hiking path; the
@@ -327,6 +370,28 @@ export async function installMapProviderFixtures(page: Page): Promise<void> {
       skip.click();
     }).observe(document, { childList: true, subtree: true });
   });
+  await page.route(`${overtureCatalogOrigin}/catalog.json`, (route) =>
+    route.fulfill({ json: { latest: overtureFixtureRelease } }),
+  );
+  await page.route(
+    `${overtureArchiveOrigin}/tiles/${overtureFixtureRelease}/base.pmtiles`,
+    (route) => {
+      const range = /^bytes=(\d+)-(\d+)$/u.exec(route.request().headers().range ?? '');
+      if (range === null) return route.fulfill({ status: 416 });
+      const start = Number(range[1]);
+      const end = Math.min(Number(range[2]), overtureArchiveFixture.length - 1);
+      return route.fulfill({
+        status: 206,
+        contentType: 'application/octet-stream',
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'ETag, Content-Range',
+          'content-range': `bytes ${String(start)}-${String(end)}/${String(overtureArchiveFixture.length)}`,
+        },
+        body: overtureArchiveFixture.subarray(start, end + 1),
+      });
+    },
+  );
   await page.route(`${overpassOrigin}/api/interpreter**`, (route) => {
     const body = new URLSearchParams(route.request().postData() ?? '');
     const query = body.get('data') ?? '';
@@ -508,6 +573,10 @@ export function isConfiguredProviderRequest(url: URL): boolean {
     return /^\/\d+\/\d+\/\d+\.webp$/u.test(url.pathname);
   if (url.origin === nominatimOrigin) return url.pathname === '/reverse';
   if (url.origin === overpassOrigin) return url.pathname === '/api/interpreter';
+  if (url.origin === overtureCatalogOrigin) return url.pathname === '/catalog.json';
+  if (url.origin === overtureArchiveOrigin) {
+    return url.pathname === `/tiles/${overtureFixtureRelease}/base.pmtiles`;
+  }
   return (
     url.origin === openFreeMapOrigin ||
     url.origin === shortbreadOrigin ||

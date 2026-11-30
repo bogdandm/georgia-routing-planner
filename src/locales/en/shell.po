@@ -219,6 +219,11 @@ msgstr "Base map: vector, satellite, orthophoto, or Soviet topographic maps."
 msgid "Bay"
 msgstr "Bay"
 
+#. js-lingui-id: nlITqv
+#: src/presentation/shell/MapLegend.tsx
+msgid "Border checkpoint"
+msgstr "Border checkpoint"
+
 #. js-lingui-id: IFenxZ
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Breaks and lunch"
@@ -279,6 +284,11 @@ msgstr "Cancel placing, point selection, or the ruler"
 msgid "Castle or fortress"
 msgstr "Castle or fortress"
 
+#. js-lingui-id: -dKWeV
+#: src/presentation/shell/MapLegend.tsx
+msgid "Cave"
+msgstr "Cave"
+
 #. js-lingui-id: 9sT6Sd
 #: src/presentation/shell/MapLegend.tsx
 msgid "Cemetery"
@@ -308,6 +318,11 @@ msgstr "Choose the days and hours of the forecast shown for every marker."
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Chrome manages HTTP and MapLibre tile caches internally. Web apps cannot measure or clear that browser cache. Applied raster sources are removed from MapLibre when they are replaced."
 msgstr "Chrome manages HTTP and MapLibre tile caches internally. Web apps cannot measure or clear that browser cache. Applied raster sources are removed from MapLibre when they are replaced."
+
+#. js-lingui-id: E04nlL
+#: src/presentation/shell/MapLegend.tsx
+msgid "Church or monastery"
+msgstr "Church or monastery"
 
 #. js-lingui-id: 3wV73y
 #: src/presentation/shell/formatPlaceSearchCategory.ts
@@ -676,6 +691,11 @@ msgstr "Hiking time settings"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Horizontal speed, km/h"
 msgstr "Horizontal speed, km/h"
+
+#. js-lingui-id: XJcPAl
+#: src/presentation/shell/MapLegend.tsx
+msgid "Hot spring"
+msgstr "Hot spring"
 
 #. js-lingui-id: nWpAGx
 #: src/presentation/shell/OnboardingTour.tsx
@@ -1612,6 +1632,7 @@ msgstr "Speed, km/h"
 
 #. js-lingui-id: og87nv
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Spring"
 msgstr "Spring"
 
@@ -1856,6 +1877,7 @@ msgstr "Water body"
 
 #. js-lingui-id: u-lTLZ
 #: src/presentation/shell/formatPlaceSearchCategory.ts
+#: src/presentation/shell/MapLegend.tsx
 msgid "Waterfall"
 msgstr "Waterfall"
 

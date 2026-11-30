@@ -365,9 +365,14 @@ describe('createHikingMapStyle', () => {
     expect(
       orderedLayerIds.slice(
         orderedLayerIds.indexOf(mapLayerIds.water) + 1,
-        orderedLayerIds.indexOf(mapLayerIds.water) + 3,
+        orderedLayerIds.indexOf(mapLayerIds.water) + 5,
       ),
-    ).toEqual([mapLayerIds.buildings, mapLayerIds.boundaries]);
+    ).toEqual([
+      mapLayerIds.waterOutlines,
+      mapLayerIds.intermittentWaterOutlines,
+      mapLayerIds.buildings,
+      mapLayerIds.boundaries,
+    ]);
   });
 
   it('retains provider attribution and contains no query secrets', () => {
@@ -553,6 +558,38 @@ describe('createHikingMapStyle', () => {
     expect(drawn('conservation')).toEqual([false, false, false]);
   });
 
+  it('labels Overture springs and waterfalls by English common name, else the romanized primary', () => {
+    const style = createHikingMapStyle(configuration);
+    const points = style.layers.find((layer) => layer.id === mapLayerIds.waterPoints);
+    if (points?.type !== 'symbol') throw new Error('Missing water points');
+    const parsed = createExpression(points.layout?.['text-field'], 'text-field');
+    if (parsed.result !== 'success') throw new Error(JSON.stringify(parsed.value));
+    const label = (properties: Record<string, string>, zoom = 14) =>
+      parsed.value.evaluate({ zoom }, { type: 'Point', properties }) as string;
+
+    // Names join the icons from z13 only.
+    expect(label({ '@name': 'Pansheti Mineral Spring' }, 12)).toBe('');
+
+    // Property shapes as published in the Overture base theme over Georgia.
+    expect(
+      label({
+        '@name': 'არშას პატარა ჩანჩქერი',
+        names:
+          '{"common":{"ru":"Малый водопад Арша","en":"Arsha Small Waterfall","ka":"არშას პატარა ჩანჩქერი"},"primary":"არშას პატარა ჩანჩქერი"}',
+      }),
+    ).toBe('Arsha Small Waterfall');
+    expect(
+      label({
+        '@name': 'არშას დიდი ჩანჩქერი',
+        names:
+          '{"rules":[{"variant":"alternate","language":"en","value":"Woman\'s Hair Waterfall"}],"common":{"ru":"Большой водопад Арша","ka":"არშას დიდი ჩანჩქერი"},"primary":"არშას დიდი ჩანჩქერი"}',
+      }),
+    ).toBe(romanizePlaceLabel('არშას დიდი ჩანჩქერი'));
+    expect(label({ '@name': 'Pansheti Mineral Spring' })).toBe(
+      'Pansheti Mineral Spring',
+    );
+  });
+
   it('labels English first and romanizes native names like track names', () => {
     const parsed = createExpression(englishFirstLabelExpression, 'text-field');
     if (parsed.result !== 'success') throw new Error(JSON.stringify(parsed.value));
@@ -728,6 +765,17 @@ describe('createHikingMapStyle', () => {
     expect(poiIcon({ class: 'attraction', subclass: 'attraction' })).toBe(
       basemapImageIds.attraction,
     );
+    // OpenMapTiles subclasses seen over Georgia; a shared shrine still counts as a church.
+    for (const subclass of ['christian', 'christian;pagan']) {
+      expect(showsPoi({ class: 'place_of_worship', subclass })).toBe(true);
+      expect(poiIcon({ class: 'place_of_worship', subclass })).toBe(
+        basemapImageIds.church,
+      );
+    }
+    expect(showsPoi({ class: 'place_of_worship', subclass: 'muslim' })).toBe(false);
+    const borderControl = { class: 'border_control', subclass: 'border_control' };
+    expect(showsPoi(borderControl)).toBe(true);
+    expect(poiIcon(borderControl)).toBe(basemapImageIds.borderControl);
   });
 
   it('draws GOST signs for vegetation, plantings, swamps, scree, and cemeteries', () => {
@@ -1047,6 +1095,10 @@ describe('createSatelliteCompareMapStyle', () => {
     );
     expect(layer(style, mapLayerIds.roads)).toHaveProperty(
       ['paint', 'line-opacity'],
+      1,
+    );
+    expect(layer(style, mapLayerIds.roads)).toHaveProperty(
+      ['paint', 'line-layer-opacity'],
       0.48,
     );
     expect(layer(style, mapLayerIds.placeLabels)).toHaveProperty(

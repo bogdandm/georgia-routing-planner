@@ -177,18 +177,19 @@ On style readiness, style data changes, imagery swaps, preference changes, and 3
 transitions, the layer controller idempotently restores the DEM source, relief shade,
 sun-shadow raster, generated contour source, minor/index lines, and index labels. The
 order is base surface fills, relief/satellite in the selected order, waterways,
-contours, water-body polygons, sun shadow, buildings, then OSM boundaries, transport,
-ridges and cliffs, the Sentinel scene footprint, user routes and tracks, and finally
-icons and labels (contour labels included), so relief and shadow stay visible over
-opaque land-cover fills while water bodies mask isolines and shadow. 3D terrain draws
-consecutive line, fill, raster, and hillshade layers into one draped texture per terrain
-tile, and every icon or label layer between them would add another full set of textures
-and terrain passes; keeping all lines and fills below the first icon layer gives the
-main map one draped stack. A paint change redraws the draped textures only on its first
-frame, so the style disables paint transitions (`transition` of zero): a fade would
-freeze them at the previous value, leaving land-cover fills over imagery after a switch
-to satellite, or missing after a switch back, until the camera moves. Changing the
-contour interval updates the existing vector source's tiles without touching the camera.
+contours, water-body polygons and shorelines, sun shadow, buildings, then OSM
+boundaries, transport, ridges and cliffs, the Sentinel scene footprint, user routes and
+tracks, and finally icons and labels (contour labels included), so relief and shadow
+stay visible over opaque land-cover fills while water bodies mask isolines and shadow.
+3D terrain draws consecutive line, fill, raster, and hillshade layers into one draped
+texture per terrain tile, and every icon or label layer between them would add another
+full set of textures and terrain passes; keeping all lines and fills below the first
+icon layer gives the main map one draped stack. A paint change redraws the draped
+textures only on its first frame, so the style disables paint transitions (`transition`
+of zero): a fade would freeze them at the previous value, leaving land-cover fills over
+imagery after a switch to satellite, or missing after a switch back, until the camera
+moves. Changing the contour interval updates the existing vector source's tiles without
+touching the camera.
 
 The `terrain-dem` raster-dem source points at the provider URL, so MapLibre fetches,
 caches, and decodes relief and 3D terrain tiles on its own workers. Contours use a
@@ -247,21 +248,21 @@ sequenceDiagram
 While the sun-shadow style is chosen, `terrain-relief` is visible (so neither the user
 nor the weather map hides it), and shadows are not known to be unavailable, the
 controller keeps the `terrain-sun-shadow` raster source (every zoom up to z12,
-overzoomed above) and its layer directly above the water polygons, so lakes and contours
-are shaded too. Once that layer exists it sets the relief hillshade's minimum zoom to 24
-so the fixed-light shading does not double the real-sun relief; a failed shadow setup
-leaves the relief drawn. Choosing the classic style or hiding relief removes the source
-and layer and restores the relief zoom range; every relief visibility change reconciles
-them. Choosing the sun-shadow style while relief is hidden makes relief visible through
-`setLayerVisibility`, which persists it like a Layers checkbox. The tile URL carries the
-instant as a whole epoch minute, so an unchanged minute changes nothing, and a new
-minute replaces the source tiles with `setTiles`: MapLibre requests only the visible
-tiles again, but renders every replaced minute in full. So while the shadow source is
-still loading the applied minute, a newer one only updates the store and waits; the
-source's next `sourcedata` event with the source loaded applies the latest minute, and
-day playback counts a waiting minute as still loading. `setSunShadow` with
-`drawEveryStep` (the Alt time keys) applies each minute at once instead. When a camera
-move settles, the instant is clamped again to the shown range at the new center,
+overzoomed above) and its layer directly above the water polygons and shorelines, so
+lakes and contours are shaded too. Once that layer exists it sets the relief hillshade's
+minimum zoom to 24 so the fixed-light shading does not double the real-sun relief; a
+failed shadow setup leaves the relief drawn. Choosing the classic style or hiding relief
+removes the source and layer and restores the relief zoom range; every relief visibility
+change reconciles them. Choosing the sun-shadow style while relief is hidden makes
+relief visible through `setLayerVisibility`, which persists it like a Layers checkbox.
+The tile URL carries the instant as a whole epoch minute, so an unchanged minute changes
+nothing, and a new minute replaces the source tiles with `setTiles`: MapLibre requests
+only the visible tiles again, but renders every replaced minute in full. So while the
+shadow source is still loading the applied minute, a newer one only updates the store
+and waits; the source's next `sourcedata` event with the source loaded applies the
+latest minute, and day playback counts a waiting minute as still loading. `setSunShadow`
+with `drawEveryStep` (the Alt time keys) applies each minute at once instead. When a
+camera move settles, the instant is clamped again to the shown range at the new center,
 matching the panel. Otherwise camera moves (pan, rotate, pitch, 3D) never recompute,
 because MapLibre's tile cache and the worker's mask cache already hold the tiles;
 returning to an earlier minute hits the mask cache. Compare panes never add the source.

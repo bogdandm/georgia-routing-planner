@@ -246,7 +246,8 @@ function categorizeMapError(
   if (sourceId === mapSourceIds.terrainDem) return 'terrain';
   if (
     sourceId === mapSourceIds.basemapVector ||
-    sourceId === mapSourceIds.basemapDetailVector
+    sourceId === mapSourceIds.basemapDetailVector ||
+    sourceId === mapSourceIds.pointFeatures
   ) {
     return 'base-vector';
   }

@@ -57,6 +57,7 @@ import { MapLibreLayerController } from '@/presentation/map/MapLibreLayerControl
 import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
+import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseTrackShareService } from '@/infrastructure/supabase/SupabaseTrackShareService';
 import { SupabaseUserDataService } from '@/infrastructure/user/SupabaseUserDataService';
@@ -196,6 +197,15 @@ export function createRuntimeServices(): RuntimeServices {
   const satelliteCogTiles =
     mapProviderConfiguration.status === 'valid'
       ? new MapLibreSatelliteCogTileProvider()
+      : null;
+  // Registered before any map exists: every hiking style references this protocol.
+  const pointFeaturesProtocol =
+    mapProviderConfiguration.status === 'valid'
+      ? new MapLibrePointFeaturesProtocol(
+          mapProviderConfiguration.value.pointFeatures,
+          httpClient,
+          mapProviderConfiguration.value.policy.requestTimeoutMs,
+        )
       : null;
   const mapLayers =
     mapProviderConfiguration.status === 'valid' &&
@@ -355,6 +365,7 @@ export function createRuntimeServices(): RuntimeServices {
     dispose: () => {
       trailRouter?.dispose();
       mapLayers?.dispose();
+      pointFeaturesProtocol?.dispose();
       userData.dispose();
       database.close();
     },

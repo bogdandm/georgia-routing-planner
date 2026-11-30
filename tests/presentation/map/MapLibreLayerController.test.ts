@@ -553,7 +553,11 @@ function expectReliefShadowContourStack(map: FakeLayerMap): void {
     order.indexOf(terrainOverlayLayerIds.contourMinor),
   );
   expect(order.indexOf(terrainOverlayLayerIds.contourIndex)).toBeLessThan(shadowIndex);
-  expect(order[shadowIndex - 1]).toBe(mapLayerIds.water);
+  expect(order.slice(shadowIndex - 3, shadowIndex)).toEqual([
+    mapLayerIds.water,
+    mapLayerIds.waterOutlines,
+    mapLayerIds.intermittentWaterOutlines,
+  ]);
   expect(order[shadowIndex + 1]).toBe(mapLayerIds.buildings);
 }
 
@@ -2627,30 +2631,34 @@ describe('MapLibreLayerController', () => {
 
     await controller.applyScene(scene('opacity-scene'), new AbortController().signal);
 
+    // Over imagery, visible fills and lines draw features opaque and take the mode opacity
+    // times the overlay opacity as layer opacity, so overlapping features do not darken.
     expect(map.paintProperties.get(`${mapLayerIds.landcover}.fill-opacity`)).toBe(0);
-    expect(map.paintProperties.get(`${mapLayerIds.restrictedAreas}.line-opacity`)).toBe(
-      0.4,
-    );
-    expect(map.paintProperties.get(`${mapLayerIds.waterways}.line-opacity`)).toBe(0.5);
-    expect(map.paintProperties.get(`${mapLayerIds.boundaries}.line-opacity`)).toBe(
-      0.35,
-    );
-    expect(map.paintProperties.get(`${mapLayerIds.roads}.line-opacity`)).toBe(0.48);
-    expect(map.paintProperties.get(`${mapLayerIds.brownfieldAreas}.fill-opacity`)).toBe(
-      0,
-    );
-    expect(map.paintProperties.get(`${mapLayerIds.buildings}.fill-opacity`)).toBe(0);
-    expect(
-      map.paintProperties.get(`${mapLayerIds.hikingPathDetails}.line-opacity`),
-    ).toBe(0.48);
-    expect(
-      map.paintProperties.get(`${mapLayerIds.hikingBridleways}.line-opacity`),
-    ).toBe(0.48);
+    expect(map.paintProperties.get(`${mapLayerIds.water}.fill-opacity`)).toBe(0);
+    const expectedLayerOpacity: readonly (readonly [string, string, number])[] = [
+      [mapLayerIds.restrictedAreas, 'line', 0.4],
+      [mapLayerIds.waterways, 'line', 0.5],
+      [mapLayerIds.waterOutlines, 'line', 0.5],
+      [mapLayerIds.intermittentWaterOutlines, 'line', 0.5],
+      [mapLayerIds.boundaries, 'line', 0.35],
+      [mapLayerIds.roads, 'line', 0.48],
+      [mapLayerIds.hikingPathDetails, 'line', 0.48],
+      [mapLayerIds.hikingBridleways, 'line', 0.48],
+      [mapLayerIds.cliffs, 'line', 0.5],
+      [terrainOverlayLayerIds.contourMinor, 'line', 0.36],
+      [terrainOverlayLayerIds.contourIndex, 'line', 0.45],
+      [mapLayerIds.protectedAreas, 'fill', 0.25],
+    ];
+    for (const [layerId, type, opacity] of expectedLayerOpacity) {
+      expect(map.paintProperties.get(`${layerId}.${type}-layer-opacity`)).toBe(opacity);
+      if (layerId !== mapLayerIds.cliffs) {
+        expect(map.paintProperties.get(`${layerId}.${type}-opacity`)).toBe(1);
+      }
+    }
     expect(map.paintProperties.get(`${mapLayerIds.hikingPois}.icon-opacity`)).toBe(0.5);
     expect(map.paintProperties.get(`${mapLayerIds.mountainPasses}.icon-opacity`)).toBe(
       0.5,
     );
-    expect(map.paintProperties.get(`${mapLayerIds.cliffs}.line-opacity`)).toBe(0.5);
     expect(map.paintProperties.get(`${mapLayerIds.waterLabels}.text-opacity`)).toBe(
       0.5,
     );
@@ -2660,12 +2668,6 @@ describe('MapLibreLayerController', () => {
     expect(map.paintProperties.get(`${mapLayerIds.placeLabels}.text-opacity`)).toBe(
       0.5,
     );
-    expect(
-      map.paintProperties.get(`${terrainOverlayLayerIds.contourMinor}.line-opacity`),
-    ).toBe(0.36);
-    expect(
-      map.paintProperties.get(`${terrainOverlayLayerIds.contourIndex}.line-opacity`),
-    ).toBe(0.45);
     expect(
       map.paintProperties.get(`${terrainOverlayLayerIds.contourLabels}.text-opacity`),
     ).toBe(0.5);
@@ -3780,7 +3782,7 @@ describe('MapLibreLayerController', () => {
       imageryIndex,
     );
     expect(belowOrder[belowOrder.indexOf(terrainOverlayLayerIds.sunShadow) - 1]).toBe(
-      mapLayerIds.water,
+      mapLayerIds.intermittentWaterOutlines,
     );
     let movesBefore = map.moves.length;
     for (let index = 0; index < 3; index += 1) map.fire('styledata', {});
@@ -4097,9 +4099,13 @@ describe('MapLibreLayerController', () => {
       mapVisualModePaint.satellite[mapLayerIds.landcover]['fill-opacity'],
     );
     expect(
-      map.paintProperties.get(`${terrainOverlayLayerIds.contourIndex}.line-opacity`),
+      map.paintProperties.get(
+        `${terrainOverlayLayerIds.contourIndex}.line-layer-opacity`,
+      ),
     ).toBe(
-      mapVisualModePaint.satellite[terrainOverlayLayerIds.contourIndex]['line-opacity'],
+      mapVisualModePaint.satellite[terrainOverlayLayerIds.contourIndex][
+        'line-layer-opacity'
+      ],
     );
     const paintUpdates = map.paintUpdateCount;
     map.fire('styledata', {});

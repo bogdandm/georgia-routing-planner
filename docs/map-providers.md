@@ -21,9 +21,9 @@ Overrides are JSON validated by strict Zod schemas; see the
 defaults. Map endpoints must be HTTPS or application-relative, templates must contain
 their tile tokens, and attribution rejects script markup. The imagery basemap sections
 (`satelliteBasemap`, `bingSatelliteBasemap`, `esriSatelliteBasemap`, `naprOrthophoto`,
-and `sovietTopographicMap`) fall back to their defaults when omitted. An invalid
-override fails closed with a message that never echoes URLs or contents; diagnostics
-record only provider IDs and origins.
+and `sovietTopographicMap`) and `pointFeatures` fall back to their defaults when
+omitted. An invalid override fails closed with a message that never echoes URLs or
+contents; diagnostics record only provider IDs and origins.
 
 Replacing a provider requires a compatible schema or tile format, updated attribution,
 and a review of the style mapping and limits below, not changes to React workflows.
@@ -39,21 +39,21 @@ imposes no request limit, but offers no SLA. Provider sprites are not used: hiki
 come from the bundled CC0 Pinhead set and line patterns are drawn by the client, both
 generated on first use (`src/presentation/map/basemapSymbols.ts`).
 
-| Application concept           | Source layer          | Relevant fields/values                                                       |
-| ----------------------------- | --------------------- | ---------------------------------------------------------------------------- |
-| Land cover                    | `landcover`           | `class` (`wood`, `grass`, `farmland`, `wetland`, `ice`, etc.) and `subclass` |
-| Human land use                | `landuse`             | `class` (`military`, residential, and other uses)                            |
-| Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn      |
-| Water                         | `water`, `waterway`   | geometry, `class`, `intermittent` (dashed)                                   |
-| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                        |
-| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13                   |
-| Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                 |
-| Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                   |
-| Peaks, passes, and cliffs     | `mountain_peak`       | `class` (`peak`, `saddle` as a cross, `cliff` as a GOST toothed line), `ele` |
-| Hiking POIs                   | `poi`                 | huts, shelters, camp sites, drinking water, viewpoints, guideposts           |
-| Historic POIs                 | `poi`                 | `class = castle`: subclass `castle` (fortresses too) and `ruins`             |
-| Settlements                   | `place`               | `class`, names, `rank`, `capital`                                            |
-| Water labels                  | `water_name`          | names and geometry-specific fields                                           |
+| Application concept           | Source layer          | Relevant fields/values                                                                                                 |
+| ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Land cover                    | `landcover`           | `class` (`wood`, `grass`, `farmland`, `wetland`, `ice`, etc.) and `subclass`                                           |
+| Human land use                | `landuse`             | `class` (`military`, residential, and other uses)                                                                      |
+| Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn                                                |
+| Water                         | `water`, `waterway`   | geometry, `class` (width), `intermittent` (dashed), `brunnel = tunnel` (pale)                                          |
+| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                                                                  |
+| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13                                                             |
+| Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                                                           |
+| Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                                                             |
+| Peaks, passes, and cliffs     | `mountain_peak`       | `class` (`peak`, `saddle` as a cross, `cliff` as a GOST toothed line), `ele`                                           |
+| Hiking POIs                   | `poi`                 | huts, shelters, camp sites, drinking water, viewpoints, guideposts, border control                                     |
+| Historic POIs                 | `poi`                 | `class = castle`: subclass `castle` (fortresses too) and `ruins`; Christian `place_of_worship` (churches, monasteries) |
+| Settlements                   | `place`               | `class`, names, `rank`, `capital`                                                                                      |
+| Water labels                  | `water_name`          | names and geometry-specific fields                                                                                     |
 
 OpenMapTiles has no hiking-route relation layer, so the style shows physical ways
 (`path`, `track`, `footway`, `steps`, `bridleway`, `cycleway`) rather than official
@@ -82,8 +82,15 @@ drawn. OpenMapTiles puts hiking and historic POIs only in z14 tiles (its z12–1
 layer carries only stations and large campuses), so these icons appear from map zoom 14
 whatever the style's `minzoom`. Cliffs follow the OSM convention that the lower side
 lies to the right of the way, so the teeth point downhill as on Soviet GOST topographic
-maps. Neither source carries springs (`natural=spring`), waterfalls, trail difficulty,
-or path visibility, and both start paths and tracks at z12–13.
+maps. Neither source carries springs (`natural=spring`), waterfalls, or cave entrances,
+which come from Overture (below), nor trail difficulty or path visibility, and both
+start paths and tracks at z12–13. Defensive towers are not drawn: OSM maps most of them
+(the Ushguli towers included) as buildings with `tower:type=defensive`, a tag no tile
+source here keeps on buildings; Overture's `infrastructure` points cover only the few
+mapped as nodes. Lift gates (`barrier=lift_gate`) are in the `poi` layer but not drawn:
+Tbilisi and Batumi carry 550–720 of them in nine z14 tiles from parking lots and yards
+against one or two in a mountain area, and a style filter cannot tell a city barrier
+from one on a mountain track.
 
 Land cover carries sparse GOST signs over its fill from z10: OpenFreeMap `landcover`
 everywhere plus Shortbread `land` from z12, which adds small areas OpenFreeMap omits.
@@ -128,6 +135,39 @@ map-first surface (`MapWorkspace.tsx`). OpenFreeMap's
 [attribution section](https://openfreemap.org/#attribution) requires OpenMapTiles and
 OpenStreetMap credit. The OpenMapTiles schema is CC-BY, its implementation BSD; OSM data
 is ODbL.
+
+## Springs, waterfalls, and caves: Overture Maps base theme
+
+The [Overture Maps](https://docs.overturemaps.org/guides/base) base theme is read as a
+PMTiles archive at
+`https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/{release}/base.pmtiles`
+(z0–13, overzoomed above): anonymous HTTPS with byte ranges and
+`access-control-allow-origin: *`. Its layers are OSM-derived and carry points that both
+basemaps drop. Under Natural features, the style draws, from z12 with their own icons
+and from z13 with their names:
+
+- `water`: `class` `spring`, `hot_spring`, and `waterfall`;
+- `land`: `class` `cave_entrance`.
+
+Overture stores names as a JSON string (`names`) that style expressions cannot parse, so
+the label cuts the English common name out of that text and otherwise romanizes the
+primary name (`@name`) like other map labels. Other classes are ignored.
+
+Overture publishes a release roughly monthly and keeps only the latest few archives
+online, so a fixed URL would break within weeks. On the first tile request the `pmtiles`
+protocol (`src/presentation/map/PointFeaturesProtocol.ts`) reads `latest` from the
+release catalog `https://stac.overturemaps.org/catalog.json` (also CORS `*`) and keeps
+that archive for the session. A failed catalog request leaves the source without tiles
+for the session, and a failed or stalled archive read (the configured request timeout
+applies) fails only its tiles; both show the recoverable basemap-tile notice, with no
+retry or fallback. The points follow their Layers tab choice and the OSM overlay
+opacity; like other Natural features, springs, waterfalls, and caves are off in imagery
+comparison panes.
+
+The bucket publishes no SLA or usage policy, and the 192 GB planet archive sits in
+us-west-2, so each new area costs a few transatlantic range requests. Overture's ODbL
+credit is "© OpenStreetMap contributors, Overture Maps Foundation"; the OSM half is the
+Shortbread credit, and this source adds the Overture link.
 
 ## Routing tiles
 

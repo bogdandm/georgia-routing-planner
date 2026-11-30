@@ -142,7 +142,9 @@ import {
 import type { ContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import {
   MapVideoRecorder,
+  projectFlashlight,
   readWhenMapIdle,
+  type VideoFlashlight,
   type VideoOverlay,
 } from '@/presentation/map/mapCapture';
 import {
@@ -1737,14 +1739,16 @@ export class MapLibreLayerController {
   /**
    * Shared loop of the video recordings: registers as playback (full-quality tiles; any
    * playback stop aborts with an `AbortError`), then per frame applies its sun minute,
-   * runs `beforeFrame`, and captures the frame once MapLibre is idle. However it ends,
-   * the minute shown before returns unless `setSunShadow` chose one meanwhile.
+   * runs `beforeFrame`, and captures the frame once MapLibre is idle, its flashlight
+   * projected onto the map as drawn then. However it ends, the minute shown before
+   * returns unless `setSunShadow` chose one meanwhile.
    */
   private async recordSunShadowFrames<
     Frame extends {
       readonly sunInstantMs: number;
       readonly durationMs: number;
       readonly overlay?: VideoOverlay;
+      readonly flashlight?: VideoFlashlight | null;
     },
   >(
     map: MapLibreMap,
@@ -1775,7 +1779,14 @@ export class MapLibreLayerController {
         beforeFrame(frame);
         this.reconcileSunShadow(map);
         await readWhenMapIdle(map, controller.signal, (drawn) =>
-          started.addFrame(drawn, frame.durationMs, frame.overlay),
+          started.addFrame(
+            drawn,
+            frame.durationMs,
+            frame.overlay,
+            frame.flashlight === undefined || frame.flashlight === null
+              ? undefined
+              : projectFlashlight(map, frame.flashlight),
+          ),
         );
         onProgress((index + 1) / frames.length);
       }

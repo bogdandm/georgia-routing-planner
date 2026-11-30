@@ -3547,6 +3547,7 @@ describe('MapLibreLayerController', () => {
           bearing: 30,
           pitch: 50,
           sunInstantMs: Date.UTC(2026, 6, 1, 6, 0) + sunMinute * minute,
+          flashlight: null,
           overlay: { time: 'clock', distance: '1 km', ascent: null, profile: null },
           durationMs: 1_000,
         })),

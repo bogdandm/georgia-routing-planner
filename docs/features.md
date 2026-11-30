@@ -1022,12 +1022,17 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   run on; stops together take at most a quarter of the video, and waiting before the
   start or after the finish is left out. The last frame is the real finish. Sun shadows
   show the moment's minute; like the sun panel they draw only from two hours before
-  sunrise to two hours after sunset, so night hours keep that edge's night look. A plate
-  in the lower-left corner shows the local date and time in the route's time zone above
-  the distance and climb so far (the climb ends at the track's ascent), with a wide, low
-  elevation profile beside them filled up to the hiker; at 1080p it is about 640 × 82
-  px. Moving the map stops the recording and keeps the new view; otherwise the camera
-  returns to where it was. The two recordings never run at once.
+  sunrise to two hours after sunset, so night hours keep that edge's night look. After
+  dark the hiker carries a flashlight: a warm cone of light on the ground ahead of the
+  point, along the direction of travel, that lights up the night map's relief and paths
+  under it. It fades in through the end of civil twilight (the Sun from 3° to 6° below
+  the horizon) and follows the lighting shown: with **Change the lighting** off it
+  shines through the whole video when the held minute is dark, and never otherwise. A
+  plate in the lower-left corner shows the local date and time in the route's time zone
+  above the distance and climb so far (the climb ends at the track's ascent), with a
+  wide, low elevation profile beside them filled up to the hiker; at 1080p it is about
+  640 × 82 px. Moving the map stops the recording and keeps the new view; otherwise the
+  camera returns to where it was. The two recordings never run at once.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

@@ -635,6 +635,19 @@ beside them a 320 × 44 px (at 1080p) profile of 120 samples clipped at the walk
 the text column keeps a minimum width, so the profile does not shift as the figures
 grow.
 
+After dark each frame also carries a `VideoFlashlight`: `planTrackVideo` reads the
+apparent solar elevation at the hiker for the frame's shown sun instant (the held one
+when lighting does not change) and eases the strength in from half the night elevation
+(−3°) to the night elevation (−6°), the same ramp as the shade's night top light, so it
+comes on as the map turns dark. The beam is a ground sector from the hiker, 140 CSS px
+of ground at the video zoom and ±22° wide, along the direction of travel from 10 m
+behind to 40 m ahead within the hiker's recorded segment (held where that chord is under
+10 m) averaged over ±8 frames. Once the frame is idle the controller projects the
+outline with `map.project`, which follows the rendered terrain, and `addFrame` fills it
+under the plate with a radial fade from the hiker, blurred by 6 % of its reach: a warm
+color-dodge pass that brightens the night map by its own colors, then a faint screen
+pass that keeps the beam visible on black.
+
 ## Sentinel search
 
 ```mermaid

@@ -1,5 +1,6 @@
 import type { TerrainSamplerSource } from '@/application/ports/ElevationProvider';
 import type { TrackTimingPoint } from '@/application/weather/TrackWeatherForecast';
+import { solarPosition } from '@/domain/terrain/solarPosition';
 import type { TerrainElevationSampler } from '@/domain/terrain/terrainShadow';
 import type {
   ElevationProfile,
@@ -8,7 +9,12 @@ import type {
 import type { TrackCoordinate } from '@/domain/tracks/gpx';
 import { geodesicDistanceMeters } from '@/domain/tracks/trackCalculations';
 import { safeTrackFilename } from '@/domain/tracks/trackExport';
-import { videoFrameRate, type VideoOverlay } from '@/presentation/map/mapCapture';
+import { terrainShadowNightElevationDegrees } from '@/infrastructure/terrainShadow/terrainShadowTiles';
+import {
+  videoFrameRate,
+  type VideoFlashlight,
+  type VideoOverlay,
+} from '@/presentation/map/mapCapture';
 
 /** A timed route: `elapsedSeconds[i]` is when the hiker reaches `points[i]`. */
 export interface TrackVideoRoute {
@@ -58,6 +64,8 @@ export interface TrackVideoFrame {
   readonly pitch: number;
   /** Sun-shadow instant of this moment, rounded to the minute. */
   readonly sunInstantMs: number;
+  /** The hiker's flashlight while the shown light is dark; null otherwise. */
+  readonly flashlight: VideoFlashlight | null;
   readonly overlay: VideoOverlay;
   readonly durationMs: number;
 }
@@ -180,6 +188,25 @@ const courseSmoothingFrames = 22;
  * as at a turnaround or around a loop, they give no direction and the course holds.
  */
 const minimumCourseChordShare = 0.1;
+/**
+ * After dark the hiker carries a flashlight: a cone `flashlightReachPixels` long on the
+ * ground at the video's zoom (the hiker's dot is drawn at a fixed size too, so the beam
+ * reads at every zoom), `flashlightHalfAngleDegrees` either side of the direction of
+ * travel, its far edge an arc of `flashlightArcSteps` straight pieces.
+ */
+const flashlightReachPixels = 140;
+const flashlightHalfAngleDegrees = 22;
+const flashlightArcSteps = 8;
+/**
+ * The beam points along the route from `flashlightBehindMeters` behind the hiker to
+ * `flashlightAheadMeters` ahead; a shorter chord than `flashlightMinimumChordMeters`,
+ * as at a turnaround, holds the previous direction. It is then averaged over
+ * `flashlightSmoothingFrames` each side, so GPS jitter does not shake it.
+ */
+const flashlightBehindMeters = 10;
+const flashlightAheadMeters = 40;
+const flashlightMinimumChordMeters = 10;
+const flashlightSmoothingFrames = 8;
 const earthCircumferenceMeters = 40_075_016.686;
 /** MapLibre world units per tile at zoom 0. */
 const mapTileSizePixels = 512;
@@ -724,13 +751,97 @@ function courseBearings(
       ? screenBearing(behind, ahead)
       : null;
   });
+  return smoothed(
+    smoothed(continuousBearings(headings), courseSmoothingFrames),
+    courseSmoothingFrames,
+  );
+}
+
+/**
+ * Bearings without jumps across north, so they can be averaged; a null holds the
+ * previous bearing (the first known one at the start).
+ */
+function continuousBearings(headings: readonly (number | null)[]): number[] {
   let previous = headings.find((heading) => heading !== null) ?? 0;
-  const continuous = headings.map((heading) => {
+  return headings.map((heading) => {
     if (heading !== null)
       previous += ((((heading - previous) % 360) + 540) % 360) - 180;
     return previous;
   });
-  return smoothed(smoothed(continuous, courseSmoothingFrames), courseSmoothingFrames);
+}
+
+/**
+ * The hiker's direction of travel at each frame (see `flashlightBehindMeters`), measured
+ * within the recorded segment the hiker walks, never across a jump to another one.
+ */
+function travelHeadings(
+  points: readonly TrackTimingPoint[],
+  routeDistances: readonly number[],
+  moments: readonly {
+    readonly distanceMeters: number;
+    readonly sourceSegmentIndex: number;
+  }[],
+): number[] {
+  const segmentMeters = new Map<number, { start: number; end: number }>();
+  for (const point of points) {
+    const span = segmentMeters.get(point.sourceSegmentIndex);
+    if (span === undefined) {
+      segmentMeters.set(point.sourceSegmentIndex, {
+        start: point.distanceMeters,
+        end: point.distanceMeters,
+      });
+    } else span.end = point.distanceMeters;
+  }
+  const headings = moments.map(({ distanceMeters, sourceSegmentIndex }) => {
+    const span = segmentMeters.get(sourceSegmentIndex) ?? { start: 0, end: 0 };
+    // A segment starts where the previous one ends: `later` picks its own first point.
+    const behind = coordinateAtDistance(
+      points,
+      routeDistances,
+      clamp(distanceMeters - flashlightBehindMeters, span.start, span.end),
+      'later',
+    );
+    const ahead = coordinateAtDistance(
+      points,
+      routeDistances,
+      clamp(distanceMeters + flashlightAheadMeters, span.start, span.end),
+    );
+    return geodesicDistanceMeters(behind, ahead) >= flashlightMinimumChordMeters
+      ? screenBearing(behind, ahead)
+      : null;
+  });
+  return smoothed(continuousBearings(headings), flashlightSmoothingFrames);
+}
+
+/**
+ * The hiker's flashlight on the ground at `position`, pointing along `heading`, when the
+ * shown light at `sunInstantMs` is dark: it eases in like the shade's night top light,
+ * from nothing at half the night elevation (−3°) to full at the end of civil twilight
+ * (−6°), and is null while the Sun stands higher.
+ */
+function hikerFlashlight(
+  position: TrackCoordinate,
+  heading: number,
+  sunInstantMs: number,
+  zoom: number,
+): VideoFlashlight | null {
+  const night = terrainShadowNightElevationDegrees;
+  const { apparentElevationDegrees } = solarPosition(
+    new Date(sunInstantMs),
+    position[1],
+    position[0],
+  );
+  const dark = clamp((0.5 * night - apparentElevationDegrees) / (-0.5 * night), 0, 1);
+  if (dark <= 0) return null;
+  const reachMeters = flashlightReachPixels * metersPerPixel(position[1], zoom);
+  const edge = Array.from({ length: flashlightArcSteps + 1 }, (_, step) =>
+    offsetCoordinate(
+      position,
+      heading + flashlightHalfAngleDegrees * ((2 * step) / flashlightArcSteps - 1),
+      reachMeters,
+    ),
+  );
+  return { outline: [position, ...edge], strength: dark * dark * (3 - 2 * dark) };
 }
 
 /**
@@ -828,11 +939,15 @@ export function planTrackVideo(
       instantMs: startMs + valueAt(elapsedSeconds, position) * 1_000,
       distanceMeters,
       ascentMeters: ascent === null ? null : valueAt(ascent, position),
+      /** The recorded segment the hiker walks; mid-jump, the one being left. */
+      sourceSegmentIndex:
+        points[fraction < 1 ? before : after]?.sourceSegmentIndex ?? 0,
     };
   });
   const segments = courseSegments(route.segments, totalMeters);
   const frameDistances = moments.map((moment) => moment.distanceMeters);
   const course = courseBearings(points, routeDistances, frameDistances, segments);
+  const travel = travelHeadings(points, routeDistances, moments);
 
   const pitch = clamp(camera.pitch, 0, maximumPitchDegrees);
   const frames = moments.map((moment, index): TrackVideoFrame => {
@@ -862,13 +977,16 @@ export function planTrackVideo(
     ];
     // Back within ±180° of longitude, the hiker shifted along so it stays beside it.
     const shift = Math.round(center[0] / 360) * -360;
+    const position: TrackCoordinate = [moment.position[0] + shift, moment.position[1]];
+    const sunInstantMs =
+      route.fixedSunInstantMs ?? Math.round(moment.instantMs / minuteMs) * minuteMs;
     return {
-      position: [moment.position[0] + shift, moment.position[1]],
+      position,
       center: [center[0] + shift, center[1]],
       bearing: course[index] ?? 0,
       pitch,
-      sunInstantMs:
-        route.fixedSunInstantMs ?? Math.round(moment.instantMs / minuteMs) * minuteMs,
+      sunInstantMs,
+      flashlight: hikerFlashlight(position, travel[index] ?? 0, sunInstantMs, zoom),
       overlay: {
         time: labels.time(moment.instantMs),
         distance: labels.distance(moment.distanceMeters),

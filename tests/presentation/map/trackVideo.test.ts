@@ -452,6 +452,57 @@ describe('planTrackVideo', () => {
     expect(frames.at(-1)?.overlay.time).not.toBe(frames[0]?.overlay.time);
   });
 
+  it('lights a flashlight cone ahead of the hiker only after dark', () => {
+    // `eastward` walks 09:00–14:00 Tbilisi time; from 18:00 UTC it walks at night.
+    expect(
+      planTrackVideo(eastward, camera, null).frames.every(
+        (frame) => frame.flashlight === null,
+      ),
+    ).toBe(true);
+    const night = planTrackVideo(
+      { ...eastward, startMs: Date.UTC(2026, 6, 1, 18, 0) },
+      camera,
+      null,
+    ).frames[middle];
+    expect(night?.flashlight?.strength).toBe(1);
+
+    const [hiker, ...edge] = night?.flashlight?.outline ?? [];
+    const tip = edge[Math.floor(edge.length / 2)];
+    expect(hiker).toEqual(night?.position);
+    expect(edge).toHaveLength(9);
+    if (hiker === undefined || tip === undefined) throw new Error('No beam.');
+    // Due east along the route, 140 CSS px of ground at zoom 14 away.
+    expect(tip[0]).toBeGreaterThan(hiker[0]);
+    expect(tip[1]).toBeCloseTo(hiker[1], 6);
+    expect(geodesicDistanceMeters(hiker, tip)).toBeCloseTo(
+      (140 * 40_075_016.686 * Math.cos((42.7 * Math.PI) / 180)) / (512 * 2 ** 14),
+      -1,
+    );
+  });
+
+  it('fades the flashlight in through dusk, following the shown light', () => {
+    // 19:00–24:00 Tbilisi time on 1 July: sunset near 20:50, civil dusk ends near 21:25.
+    const dusk = { ...eastward, startMs: Date.UTC(2026, 6, 1, 15, 0) };
+    const strengths = planTrackVideo(dusk, camera, null).frames.map(
+      (frame) => frame.flashlight?.strength ?? 0,
+    );
+
+    expect(strengths[0]).toBe(0);
+    expect(strengths.at(-1)).toBe(1);
+    expect(strengths.some((strength) => strength > 0 && strength < 1)).toBe(true);
+    for (const [index, strength] of strengths.slice(1).entries()) {
+      expect(strength).toBeGreaterThanOrEqual(strengths[index] ?? 0);
+    }
+    // Held at a daytime minute, the map stays lit and the flashlight stays off.
+    expect(
+      planTrackVideo(
+        { ...dusk, fixedSunInstantMs: Date.UTC(2026, 6, 1, 9, 0) },
+        camera,
+        null,
+      ).frames.every((frame) => frame.flashlight === null),
+    ).toBe(true);
+  });
+
   it("keeps the user's zoom and pitch within readable bounds", () => {
     const view = (zoom: number, pitch: number) => {
       const plan = planTrackVideo(eastward, { zoom, pitch }, null);
@@ -601,6 +652,41 @@ describe('planTrackVideo', () => {
     );
 
     for (const frame of frames) expect(frame.bearing).toBeCloseTo(90, 0);
+  });
+
+  it('points the flashlight along each recorded segment, not across the jump', () => {
+    // Two eastward segments at night, the second 5.5 km north.
+    const coordinates = [
+      ...Array.from(
+        { length: 11 },
+        (_, index) => [43.1 + 0.002 * index, 42.7] as const,
+      ),
+      ...Array.from(
+        { length: 11 },
+        (_, index) => [43.1 + 0.002 * index, 42.75] as const,
+      ),
+    ];
+    const route = timedRoute(
+      coordinates,
+      coordinates.map((_, index) => index * 120),
+      { segments: coordinates.map((_, index) => (index < 11 ? 0 : 1)) },
+    );
+
+    const { frames } = planTrackVideo(
+      { ...route, startMs: Date.UTC(2026, 6, 1, 20, 0) },
+      camera,
+      null,
+    );
+
+    for (const frame of frames) {
+      const outline = frame.flashlight?.outline ?? [];
+      const hiker = outline[0];
+      const tip = outline[5];
+      if (hiker === undefined || tip === undefined) throw new Error('No beam.');
+      const northMeters = geodesicDistanceMeters(hiker, [hiker[0], tip[1]]);
+      expect(tip[0]).toBeGreaterThan(hiker[0]);
+      expect(northMeters).toBeLessThan(1);
+    }
   });
 
   it('faces up a switchback climb instead of swinging with it', () => {

@@ -3884,23 +3884,29 @@ describe('MapLibreLayerController', () => {
     expect(map.layers.has('terrain-contour-minor')).toBe(true);
   });
 
-  it('loads relief and 3D terrain directly from the provider DEM URL', () => {
+  it('loads relief and 3D terrain from separate sources on the provider DEM URL', () => {
     const services = createTestServices();
     const controller = services.mapLayers;
     if (controller === null) return;
     const map = new FakeLayerMap();
     controller.attach(map as unknown as MapLibreMap);
 
-    expect(map.sources.get('terrain-dem')).toMatchObject({
+    const providerDem = {
       type: 'raster-dem',
       tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
       tileSize: 512,
       maxzoom: 12,
       encoding: 'terrarium',
+    };
+    expect(map.sources.get(mapSourceIds.terrainDem)).toMatchObject(providerDem);
+    expect(map.sources.get(mapSourceIds.terrainReliefDem)).toMatchObject(providerDem);
+    // A terrain source loads one zoom level coarser, so relief must not share it.
+    expect(map.layers.get(terrainOverlayLayerIds.reliefShade)).toMatchObject({
+      source: mapSourceIds.terrainReliefDem,
     });
   });
 
-  it('rebuilds the DEM source at the chosen tile size and keeps 3D terrain on it', async () => {
+  it('rebuilds both DEM sources at the chosen tile size and keeps 3D terrain on', async () => {
     const services = createTestServices();
     const controller = services.mapLayers;
     if (controller === null) return;
@@ -3916,7 +3922,10 @@ describe('MapLibreLayerController', () => {
       }),
     ).toEqual({ status: 'success' });
 
-    expect(map.sources.get('terrain-dem')).toMatchObject({ tileSize: 256 });
+    expect(map.sources.get(mapSourceIds.terrainDem)).toMatchObject({ tileSize: 256 });
+    expect(map.sources.get(mapSourceIds.terrainReliefDem)).toMatchObject({
+      tileSize: 256,
+    });
     expect(map.layers.has(terrainOverlayLayerIds.reliefShade)).toBe(true);
     // Terrain is detached around the rebuild and restored with the same options.
     expect(map.terrainCalls).toEqual([null, terrain]);
@@ -3990,7 +3999,7 @@ describe('MapLibreLayerController', () => {
       reliefVisible: true,
       isolinesVisible: false,
     });
-    expect(map.sources.get(mapSourceIds.terrainDem)).toMatchObject(
+    expect(map.sources.get(mapSourceIds.terrainReliefDem)).toMatchObject(
       overlays.terrain.demSource,
     );
 
@@ -4005,7 +4014,7 @@ describe('MapLibreLayerController', () => {
     if (controller === null) return;
     const map = new FakeLayerMap();
     controller.attach(map as unknown as MapLibreMap);
-    const demEvent = { sourceId: 'terrain-dem' };
+    const demEvent = { sourceId: mapSourceIds.terrainReliefDem };
 
     map.sourceLoaded = false;
     map.fire('sourcedataloading', demEvent);

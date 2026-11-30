@@ -1066,7 +1066,7 @@ describe('createSatelliteCompareMapStyle', () => {
     expect(style.sources).not.toHaveProperty(mapSourceIds.sentinelRasterA);
     expect(style.sources).not.toHaveProperty(mapSourceIds.sentinelFootprint);
     expect(layerIds).not.toContain(sentinelMapLayerIds.rasterA);
-    expect(style.sources[mapSourceIds.terrainDem]).toEqual(
+    expect(style.sources[mapSourceIds.terrainReliefDem]).toEqual(
       createTerrainDemSource(configuration.terrain, 256),
     );
     expect(style.sources[mapSourceIds.terrainContours]).toHaveProperty('tiles', [
@@ -1124,7 +1124,7 @@ describe('createSatelliteCompareMapStyle', () => {
     const style = compareStyle({}, 1);
     const layerIds = style.layers.map((candidate) => candidate.id);
 
-    expect(style.sources).not.toHaveProperty(mapSourceIds.terrainDem);
+    expect(style.sources).not.toHaveProperty(mapSourceIds.terrainReliefDem);
     expect(style.sources).not.toHaveProperty(mapSourceIds.terrainContours);
     for (const layerId of Object.values(terrainOverlayLayerIds)) {
       expect(layerIds).not.toContain(layerId);

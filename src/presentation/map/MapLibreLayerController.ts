@@ -3925,7 +3925,12 @@ export class MapLibreLayerController {
   };
 
   private readonly handleTerrainDemSourceEvent = (event: MapSourceDataEvent): void => {
-    if (event.sourceId === mapSourceIds.terrainDem) this.updateTerrainDemLoading();
+    if (
+      event.sourceId === mapSourceIds.terrainDem ||
+      event.sourceId === mapSourceIds.terrainReliefDem
+    ) {
+      this.updateTerrainDemLoading();
+    }
   };
 
   /**
@@ -3949,12 +3954,14 @@ export class MapLibreLayerController {
   /** True while the visible relief layer or 3D terrain still waits for provider DEM tiles. */
   private isTerrainDemLoading(): boolean {
     const map = this.#map;
-    if (map?.getSource(mapSourceIds.terrainDem) === undefined) return false;
-    const reliefVisible =
+    if (map === null) return false;
+    const reliefLoading =
       mapLayerStore.getState().visibility['terrain-relief'] &&
-      map.getLayer(terrainOverlayLayerIds.reliefShade) !== undefined;
-    const inUse = reliefVisible || map.getTerrain() !== null;
-    return inUse && !map.isSourceLoaded(mapSourceIds.terrainDem);
+      map.getLayer(terrainOverlayLayerIds.reliefShade) !== undefined &&
+      !map.isSourceLoaded(mapSourceIds.terrainReliefDem);
+    const terrainLoading =
+      map.getTerrain() !== null && !map.isSourceLoaded(mapSourceIds.terrainDem);
+    return reliefLoading || terrainLoading;
   }
 
   /**
@@ -4101,14 +4108,22 @@ export class MapLibreLayerController {
     }
     try {
       const demTileSize = this.#terrainOverlayPreferences.demTileSize;
-      const demSource = map.getSource(mapSourceIds.terrainDem);
-      if (demSource === undefined) {
-        map.addSource(
-          mapSourceIds.terrainDem,
-          createTerrainDemSource(this.terrain, demTileSize),
-        );
-      } else if (demSource.tileSize !== demTileSize) {
-        this.replaceTerrainDemSource(map, demTileSize);
+      let demRebuilt = false;
+      for (const sourceId of [mapSourceIds.terrainDem, mapSourceIds.terrainReliefDem]) {
+        const demSource = map.getSource(sourceId);
+        if (demSource === undefined) {
+          map.addSource(sourceId, createTerrainDemSource(this.terrain, demTileSize));
+        } else if (demSource.tileSize !== demTileSize) {
+          this.replaceTerrainDemSource(map, sourceId, demTileSize);
+          demRebuilt = true;
+        }
+      }
+      if (demRebuilt) {
+        this.logger.log({
+          level: 'info',
+          name: 'map.terrain.dem-tile-size-changed',
+          data: { tileSize: demTileSize },
+        });
       }
       if (map.getLayer(terrainOverlayLayerIds.reliefShade) === undefined) {
         map.addLayer(
@@ -4426,30 +4441,26 @@ export class MapLibreLayerController {
   }
 
   /**
-   * MapLibre cannot change a source's tile size in place. 3D terrain and the relief layer
-   * both read the DEM source, so terrain is detached and restored with the same options
-   * around the rebuild; the caller re-adds the relief layer in its usual position.
+   * MapLibre cannot change a source's tile size in place. 3D terrain is detached from its
+   * source and restored with the same options around the rebuild; the relief layer is
+   * removed with its source, and the caller re-adds it in its usual position.
    */
   private replaceTerrainDemSource(
     map: MapLibreMap,
+    sourceId: typeof mapSourceIds.terrainDem | typeof mapSourceIds.terrainReliefDem,
     tileSize: TerrainDemTileSize,
   ): void {
-    const terrain = map.getTerrain();
+    const terrain = sourceId === mapSourceIds.terrainDem ? map.getTerrain() : null;
     if (terrain !== null) map.setTerrain(null);
-    if (map.getLayer(terrainOverlayLayerIds.reliefShade) !== undefined) {
+    if (
+      sourceId === mapSourceIds.terrainReliefDem &&
+      map.getLayer(terrainOverlayLayerIds.reliefShade) !== undefined
+    ) {
       map.removeLayer(terrainOverlayLayerIds.reliefShade);
     }
-    map.removeSource(mapSourceIds.terrainDem);
-    map.addSource(
-      mapSourceIds.terrainDem,
-      createTerrainDemSource(this.terrain, tileSize),
-    );
+    map.removeSource(sourceId);
+    map.addSource(sourceId, createTerrainDemSource(this.terrain, tileSize));
     if (terrain !== null) map.setTerrain(terrain);
-    this.logger.log({
-      level: 'info',
-      name: 'map.terrain.dem-tile-size-changed',
-      data: { tileSize },
-    });
   }
 
   private ensureContourLayers(map: MapLibreMap): void {

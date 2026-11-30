@@ -213,16 +213,20 @@ for regions with finer sources and Georgia is not one of them, so the configurat
 the source at z12 and MapLibre overzooms above it. Georgia is built from Copernicus
 GLO-30 (about 30 m source spacing); one z12 pixel is about 14 m there.
 
-MapLibre loads this URL directly as the `terrain-dem` raster-dem source for hillshade
-relief and 3D terrain (exaggeration 1.15) and decodes it on its own workers. By default
-the source declares the images' real 512-pixel size. MapLibre sizes every 3D
-render-to-texture tile at four times the declared tile size, so this means 2048-pixel
-draped textures over fewer terrain tiles; it measured well on the maintainer's devices.
-The Layers tab's **Elevation tiles** choice can declare 256 pixels instead: 1024-pixel
-textures, more terrain tiles, and one zoom level finer DEM tiles below z12. The choice
-is saved with the layer preferences and rebuilds the source in place, keeping 3D on. DEM
-elevation sampling for tracks, point inspection, and forecast downscaling uses the same
-tiles at their real size (`src/infrastructure/elevation/RasterDemElevationProvider.ts`).
+MapLibre loads this URL directly as two raster-dem sources, `terrain-relief-dem` for
+hillshade relief and `terrain-dem` for 3D terrain (exaggeration 1.15), and decodes them
+on its own workers. They are separate because MapLibre loads a terrain source one zoom
+level coarser, which a shared source would also give the relief. Both use the same
+cacheable tile URLs, but MapLibre decodes and uploads each source's tiles separately;
+the relief source stays idle while relief is hidden. By default both sources declare the
+images' real 512-pixel size. MapLibre sizes every 3D render-to-texture tile at four
+times the declared tile size, so this means 2048-pixel draped textures over fewer
+terrain tiles; it measured well on the maintainer's devices. The Layers tab's
+**Elevation tiles** choice can declare 256 pixels instead: 1024-pixel textures, more
+terrain tiles, and one zoom level finer DEM tiles below z12. The choice is saved with
+the layer preferences and rebuilds both sources in place, keeping 3D on. DEM elevation
+sampling for tracks, point inspection, and forecast downscaling uses the same tiles at
+their real size (`src/infrastructure/elevation/RasterDemElevationProvider.ts`).
 
 Mapterhorn was checked over Georgia before it replaced the AWS Open Data Mapzen
 Terrarium tiles: no out-of-range or isolated spike pixels were found, including the

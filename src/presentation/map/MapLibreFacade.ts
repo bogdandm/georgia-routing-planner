@@ -242,7 +242,13 @@ function categorizeMapError(
   resolvedSourceId: string | null = getErrorSourceId(event),
 ): MapFailureCategory {
   const sourceId = resolvedSourceId;
-  if (sourceId === mapSourceIds.terrainDem) return 'terrain';
+  // Both DEM sources load the same provider tiles, so either failing means terrain data.
+  if (
+    sourceId === mapSourceIds.terrainDem ||
+    sourceId === mapSourceIds.terrainReliefDem
+  ) {
+    return 'terrain';
+  }
   if (
     sourceId === mapSourceIds.basemapVector ||
     sourceId === mapSourceIds.basemapDetailVector

@@ -604,49 +604,63 @@ view is persisted or published as a settled viewport and no other scripted camer
 starts, and listens for a user's `movestart`, which aborts the video in preparation or
 recording, clears the gate so its `moveend` persists, and keeps that view instead of
 restoring the camera. Every stop, detaching the map included, rejects with an
-`AbortError`. In 3D at 15° of pitch or more, it loads the bare-earth DEM around one
-route point per 100 m through `TerrainSamplerSource.loadTerrainSampler`, as the route
-lighting does, since the map holds terrain tiles only around the current view; a failed
-load logs `map.track-video.occlusion-failed` and records with course bearings only. With
-the DEM, `planTrackVideo` turns the camera aside from the course (`aimOffsets`).
-MapLibre places the camera `height / 2 / tan(fov / 2)` pixels from the center (as in
-`directedCameraFit`), behind it by sin(pitch) and above its rendered terrain by
-cos(pitch). Every third frame tries turns of −120° to 120° in 5° steps: up to 45° on
-climbs and flat stretches, up to 120° on descents, and on a descent within 150° of the
-course at its first frame. A turn costs 0.01 per degree; a sight line from the hiker's 2
-m dot to the camera, sampled from 12 m on in steps of 12 m or 2 % of the distance, costs
-10 where exaggerated relief rises 3 m above it, and each line from the route 150, 300,
-and 500 m ahead costs 1; unknown heights hide nothing. The rendered terrain's normal,
-averaged over the hiker and the route 150 and 300 m ahead (gradients across ±25 m), is
-compared with the direction from the hiker to the camera: where the slope faces the
-camera less than 0.85 times as squarely as level ground (cos pitch), the shortfall costs
-up to 4, so a descent dropping away along the view turns to a side view. A Viterbi pass
-picks the cheapest path, changing by at most one step between chosen frames (50° a
-second) at 0.02 per degree; the target is the hiker hidden for at most about ten frames
-on end. The turns are interpolated between chosen frames and averaged over ±6 frames.
-`MapLibreLayerController.recordTrackVideo` shares the day video's frame loop. Before
-each capture it also calls `jumpTo` with the `trackVideoCameraJump` event data, which
-the controller's and the facade's `movestart` handlers recognize, so only other moves
-stop it. It moves the GL trace point and makes the trace layer visible before every
-frame, then restores the layer's visibility. Sun instants are rounded to the minute, the
-shadow tiles' own resolution. `MapVideoRecorder.addFrame` draws each frame's
-`VideoOverlay` into the 2D copy before encoding: time over distance and climb, and
-beside them a 320 × 44 px (at 1080p) profile of 120 samples clipped at the walked share;
-the text column keeps a minimum width, so the profile does not shift as the figures
-grow.
+`AbortError`. In 3D at 15° of pitch or more, and for any view when the hike walks after
+dark, it loads the bare-earth DEM around one route point per 100 m through
+`TerrainSamplerSource.loadTerrainSampler`, as the route lighting does, since the map
+holds terrain tiles only around the current view; a failed load logs
+`map.track-video.occlusion-failed` and records with course bearings and a flashlight on
+level ground. In 3D, with the DEM, `planTrackVideo` turns the camera aside from the
+course (`aimOffsets`). MapLibre places the camera `height / 2 / tan(fov / 2)` pixels
+from the center (as in `directedCameraFit`), behind it by sin(pitch) and above its
+rendered terrain by cos(pitch). Every third frame tries turns of −120° to 120° in 5°
+steps: up to 45° on climbs and flat stretches, up to 120° on descents, and on a descent
+within 150° of the course at its first frame. A turn costs 0.01 per degree; a sight line
+from the hiker's 2 m dot to the camera, sampled from 12 m on in steps of 12 m or 2 % of
+the distance, costs 10 where exaggerated relief rises 3 m above it, and each line from
+the route 150, 300, and 500 m ahead costs 1; unknown heights hide nothing. The rendered
+terrain's normal, averaged over the hiker and the route 150 and 300 m ahead (gradients
+across ±25 m), is compared with the direction from the hiker to the camera: where the
+slope faces the camera less than 0.85 times as squarely as level ground (cos pitch), the
+shortfall costs up to 4, so a descent dropping away along the view turns to a side view.
+A Viterbi pass picks the cheapest path, changing by at most one step between chosen
+frames (50° a second) at 0.02 per degree; the target is the hiker hidden for at most
+about ten frames on end. The turns are interpolated between chosen frames and averaged
+over ±6 frames. `MapLibreLayerController.recordTrackVideo` shares the day video's frame
+loop. Before each capture it also calls `jumpTo` with the `trackVideoCameraJump` event
+data, which the controller's and the facade's `movestart` handlers recognize, so only
+other moves stop it. It moves the GL trace point and makes the trace layer visible
+before every frame, then restores the layer's visibility, and hands each frame's
+flashlight to the custom `FlashlightLayer` it adds below the imported tracks at the
+first dark frame (again after a style change) and removes afterwards. Sun instants are
+rounded to the minute, the shadow tiles' own resolution. `MapVideoRecorder.addFrame`
+draws each frame's `VideoOverlay` into the 2D copy before encoding: time over distance
+and climb, and beside them a 320 × 44 px (at 1080p) profile of 120 samples clipped at
+the walked share; the text column keeps a minimum width, so the profile does not shift
+as the figures grow.
 
-After dark each frame also carries a `VideoFlashlight`: `planTrackVideo` reads the
-apparent solar elevation at the hiker for the frame's shown sun instant (the held one
-when lighting does not change) and eases the strength in from half the night elevation
-(−3°) to the night elevation (−6°), the same ramp as the shade's night top light, so it
-comes on as the map turns dark. The beam is a ground sector from the hiker, 140 CSS px
-of ground at the video zoom and ±22° wide, along the direction of travel from 10 m
-behind to 40 m ahead within the hiker's recorded segment (held where that chord is under
-10 m) averaged over ±8 frames. Once the frame is idle the controller projects the
-outline with `map.project`, which follows the rendered terrain, and `addFrame` fills it
-under the plate with a radial fade from the hiker, blurred by 6 % of its reach: a warm
-color-dodge pass that brightens the night map by its own colors, then a faint screen
-pass that keeps the beam visible on black.
+After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
+from the hiker over ±40° with points a squared share of the 300 m reach apart, and the
+light at each point. `planTrackVideo` reads the apparent solar elevation at the hiker
+for the moment's own instant, not the shown sun minute, so a held daytime light does not
+switch it off; the strength eases from 0 at Route timing's end of civil twilight
+(`trackLightingModel.twilightEndElevationDegrees`, −6°) to 1 a degree lower. The lamp is
+a point source 1.7 m above the hiker's DEM ground (`flashlightAims`, within the hiker's
+recorded segment): its heading points at the track 30 m ahead, and its pitch at the
+track point of greatest elevation angle from the lamp among those every 10 m from 10 m
+to the 300 m reach, both averaged over ±2 frames and held where no track point is 10 m
+away. Each grid point's light is the beam profile at its 3D angle off that aim (core
+full to 12°, gone by 22°, plus 0.25 spill out to 40°), times Lambert's cosine of the DEM
+normal (central differences across ±15 m) toward the lamp, wrapped by 0.25 as the shade
+pass's sky light is (the lamp's height is below the DEM's height error), times (300 m /
+distance)², at most that of 5 m, faded over the last fifth of the reach. A march along
+the point's own ray from the lamp fades points into shadow as they sink below the line
+over nearer ground, fully dark at 2 m plus 10 % of their distance under it. The layer
+sits below the imported tracks, projects the grid with `map.project`, which follows the
+rendered terrain, on every map draw and draws it in clip space without depth,
+interpolating the light: two multiply blends (`dst · (1 + src)`) raise the map by
+`1 + 3 × (1 − exp(−stops / 6))` per warm lamp color channel, where stops is
+`log2(1 + light × strength / 0.2)`, so the gain saturates smoothly toward 4. Since it
+draws into the map canvas, the live map and the captured frames show the same light.
 
 ## Sentinel search
 

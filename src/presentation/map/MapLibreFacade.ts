@@ -12,6 +12,7 @@ import { defaultTerrainOverlayPreferences } from '@/application/ports/MapLayerPr
 import type {
   ElevationCoordinate,
   ElevationProvider,
+  LoadedTerrainSampler,
 } from '@/application/ports/ElevationProvider';
 import type { MapViewState } from '@/application/ports/MapCameraRepository';
 import type { MapProviderConfiguration } from '@/bootstrap/configuration/MapProviderConfiguration';
@@ -50,8 +51,8 @@ import { directedCameraFit } from '@/presentation/map/directedCameraFit';
 import {
   isTrackVideoCameraJump,
   planTrackVideo,
+  trackVideoHasDarkness,
   type TrackVideoRoute,
-  type TrackVideoTerrain,
 } from '@/presentation/map/trackVideo';
 import type {
   MapLibreLayerController,
@@ -1050,14 +1051,21 @@ export class MapLibreFacade implements MapFacade {
     map.on('movestart', noteUserMove);
     const videoSignal = AbortSignal.any([signal, controller.signal]);
     try {
-      const terrain = await this.trackVideoTerrain(
-        map,
-        route,
-        camera.pitch,
-        videoSignal,
-      );
+      const ground = await this.trackVideoGround(route, camera.pitch, videoSignal);
       videoSignal.throwIfAborted();
-      const plan = planTrackVideo(route, camera, terrain);
+      // Sight lines from the camera need a tilted 3D view; the flashlight any view.
+      const terrain =
+        ground !== null &&
+        this.#snapshot.terrainMode === 'terrain' &&
+        camera.pitch >= minimumOcclusionPitchDegrees
+          ? {
+              sampler: ground,
+              heightPixels: map.getCanvas().clientHeight,
+              fieldOfViewDegrees: map.getVerticalFieldOfView(),
+              exaggeration: this.provider?.terrain.exaggeration ?? 1,
+            }
+          : null;
+      const plan = planTrackVideo(route, camera, terrain, ground);
       videoSignal.throwIfAborted();
       return await layers.recordTrackVideo(plan, videoSignal, onProgress);
     } catch (error) {
@@ -1082,22 +1090,20 @@ export class MapLibreFacade implements MapFacade {
   }
 
   /**
-   * In 3D at `minimumOcclusionPitchDegrees` or more, the terrain for a track video's
-   * sight lines: the bare-earth DEM around the route, loaded like the route lighting's,
-   * since the map holds terrain tiles only around the current view. Null without
-   * terrain, a DEM source, or a pitch, and, logged, when loading fails.
+   * The bare-earth DEM around the route, loaded like the route lighting's, since the map
+   * holds terrain tiles only around the current view: in 3D at
+   * `minimumOcclusionPitchDegrees` or more for the camera's sight lines, and after dark
+   * for the flashlight's light on the relief. Null when neither needs it, without a DEM
+   * source, and, logged, when loading fails.
    */
-  private async trackVideoTerrain(
-    map: MapLibreMap,
+  private async trackVideoGround(
     route: TrackVideoRoute,
     pitch: number,
     signal: AbortSignal,
-  ): Promise<TrackVideoTerrain | null> {
-    if (
-      route.terrain === null ||
-      this.#snapshot.terrainMode !== 'terrain' ||
-      pitch < minimumOcclusionPitchDegrees
-    ) {
+  ): Promise<LoadedTerrainSampler | null> {
+    const sightLines =
+      this.#snapshot.terrainMode === 'terrain' && pitch >= minimumOcclusionPitchDegrees;
+    if (route.terrain === null || !(sightLines || trackVideoHasDarkness(route))) {
       return null;
     }
     const coordinates: ElevationCoordinate[] = [];
@@ -1112,12 +1118,7 @@ export class MapLibreFacade implements MapFacade {
       nextMeters = point.distanceMeters + trackVideoTerrainSpacingMeters;
     }
     try {
-      return {
-        sampler: await route.terrain.loadTerrainSampler(coordinates, signal),
-        heightPixels: map.getCanvas().clientHeight,
-        fieldOfViewDegrees: map.getVerticalFieldOfView(),
-        exaggeration: this.provider?.terrain.exaggeration ?? 1,
-      };
+      return await route.terrain.loadTerrainSampler(coordinates, signal);
     } catch (error) {
       if (signal.aborted) throw error;
       this.logger.log({ level: 'warn', name: 'map.track-video.occlusion-failed' });

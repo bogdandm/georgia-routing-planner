@@ -1,40 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type * as Mediabunny from 'mediabunny';
 
-import type { TrackCoordinate } from '@/domain/tracks/gpx';
 import { mapVisualPalette } from '@/presentation/map/mapVisualPalette';
-
-/** A hiker's flashlight after dark: a cone of light on the ground ahead of the hiker. */
-export interface VideoFlashlight {
-  /** The hiker, then the beam's far edge from one side to the other. */
-  readonly outline: readonly TrackCoordinate[];
-  /** 0–1: rises through late twilight and is full at night. */
-  readonly strength: number;
-}
-
-/** A `VideoFlashlight` as drawn on the map canvas, its outline in canvas pixels. */
-export interface ProjectedFlashlight {
-  readonly outline: readonly (readonly [number, number])[];
-  readonly strength: number;
-}
-
-/**
- * `flashlight` on the map canvas as currently drawn. MapLibre projects onto the rendered
- * terrain, so in 3D the beam lies on the slopes and foreshortens with the tilt.
- */
-export function projectFlashlight(
-  map: MapLibreMap,
-  flashlight: VideoFlashlight,
-): ProjectedFlashlight {
-  const pixelRatio = map.getPixelRatio();
-  return {
-    outline: flashlight.outline.map((coordinate) => {
-      const point = map.project([coordinate[0], coordinate[1]]);
-      return [point.x * pixelRatio, point.y * pixelRatio];
-    }),
-    strength: flashlight.strength,
-  };
-}
 
 /** Hike readout drawn into a video frame's lower-left corner. */
 export interface VideoOverlay {
@@ -243,95 +210,20 @@ export class MapVideoRecorder {
   /**
    * Call within the frame that drew `canvas` (see `readWhenMapIdle`) and wait for the
    * returned promise before the next frame: the copy is taken synchronously, encoding
-   * continues after. A `flashlight` lights the map under it, and an `overlay` is drawn
-   * in the lower-left corner of the video frame.
+   * continues after. An `overlay` is drawn in the lower-left corner of the video frame.
    */
   public async addFrame(
     canvas: HTMLCanvasElement,
     durationMs: number,
     overlay?: VideoOverlay,
-    flashlight?: ProjectedFlashlight,
   ): Promise<void> {
     this.#context.drawImage(canvas, 0, 0, this.#width, this.#height);
-    if (flashlight !== undefined) {
-      this.drawFlashlight(
-        flashlight,
-        this.#width / canvas.width,
-        this.#height / canvas.height,
-      );
-    }
     if (overlay !== undefined) this.drawOverlay(overlay);
     this.#elapsedMs += durationMs;
     const endFrame = Math.round((this.#elapsedMs * videoFrameRate) / 1000);
     for (; this.#videoFrames < endFrame; this.#videoFrames += 1) {
       await this.#source.add(this.#videoFrames / videoFrameRate, 1 / videoFrameRate);
     }
-  }
-
-  /**
-   * The beam fades from the hiker to its far edge, its sides blurred. Color dodge
-   * brightens the night map by its own colors, so the lit ground shows its relief, paths,
-   * and labels rather than a flat fill; a faint warm screen layer over it keeps the beam
-   * visible on ground dark enough that dodging leaves it black.
-   */
-  private drawFlashlight(
-    flashlight: ProjectedFlashlight,
-    scaleX: number,
-    scaleY: number,
-  ): void {
-    const [apex, ...edge] = flashlight.outline.map(
-      ([x, y]) => [x * scaleX, y * scaleY] as const,
-    );
-    if (apex === undefined || edge.length < 2) return;
-    const reach = Math.max(
-      ...edge.map(([x, y]) => Math.hypot(x - apex[0], y - apex[1])),
-    );
-    if (reach < 1) return;
-    const outline = new Path2D();
-    outline.moveTo(apex[0], apex[1]);
-    for (const [x, y] of edge) outline.lineTo(x, y);
-    outline.closePath();
-    const beam = (stops: readonly (readonly [number, number])[], color: string) => {
-      const gradient = this.#context.createRadialGradient(
-        apex[0],
-        apex[1],
-        0,
-        apex[0],
-        apex[1],
-        reach,
-      );
-      for (const [offset, alpha] of stops) {
-        gradient.addColorStop(
-          offset,
-          `rgba(${color}, ${String(alpha * flashlight.strength)})`,
-        );
-      }
-      return gradient;
-    };
-    const context = this.#context;
-    context.save();
-    context.filter = `blur(${String(Math.max(1, reach * 0.06))}px)`;
-    context.globalCompositeOperation = 'color-dodge';
-    context.fillStyle = beam(
-      [
-        [0, 0.9],
-        [0.5, 0.75],
-        [1, 0],
-      ],
-      '190, 172, 140',
-    );
-    context.fill(outline);
-    context.globalCompositeOperation = 'screen';
-    context.fillStyle = beam(
-      [
-        [0, 0.35],
-        [0.6, 0.18],
-        [1, 0],
-      ],
-      '255, 226, 170',
-    );
-    context.fill(outline);
-    context.restore();
   }
 
   /**

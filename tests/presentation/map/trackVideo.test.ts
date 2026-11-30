@@ -4,11 +4,13 @@ import {
   createTrackTimingRoute,
   type TrackTimingPoint,
 } from '@/application/weather/TrackWeatherForecast';
+import type { TerrainElevationSampler } from '@/domain/terrain/terrainShadow';
 import { storedTrackElevationProfile } from '@/domain/tracks/elevationProfile';
 import type { TrackPoint } from '@/domain/tracks/gpx';
 import { geodesicDistanceMeters } from '@/domain/tracks/trackCalculations';
 import {
   planTrackVideo,
+  trackVideoHasDarkness,
   trackVideoFilename,
   trackVideoSegments,
   type TrackVideoFrame,
@@ -205,6 +207,27 @@ function hiddenRun(plan: TrackVideoPlan, terrain: TrackVideoTerrain): number {
   }
   return longest;
 }
+
+describe('trackVideoHasDarkness', () => {
+  it('finds a night between two sparse route points walked in daylight', () => {
+    // Noon to noon in Tbilisi: both points in daylight, the night between them.
+    const route = {
+      ...timedRoute(
+        [
+          [43.1, 42.7],
+          [43.2, 42.7],
+        ],
+        [0, 24 * 3_600],
+      ),
+      startMs: Date.UTC(2026, 6, 1, 8, 0),
+    };
+
+    expect(trackVideoHasDarkness(route)).toBe(true);
+    expect(trackVideoHasDarkness({ ...route, elapsedSeconds: [0, 4 * 3_600] })).toBe(
+      false,
+    );
+  });
+});
 
 describe('trackVideoFilename', () => {
   it("names the video by the track, the hike's date, and its local start time", () => {
@@ -466,41 +489,124 @@ describe('planTrackVideo', () => {
     ).frames[middle];
     expect(night?.flashlight?.strength).toBe(1);
 
-    const [hiker, ...edge] = night?.flashlight?.outline ?? [];
-    const tip = edge[Math.floor(edge.length / 2)];
-    expect(hiker).toEqual(night?.position);
-    expect(edge).toHaveLength(9);
+    const rays = night?.flashlight?.rays ?? [];
+    const axis = rays[Math.floor(rays.length / 2)] ?? [];
+    const hiker = axis[0];
+    const tip = axis.at(-1);
+    expect(rays.map((ray) => ray[0])).toEqual(rays.map(() => night?.position));
     if (hiker === undefined || tip === undefined) throw new Error('No beam.');
-    // Due east along the route, 140 CSS px of ground at zoom 14 away.
+    // Due east along the route, the beam's 300 m reach away.
     expect(tip[0]).toBeGreaterThan(hiker[0]);
     expect(tip[1]).toBeCloseTo(hiker[1], 6);
-    expect(geodesicDistanceMeters(hiker, tip)).toBeCloseTo(
-      (140 * 40_075_016.686 * Math.cos((42.7 * Math.PI) / 180)) / (512 * 2 ** 14),
-      -1,
-    );
+    expect(geodesicDistanceMeters(hiker, tip)).toBeCloseTo(300, -1);
   });
 
-  it('fades the flashlight in through dusk, following the shown light', () => {
+  describe('flashlight light on the ground', () => {
+    const night = { ...eastward, startMs: Date.UTC(2026, 6, 1, 18, 0) };
+    const hiker = planTrackVideo(night, camera, null).frames[middle]?.position ?? [
+      0, 0,
+    ];
+    const metersPerDegree = 40_075_016.686 / 360;
+    /** Ground given by its height at meters east and north of the middle frame's hiker. */
+    const ground = (
+      height: (eastMeters: number, northMeters: number) => number,
+    ): TerrainElevationSampler => ({
+      elevationAt: (latitude, longitude) =>
+        height(
+          (longitude - hiker[0]) *
+            metersPerDegree *
+            Math.cos((hiker[1] * Math.PI) / 180),
+          (latitude - hiker[1]) * metersPerDegree,
+        ),
+    });
+    /** Light along the beam's middle ray, by the ground distance of each point. */
+    const axisLight = (sampler: TerrainElevationSampler | null) => {
+      const flashlight = planTrackVideo(night, camera, null, sampler).frames[middle]
+        ?.flashlight;
+      const middleRay = Math.floor((flashlight?.rays.length ?? 0) / 2);
+      const ray = flashlight?.rays[middleRay] ?? [];
+      const light = flashlight?.light[middleRay] ?? [];
+      return ray.map((point, index) => ({
+        meters: geodesicDistanceMeters(hiker, point),
+        light: light[index] ?? 0,
+      }));
+    };
+    it('lights a slope facing the lamp more than flat ground, and nothing behind a ridge', () => {
+      const flat = axisLight(null);
+      const facing = axisLight(ground((east) => Math.max(0, east - 150) * 0.5));
+      const ridge = axisLight(ground((east) => (Math.abs(east - 100) < 10 ? 20 : 0)));
+      const far = (samples: typeof flat) =>
+        samples.filter((sample) => sample.meters > 160 && sample.meters < 230);
+
+      expect(far(flat).every((sample) => sample.light > 0)).toBe(true);
+      for (const [index, sample] of far(facing).entries()) {
+        expect(sample.light).toBeGreaterThan(2 * (far(flat)[index]?.light ?? 0));
+      }
+      expect(far(ridge).every((sample) => sample.light === 0)).toBe(true);
+      // In front of the ridge the ground stays lit.
+      expect(ridge.find((sample) => sample.meters > 40)?.light).toBeGreaterThan(0);
+    });
+
+    it('aims along the track up a climb, lighting it as it would level ground', () => {
+      // The route climbs east at 30 %: along the slope, the lamp sees the same ground as
+      // on the level, so the light at each distance along it matches.
+      const grade = 0.3;
+      const climb = axisLight(ground((east) => grade * east));
+      const flat = axisLight(null);
+      const flatAt = (meters: number) => {
+        const after = flat.findIndex((sample) => sample.meters >= meters);
+        const high = flat[after];
+        const low = flat[after - 1];
+        if (high === undefined || low === undefined)
+          throw new Error('Out of the beam.');
+        const share = (meters - low.meters) / (high.meters - low.meters);
+        return low.light + (high.light - low.light) * share;
+      };
+
+      const along = climb
+        .map((sample) => ({ ...sample, meters: sample.meters * Math.hypot(1, grade) }))
+        .filter((sample) => sample.meters > 20 && sample.meters < 80);
+      expect(along.length).toBeGreaterThan(2);
+      for (const sample of along) {
+        expect(sample.light / flatAt(sample.meters)).toBeGreaterThan(0.7);
+        expect(sample.light / flatAt(sample.meters)).toBeLessThan(1.4);
+      }
+    });
+  });
+
+  it('fades the flashlight in through dusk and out through dawn', () => {
+    const strengths = (startMs: number) =>
+      planTrackVideo({ ...eastward, startMs }, camera, null).frames.map(
+        (frame) => frame.flashlight?.strength ?? 0,
+      );
     // 19:00–24:00 Tbilisi time on 1 July: sunset near 20:50, civil dusk ends near 21:25.
-    const dusk = { ...eastward, startMs: Date.UTC(2026, 6, 1, 15, 0) };
-    const strengths = planTrackVideo(dusk, camera, null).frames.map(
-      (frame) => frame.flashlight?.strength ?? 0,
+    const dusk = strengths(Date.UTC(2026, 6, 1, 15, 0));
+    // 04:30–09:30: civil dawn near 05:10, sunrise near 05:40.
+    const dawn = strengths(Date.UTC(2026, 6, 1, 0, 30));
+
+    expect([dusk[0], dusk.at(-1)]).toEqual([0, 1]);
+    expect([dawn[0], dawn.at(-1)]).toEqual([1, 0]);
+    for (const fade of [dusk, [...dawn].reverse()]) {
+      expect(fade.some((strength) => strength > 0 && strength < 1)).toBe(true);
+      for (const [index, strength] of fade.slice(1).entries()) {
+        expect(strength).toBeGreaterThanOrEqual(fade[index] ?? 0);
+      }
+    }
+  });
+
+  it('lights the flashlight by the hike clock even with a daytime minute held', () => {
+    // A 22:00 start, recorded with the lighting held at 13:00.
+    const { frames } = planTrackVideo(
+      {
+        ...eastward,
+        startMs: Date.UTC(2026, 6, 1, 18, 0),
+        fixedSunInstantMs: Date.UTC(2026, 6, 1, 9, 0),
+      },
+      camera,
+      null,
     );
 
-    expect(strengths[0]).toBe(0);
-    expect(strengths.at(-1)).toBe(1);
-    expect(strengths.some((strength) => strength > 0 && strength < 1)).toBe(true);
-    for (const [index, strength] of strengths.slice(1).entries()) {
-      expect(strength).toBeGreaterThanOrEqual(strengths[index] ?? 0);
-    }
-    // Held at a daytime minute, the map stays lit and the flashlight stays off.
-    expect(
-      planTrackVideo(
-        { ...dusk, fixedSunInstantMs: Date.UTC(2026, 6, 1, 9, 0) },
-        camera,
-        null,
-      ).frames.every((frame) => frame.flashlight === null),
-    ).toBe(true);
+    for (const frame of frames) expect(frame.flashlight?.strength).toBe(1);
   });
 
   it("keeps the user's zoom and pitch within readable bounds", () => {
@@ -679,13 +785,51 @@ describe('planTrackVideo', () => {
     );
 
     for (const frame of frames) {
-      const outline = frame.flashlight?.outline ?? [];
-      const hiker = outline[0];
-      const tip = outline[5];
+      const rays = frame.flashlight?.rays ?? [];
+      const axis = rays[Math.floor(rays.length / 2)] ?? [];
+      const hiker = axis[0];
+      const tip = axis.at(-1);
       if (hiker === undefined || tip === undefined) throw new Error('No beam.');
       const northMeters = geodesicDistanceMeters(hiker, [hiker[0], tip[1]]);
       expect(tip[0]).toBeGreaterThan(hiker[0]);
       expect(northMeters).toBeLessThan(1);
+    }
+  });
+
+  it('points the flashlight along the leg the hiker walks, not across a bend', () => {
+    // 15 km east, then 15 km north at night: each frame moves the hiker about 40 m.
+    const corner = [43.1 + 0.0185 * 10, 42.7] as const;
+    const coordinates = [
+      ...Array.from(
+        { length: 10 },
+        (_, index) => [43.1 + 0.0185 * index, 42.7] as const,
+      ),
+      ...Array.from(
+        { length: 11 },
+        (_, index) => [corner[0], corner[1] + 0.0135 * index] as const,
+      ),
+    ];
+    const route = timedRoute(
+      coordinates,
+      coordinates.map((_, index) => index * 600),
+    );
+
+    const { frames } = planTrackVideo(
+      { ...route, startMs: Date.UTC(2026, 6, 1, 18, 0) },
+      camera,
+      null,
+    );
+
+    for (const frame of frames) {
+      const rays = frame.flashlight?.rays ?? [];
+      const axis = rays[Math.floor(rays.length / 2)] ?? [];
+      const hiker = axis[0];
+      const tip = axis.at(-1);
+      if (hiker === undefined || tip === undefined) throw new Error('No beam.');
+      if (geodesicDistanceMeters(hiker, corner) < 300) continue;
+      const east = (tip[0] - hiker[0]) * Math.cos((hiker[1] * Math.PI) / 180);
+      const bearing = (Math.atan2(east, tip[1] - hiker[1]) * 180) / Math.PI;
+      expect(bearing).toBeCloseTo(hiker[0] < corner[0] - 1e-9 ? 90 : 0, 0);
     }
   });
 

@@ -1022,17 +1022,24 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   run on; stops together take at most a quarter of the video, and waiting before the
   start or after the finish is left out. The last frame is the real finish. Sun shadows
   show the moment's minute; like the sun panel they draw only from two hours before
-  sunrise to two hours after sunset, so night hours keep that edge's night look. After
-  dark the hiker carries a flashlight: a warm cone of light on the ground ahead of the
-  point, along the direction of travel, that lights up the night map's relief and paths
-  under it. It fades in through the end of civil twilight (the Sun from 3° to 6° below
-  the horizon) and follows the lighting shown: with **Change the lighting** off it
-  shines through the whole video when the held minute is dark, and never otherwise. A
-  plate in the lower-left corner shows the local date and time in the route's time zone
-  above the distance and climb so far (the climb ends at the track's ascent), with a
-  wide, low elevation profile beside them filled up to the hiker; at 1080p it is about
-  640 × 82 px. Moving the map stops the recording and keeps the new view; otherwise the
-  camera returns to where it was. The two recordings never run at once.
+  sunrise to two hours after sunset, so night hours keep that edge's night look. Where
+  **Route timing** counts the hike as **After dark** (the Sun more than 6° below the
+  horizon), the hiker carries a headlamp, shown on the map while the video records: it
+  eases in over the next degree of the Sun's descent and out the same way before dawn,
+  following the hike's own clock at the point, so it also shines with **Change the
+  lighting** off. The lamp hangs 1.7 m above the ground, faces along the trail 30 m
+  ahead, and tilts toward the highest point of the trail within its 300 m reach as seen
+  from it, so it looks up a climb and down a descent: a bright core about 12° wide,
+  fading by 22°, inside a dim spill out to 40° in every direction, also a little above
+  and below. It lights the bare-earth terrain the sun shadows use like a real lamp,
+  drawn under the tracks: slopes facing it brighter, level ground fading with distance,
+  and ground behind a rise dimming the deeper the rise hides it; the brightest ground is
+  about four times as bright as unlit. A plate in the lower-left corner shows the local
+  date and time in the route's time zone above the distance and climb so far (the climb
+  ends at the track's ascent), with a wide, low elevation profile beside them filled up
+  to the hiker; at 1080p it is about 640 × 82 px. Moving the map stops the recording and
+  keeps the new view; otherwise the camera returns to where it was. The two recordings
+  never run at once.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

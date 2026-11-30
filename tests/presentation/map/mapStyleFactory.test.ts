@@ -365,9 +365,14 @@ describe('createHikingMapStyle', () => {
     expect(
       orderedLayerIds.slice(
         orderedLayerIds.indexOf(mapLayerIds.water) + 1,
-        orderedLayerIds.indexOf(mapLayerIds.water) + 3,
+        orderedLayerIds.indexOf(mapLayerIds.water) + 5,
       ),
-    ).toEqual([mapLayerIds.buildings, mapLayerIds.boundaries]);
+    ).toEqual([
+      mapLayerIds.waterOutlines,
+      mapLayerIds.intermittentWaterOutlines,
+      mapLayerIds.buildings,
+      mapLayerIds.boundaries,
+    ]);
   });
 
   it('retains provider attribution and contains no query secrets', () => {
@@ -1047,7 +1052,11 @@ describe('createSatelliteCompareMapStyle', () => {
     );
     expect(layer(style, mapLayerIds.roads)).toHaveProperty(
       ['paint', 'line-opacity'],
-      0.48,
+      0.96,
+    );
+    expect(layer(style, mapLayerIds.roads)).toHaveProperty(
+      ['paint', 'line-layer-opacity'],
+      0.5,
     );
     expect(layer(style, mapLayerIds.placeLabels)).toHaveProperty(
       ['paint', 'text-opacity'],

@@ -39,21 +39,21 @@ imposes no request limit, but offers no SLA. Provider sprites are not used: hiki
 come from the bundled CC0 Pinhead set and line patterns are drawn by the client, both
 generated on first use (`src/presentation/map/basemapSymbols.ts`).
 
-| Application concept           | Source layer          | Relevant fields/values                                                       |
-| ----------------------------- | --------------------- | ---------------------------------------------------------------------------- |
-| Land cover                    | `landcover`           | `class` (`wood`, `grass`, `farmland`, `wetland`, `ice`, etc.) and `subclass` |
-| Human land use                | `landuse`             | `class` (`military`, residential, and other uses)                            |
-| Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn      |
-| Water                         | `water`, `waterway`   | geometry, `class`, `intermittent` (dashed)                                   |
-| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                        |
-| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13                   |
-| Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                 |
-| Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                   |
-| Peaks, passes, and cliffs     | `mountain_peak`       | `class` (`peak`, `saddle` as a cross, `cliff` as a GOST toothed line), `ele` |
-| Hiking POIs                   | `poi`                 | huts, shelters, camp sites, drinking water, viewpoints, guideposts           |
-| Historic POIs                 | `poi`                 | `class = castle`: subclass `castle` (fortresses too) and `ruins`             |
-| Settlements                   | `place`               | `class`, names, `rank`, `capital`                                            |
-| Water labels                  | `water_name`          | names and geometry-specific fields                                           |
+| Application concept           | Source layer          | Relevant fields/values                                                        |
+| ----------------------------- | --------------------- | ----------------------------------------------------------------------------- |
+| Land cover                    | `landcover`           | `class` (`wood`, `grass`, `farmland`, `wetland`, `ice`, etc.) and `subclass`  |
+| Human land use                | `landuse`             | `class` (`military`, residential, and other uses)                             |
+| Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn       |
+| Water                         | `water`, `waterway`   | geometry, `class` (width), `intermittent` (dashed), `brunnel = tunnel` (pale) |
+| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                         |
+| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13                    |
+| Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                  |
+| Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                    |
+| Peaks, passes, and cliffs     | `mountain_peak`       | `class` (`peak`, `saddle` as a cross, `cliff` as a GOST toothed line), `ele`  |
+| Hiking POIs                   | `poi`                 | huts, shelters, camp sites, drinking water, viewpoints, guideposts            |
+| Historic POIs                 | `poi`                 | `class = castle`: subclass `castle` (fortresses too) and `ruins`              |
+| Settlements                   | `place`               | `class`, names, `rank`, `capital`                                             |
+| Water labels                  | `water_name`          | names and geometry-specific fields                                            |
 
 OpenMapTiles has no hiking-route relation layer, so the style shows physical ways
 (`path`, `track`, `footway`, `steps`, `bridleway`, `cycleway`) rather than official

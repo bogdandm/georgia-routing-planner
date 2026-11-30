@@ -373,35 +373,43 @@ function isSatelliteBasemapSourceId(
   );
 }
 
+/**
+ * Fill and line layers take the OSM overlay opacity as layer opacity, so overlapping
+ * features of one layer (road junctions, nested reserves) do not darken where alpha
+ * would accumulate. MapLibre then draws each such layer through an offscreen pass, which
+ * it skips at opacity 1. Symbols and circles have no layer opacity.
+ */
 const openStreetMapOpacityProperties = {
-  [mapLayerIds.landcover]: ['fill-opacity'],
-  [mapLayerIds.glacierAreas]: ['fill-opacity'],
-  [mapLayerIds.landcoverDetails]: ['fill-opacity'],
-  [mapLayerIds.landcoverPatterns]: ['fill-opacity'],
-  [mapLayerIds.landcoverPatternDetails]: ['fill-opacity'],
-  [mapLayerIds.cemeteries]: ['fill-opacity'],
-  [mapLayerIds.landuse]: ['fill-opacity'],
-  [mapLayerIds.brownfieldAreas]: ['fill-opacity'],
-  [mapLayerIds.buildings]: ['fill-opacity'],
-  [mapLayerIds.water]: ['fill-opacity'],
-  [mapLayerIds.protectedAreas]: ['fill-opacity'],
-  [mapLayerIds.protectedAreaOutlines]: ['line-opacity'],
-  [mapLayerIds.waterways]: ['line-opacity'],
-  [mapLayerIds.intermittentWaterways]: ['line-opacity'],
-  [mapLayerIds.ridges]: ['line-opacity'],
-  [mapLayerIds.cliffs]: ['line-opacity'],
-  [mapLayerIds.boundaries]: ['line-opacity'],
-  [mapLayerIds.countryBorders]: ['line-opacity'],
-  [mapLayerIds.disputedBorders]: ['line-opacity'],
-  [mapLayerIds.restrictedAreas]: ['line-opacity'],
-  [mapLayerIds.hikingPaths]: ['line-opacity'],
-  [mapLayerIds.hikingPathDetails]: ['line-opacity'],
-  [mapLayerIds.hikingBridleways]: ['line-opacity'],
-  [mapLayerIds.hikingSteps]: ['line-opacity'],
-  [mapLayerIds.aerialways]: ['line-opacity'],
+  [mapLayerIds.landcover]: ['fill-layer-opacity'],
+  [mapLayerIds.glacierAreas]: ['fill-layer-opacity'],
+  [mapLayerIds.landcoverDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.landcoverPatterns]: ['fill-layer-opacity'],
+  [mapLayerIds.landcoverPatternDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.cemeteries]: ['fill-layer-opacity'],
+  [mapLayerIds.landuse]: ['fill-layer-opacity'],
+  [mapLayerIds.brownfieldAreas]: ['fill-layer-opacity'],
+  [mapLayerIds.buildings]: ['fill-layer-opacity'],
+  [mapLayerIds.water]: ['fill-layer-opacity'],
+  [mapLayerIds.waterOutlines]: ['line-layer-opacity'],
+  [mapLayerIds.intermittentWaterOutlines]: ['line-layer-opacity'],
+  [mapLayerIds.protectedAreas]: ['fill-layer-opacity'],
+  [mapLayerIds.protectedAreaOutlines]: ['line-layer-opacity'],
+  [mapLayerIds.waterways]: ['line-layer-opacity'],
+  [mapLayerIds.intermittentWaterways]: ['line-layer-opacity'],
+  [mapLayerIds.ridges]: ['line-layer-opacity'],
+  [mapLayerIds.cliffs]: ['line-layer-opacity'],
+  [mapLayerIds.boundaries]: ['line-layer-opacity'],
+  [mapLayerIds.countryBorders]: ['line-layer-opacity'],
+  [mapLayerIds.disputedBorders]: ['line-layer-opacity'],
+  [mapLayerIds.restrictedAreas]: ['line-layer-opacity'],
+  [mapLayerIds.hikingPaths]: ['line-layer-opacity'],
+  [mapLayerIds.hikingPathDetails]: ['line-layer-opacity'],
+  [mapLayerIds.hikingBridleways]: ['line-layer-opacity'],
+  [mapLayerIds.hikingSteps]: ['line-layer-opacity'],
+  [mapLayerIds.aerialways]: ['line-layer-opacity'],
   [mapLayerIds.fords]: ['icon-opacity'],
-  [mapLayerIds.roadCasings]: ['line-opacity'],
-  [mapLayerIds.roads]: ['line-opacity'],
+  [mapLayerIds.roadCasings]: ['line-layer-opacity'],
+  [mapLayerIds.roads]: ['line-layer-opacity'],
   [mapLayerIds.roadLabels]: ['text-opacity'],
   [mapLayerIds.riverLabels]: ['text-opacity'],
   [mapLayerIds.ridgeLabels]: ['text-opacity'],
@@ -413,8 +421,8 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.peakLabels]: ['text-opacity'],
   [mapLayerIds.waterLabels]: ['text-opacity'],
   [mapLayerIds.placeLabels]: ['text-opacity'],
-  [terrainOverlayLayerIds.contourMinor]: ['line-opacity'],
-  [terrainOverlayLayerIds.contourIndex]: ['line-opacity'],
+  [terrainOverlayLayerIds.contourMinor]: ['line-layer-opacity'],
+  [terrainOverlayLayerIds.contourIndex]: ['line-layer-opacity'],
   [terrainOverlayLayerIds.contourLabels]: ['text-opacity'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
@@ -422,7 +430,9 @@ type MapVisualModePaintProperty = (typeof mapVisualModePaintPropertyNames)[numbe
 
 /**
  * Paint the OSM overlay opacity writes in a visual mode: over imagery it scales each
- * reference layer's mode opacity; on the vector map every layer keeps its mode opacity.
+ * reference layer, either as layer opacity on top of the mode's per-feature opacity or,
+ * for symbols and circles, multiplied into it. On the vector map every layer keeps its
+ * mode opacity.
  */
 export function openStreetMapOpacityPaint(
   mode: MapVisualMode,
@@ -689,6 +699,8 @@ const logicalNativeLayerGroups: Readonly<
     mapLayerIds.ridges,
     mapLayerIds.cliffs,
     mapLayerIds.water,
+    mapLayerIds.waterOutlines,
+    mapLayerIds.intermittentWaterOutlines,
     mapLayerIds.riverLabels,
     mapLayerIds.waterLabels,
     mapLayerIds.ridgeLabels,

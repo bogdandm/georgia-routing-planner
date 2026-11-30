@@ -674,7 +674,9 @@ MapLibre layer IDs; native IDs never reach the UI.
   features is on; 2D and 3D keep separate saved choices, and 3D starts with them off
   because each pattern adds work to every draped terrain texture), Restricted areas,
   Protected areas (outline, NR sign while Area patterns is on, and name), and one
-  opacity that applies to OSM layers and isolines while a raster is active.
+  opacity that applies to OSM layers and isolines while a raster is active. It dims each
+  line and area layer as a whole, so overlapping features such as road junctions or
+  nested reserves do not darken.
 
 Visibility, opacities, imagery choice, rendering mode, stretch, and terrain preferences
 persist locally. Sentinel scene data is never persisted; imagery starts empty unless a
@@ -1104,9 +1106,12 @@ cover carries sparse GOST signs: blue dashes for swamps, trees for forest (type 
 in the data), dot clumps for scrub, dots for scree, crosses for cemeteries, and one
 regular circle grid for every planting (orchards, vineyards, nurseries). Fords, huts,
 shelters, camp sites, drinking water, viewpoints, guideposts, castles and fortresses,
-and ruins have their own icons, intermittent streams are dashed, and hotels and guest
-houses are not drawn. Invalid configuration prevents the map from mounting with a safe
-fatal message; a single vector-source failure is recoverable.
+and ruins have their own icons, and hotels and guest houses are not drawn. Waterways
+widen by class (rivers, then canals, then streams; ditches and drains only from z12),
+intermittent streams are dashed, and culverts are paler. Seasonal lakes have a paler
+fill and a dashed shoreline. Over imagery, water bodies lose their fill and keep only
+their shorelines. Invalid configuration prevents the map from mounting with a safe fatal
+message; a single vector-source failure is recoverable.
 
 Relief shading, 3D terrain, and client-generated contours (labeled 200 m index lines,
 minor spacing 20–100 m, default 50 m) use the Mapterhorn DEM as published, without

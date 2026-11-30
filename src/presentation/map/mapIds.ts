@@ -157,6 +157,8 @@ export const mapLayerIds = {
   waterways: 'basemap-waterways',
   intermittentWaterways: 'basemap-intermittent-waterways',
   water: 'basemap-water',
+  waterOutlines: 'basemap-water-outlines',
+  intermittentWaterOutlines: 'basemap-intermittent-water-outlines',
   buildings: 'basemap-buildings',
   boundaries: 'basemap-boundaries',
   countryBorders: 'basemap-country-borders',

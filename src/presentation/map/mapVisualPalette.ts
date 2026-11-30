@@ -35,6 +35,8 @@ export const mapVisualPalette = {
     fill: '#78B7D5',
     line: '#78B7D5',
     label: '#075E7A',
+    /** Water that is hidden or not always present: culverts and seasonal lakes. */
+    faded: '#AECDD8',
     /** Blue swamp hatching of Soviet/GOST topographic maps, drawn over plain land. */
     wetland: '#2E7DBF',
   },
@@ -142,9 +144,11 @@ export const mapVisualPalette = {
 const mapVisualModePaintPropertyNames = [
   'circle-opacity',
   'circle-stroke-opacity',
+  'fill-layer-opacity',
   'fill-opacity',
   'hillshade-exaggeration',
   'icon-opacity',
+  'line-layer-opacity',
   'line-opacity',
   'text-halo-color',
   'text-opacity',
@@ -173,6 +177,9 @@ export const mapVisualModePaint = {
     [mapLayerIds.protectedAreaOutlines]: { 'line-opacity': 0.9 },
     [mapLayerIds.waterways]: { 'line-opacity': 1 },
     [mapLayerIds.water]: { 'fill-opacity': 1 },
+    // Water fill already marks perennial shorelines on the vector map.
+    [mapLayerIds.waterOutlines]: { 'line-opacity': 0 },
+    [mapLayerIds.intermittentWaterOutlines]: { 'line-opacity': 1 },
     [mapLayerIds.boundaries]: { 'line-opacity': 0.7 },
     [mapLayerIds.countryBorders]: { 'line-opacity': 0.9 },
     [mapLayerIds.disputedBorders]: { 'line-opacity': 1 },
@@ -234,7 +241,9 @@ export const mapVisualModePaint = {
     [mapLayerIds.protectedAreas]: { 'fill-opacity': 0.5 },
     [mapLayerIds.protectedAreaOutlines]: { 'line-opacity': 1 },
     [mapLayerIds.waterways]: { 'line-opacity': 1 },
-    [mapLayerIds.water]: { 'fill-opacity': 0.38 },
+    [mapLayerIds.water]: { 'fill-opacity': 0 },
+    [mapLayerIds.waterOutlines]: { 'line-opacity': 1 },
+    [mapLayerIds.intermittentWaterOutlines]: { 'line-opacity': 1 },
     [mapLayerIds.brownfieldAreas]: { 'fill-opacity': 0 },
     [mapLayerIds.buildings]: { 'fill-opacity': 0 },
     [mapLayerIds.boundaries]: { 'line-opacity': 0.7 },

@@ -553,7 +553,11 @@ function expectReliefShadowContourStack(map: FakeLayerMap): void {
     order.indexOf(terrainOverlayLayerIds.contourMinor),
   );
   expect(order.indexOf(terrainOverlayLayerIds.contourIndex)).toBeLessThan(shadowIndex);
-  expect(order[shadowIndex - 1]).toBe(mapLayerIds.water);
+  expect(order.slice(shadowIndex - 3, shadowIndex)).toEqual([
+    mapLayerIds.water,
+    mapLayerIds.waterOutlines,
+    mapLayerIds.intermittentWaterOutlines,
+  ]);
   expect(order[shadowIndex + 1]).toBe(mapLayerIds.buildings);
 }
 
@@ -2627,30 +2631,48 @@ describe('MapLibreLayerController', () => {
 
     await controller.applyScene(scene('opacity-scene'), new AbortController().signal);
 
+    // Fills and lines keep the satellite mode's per-feature opacity and take the overlay
+    // opacity as layer opacity, so overlapping features do not darken.
     expect(map.paintProperties.get(`${mapLayerIds.landcover}.fill-opacity`)).toBe(0);
+    expect(map.paintProperties.get(`${mapLayerIds.water}.fill-opacity`)).toBe(0);
+    expect(map.paintProperties.get(`${mapLayerIds.waterOutlines}.line-opacity`)).toBe(
+      1,
+    );
     expect(map.paintProperties.get(`${mapLayerIds.restrictedAreas}.line-opacity`)).toBe(
-      0.4,
+      0.8,
     );
-    expect(map.paintProperties.get(`${mapLayerIds.waterways}.line-opacity`)).toBe(0.5);
-    expect(map.paintProperties.get(`${mapLayerIds.boundaries}.line-opacity`)).toBe(
-      0.35,
-    );
-    expect(map.paintProperties.get(`${mapLayerIds.roads}.line-opacity`)).toBe(0.48);
-    expect(map.paintProperties.get(`${mapLayerIds.brownfieldAreas}.fill-opacity`)).toBe(
-      0,
-    );
-    expect(map.paintProperties.get(`${mapLayerIds.buildings}.fill-opacity`)).toBe(0);
+    expect(map.paintProperties.get(`${mapLayerIds.roads}.line-opacity`)).toBe(0.96);
     expect(
-      map.paintProperties.get(`${mapLayerIds.hikingPathDetails}.line-opacity`),
-    ).toBe(0.48);
-    expect(
-      map.paintProperties.get(`${mapLayerIds.hikingBridleways}.line-opacity`),
-    ).toBe(0.48);
+      map.paintProperties.get(`${terrainOverlayLayerIds.contourMinor}.line-opacity`),
+    ).toBe(0.72);
+    for (const layerId of [
+      mapLayerIds.restrictedAreas,
+      mapLayerIds.waterways,
+      mapLayerIds.waterOutlines,
+      mapLayerIds.intermittentWaterOutlines,
+      mapLayerIds.boundaries,
+      mapLayerIds.roads,
+      mapLayerIds.hikingPathDetails,
+      mapLayerIds.hikingBridleways,
+      mapLayerIds.cliffs,
+      terrainOverlayLayerIds.contourMinor,
+      terrainOverlayLayerIds.contourIndex,
+    ]) {
+      expect(map.paintProperties.get(`${layerId}.line-layer-opacity`)).toBe(0.5);
+    }
+    for (const layerId of [
+      mapLayerIds.landcover,
+      mapLayerIds.water,
+      mapLayerIds.brownfieldAreas,
+      mapLayerIds.buildings,
+      mapLayerIds.protectedAreas,
+    ]) {
+      expect(map.paintProperties.get(`${layerId}.fill-layer-opacity`)).toBe(0.5);
+    }
     expect(map.paintProperties.get(`${mapLayerIds.hikingPois}.icon-opacity`)).toBe(0.5);
     expect(map.paintProperties.get(`${mapLayerIds.mountainPasses}.icon-opacity`)).toBe(
       0.5,
     );
-    expect(map.paintProperties.get(`${mapLayerIds.cliffs}.line-opacity`)).toBe(0.5);
     expect(map.paintProperties.get(`${mapLayerIds.waterLabels}.text-opacity`)).toBe(
       0.5,
     );
@@ -2660,12 +2682,6 @@ describe('MapLibreLayerController', () => {
     expect(map.paintProperties.get(`${mapLayerIds.placeLabels}.text-opacity`)).toBe(
       0.5,
     );
-    expect(
-      map.paintProperties.get(`${terrainOverlayLayerIds.contourMinor}.line-opacity`),
-    ).toBe(0.36);
-    expect(
-      map.paintProperties.get(`${terrainOverlayLayerIds.contourIndex}.line-opacity`),
-    ).toBe(0.45);
     expect(
       map.paintProperties.get(`${terrainOverlayLayerIds.contourLabels}.text-opacity`),
     ).toBe(0.5);
@@ -3779,7 +3795,7 @@ describe('MapLibreLayerController', () => {
       imageryIndex,
     );
     expect(belowOrder[belowOrder.indexOf(terrainOverlayLayerIds.sunShadow) - 1]).toBe(
-      mapLayerIds.water,
+      mapLayerIds.intermittentWaterOutlines,
     );
     let movesBefore = map.moves.length;
     for (let index = 0; index < 3; index += 1) map.fire('styledata', {});

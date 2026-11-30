@@ -377,6 +377,42 @@ const protectedAreaFilter: ExpressionSpecification = [
   'conservation',
 ];
 
+/**
+ * OpenMapTiles waterway width by class: rivers stay readable from z8, ditches and drains
+ * appear only from z12. Zoom must be the outermost input, so each stop matches the class.
+ */
+const waterwayWidth: ExpressionSpecification = [
+  'interpolate',
+  ['exponential', 1.5],
+  ['zoom'],
+  8,
+  ['match', ['get', 'class'], 'river', 0.8, 'canal', 0.5, ['ditch', 'drain'], 0, 0.3],
+  12,
+  ['match', ['get', 'class'], 'river', 1.8, 'canal', 1.1, ['ditch', 'drain'], 0, 0.8],
+  14,
+  ['match', ['get', 'class'], 'river', 3.2, 'canal', 2.2, ['ditch', 'drain'], 0.8, 1.6],
+  16,
+  ['match', ['get', 'class'], 'river', 5, 'canal', 3.5, ['ditch', 'drain'], 1.4, 2.4],
+];
+
+/** Culverts and other piped waterways are paler, so they read as hidden, not open water. */
+const waterwayColor: ExpressionSpecification = [
+  'case',
+  ['==', ['get', 'brunnel'], 'tunnel'],
+  mapVisualPalette.water.faded,
+  mapVisualPalette.water.line,
+];
+
+const waterOutlineWidth: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  8,
+  0.6,
+  14,
+  1.4,
+];
+
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
@@ -707,9 +743,10 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.waterways,
       filter: ['!=', ['get', 'intermittent'], 1],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': mapVisualPalette.water.line,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2],
+        'line-color': waterwayColor,
+        'line-width': waterwayWidth,
       },
     },
     {
@@ -718,10 +755,11 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.waterways,
       filter: ['==', ['get', 'intermittent'], 1],
+      layout: { 'line-join': 'round' },
       paint: {
-        'line-color': mapVisualPalette.water.line,
+        'line-color': waterwayColor,
         'line-dasharray': [4, 3],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2],
+        'line-width': waterwayWidth,
       },
     },
     {
@@ -730,8 +768,40 @@ function createBasemapLayers(
       source,
       'source-layer': sourceLayers.water,
       paint: {
-        'fill-color': mapVisualPalette.water.fill,
+        'fill-color': [
+          'case',
+          ['==', ['get', 'intermittent'], 1],
+          mapVisualPalette.water.faded,
+          mapVisualPalette.water.fill,
+        ],
         ...mapVisualModePaint.vector[mapLayerIds.water],
+      },
+    },
+    {
+      // Shorelines replace the water fill over imagery, which already shows the water.
+      id: mapLayerIds.waterOutlines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.water,
+      filter: ['!=', ['get', 'intermittent'], 1],
+      paint: {
+        'line-color': mapVisualPalette.water.line,
+        'line-width': waterOutlineWidth,
+        ...mapVisualModePaint.vector[mapLayerIds.waterOutlines],
+      },
+    },
+    {
+      // Seasonal lakes keep a dashed shoreline in both visual modes.
+      id: mapLayerIds.intermittentWaterOutlines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.water,
+      filter: ['==', ['get', 'intermittent'], 1],
+      paint: {
+        'line-color': mapVisualPalette.water.line,
+        'line-dasharray': [3, 2],
+        'line-width': waterOutlineWidth,
+        ...mapVisualModePaint.vector[mapLayerIds.intermittentWaterOutlines],
       },
     },
     {

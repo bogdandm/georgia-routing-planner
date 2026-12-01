@@ -488,6 +488,18 @@ const waterOutlineWidth: ExpressionSpecification = [
   1.4,
 ];
 
+/**
+ * Paths switch from OpenFreeMap overview lines to Shortbread detail lines by the zoom of
+ * each tile, not of the camera: a pitched 3D view loads z13 tiles near the camera while
+ * the map zoom is still below 13, and the MapLibre worker leaves a layer out of every
+ * tile outside the layer's `minzoom`/`maxzoom`. A layer zoom range handoff therefore drew
+ * no paths there. `['zoom']` in a filter is the tile zoom, so the overview and detail
+ * layers share one zoom range and each tile keeps exactly one of them.
+ */
+const pathMinZoom = 10;
+const overviewPathTileFilter: ExpressionSpecification = ['<', ['zoom'], 13];
+const detailPathTileFilter: ExpressionSpecification = ['>=', ['zoom'], 13];
+
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
@@ -1033,15 +1045,18 @@ function createBasemapLayers(
       type: 'line',
       source,
       'source-layer': sourceLayers.transportation,
-      minzoom: 10,
-      maxzoom: 13,
+      minzoom: pathMinZoom,
       filter: [
-        'any',
-        ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+        'all',
+        overviewPathTileFilter,
         [
-          'in',
-          ['get', 'subclass'],
-          ['literal', ['path', 'footway', 'bridleway', 'cycleway']],
+          'any',
+          ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+          [
+            'in',
+            ['get', 'subclass'],
+            ['literal', ['path', 'footway', 'bridleway', 'cycleway']],
+          ],
         ],
       ],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -1057,11 +1072,15 @@ function createBasemapLayers(
       type: 'line',
       source: detailSource,
       'source-layer': detailSourceLayers.streets,
-      minzoom: 13,
+      minzoom: pathMinZoom,
       filter: [
-        'in',
-        ['get', 'kind'],
-        ['literal', ['track', 'footway', 'path', 'cycleway', 'pedestrian']],
+        'all',
+        detailPathTileFilter,
+        [
+          'in',
+          ['get', 'kind'],
+          ['literal', ['track', 'footway', 'path', 'cycleway', 'pedestrian']],
+        ],
       ],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
@@ -1076,8 +1095,8 @@ function createBasemapLayers(
       type: 'line',
       source,
       'source-layer': sourceLayers.transportation,
-      minzoom: 13,
-      filter: ['==', ['get', 'subclass'], 'bridleway'],
+      minzoom: pathMinZoom,
+      filter: ['all', detailPathTileFilter, ['==', ['get', 'subclass'], 'bridleway']],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': mapVisualPalette.transport.path,
@@ -1091,8 +1110,8 @@ function createBasemapLayers(
       type: 'line',
       source: detailSource,
       'source-layer': detailSourceLayers.streets,
-      minzoom: 13,
-      filter: ['==', ['get', 'kind'], 'steps'],
+      minzoom: pathMinZoom,
+      filter: ['all', detailPathTileFilter, ['==', ['get', 'kind'], 'steps']],
       paint: {
         'line-color': mapVisualPalette.transport.steps,
         ...mapVisualModePaint.vector[mapLayerIds.hikingSteps],

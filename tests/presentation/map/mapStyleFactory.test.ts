@@ -325,32 +325,19 @@ describe('createHikingMapStyle', () => {
         ],
       },
     });
-    expect(overviewPaths).toMatchObject({
-      source: mapSourceIds.basemapVector,
-      maxzoom: 13,
-    });
+    expect(overviewPaths).toMatchObject({ source: mapSourceIds.basemapVector });
     expect(detailPaths).toMatchObject({
       source: mapSourceIds.basemapDetailVector,
       'source-layer': 'streets',
-      minzoom: 13,
-      filter: [
-        'in',
-        ['get', 'kind'],
-        ['literal', ['track', 'footway', 'path', 'cycleway', 'pedestrian']],
-      ],
       paint: { 'line-color': mapVisualPalette.transport.path, 'line-opacity': 0.9 },
     });
     expect(bridleways).toMatchObject({
       source: mapSourceIds.basemapVector,
       'source-layer': 'transportation',
-      minzoom: 13,
-      filter: ['==', ['get', 'subclass'], 'bridleway'],
     });
     expect(steps).toMatchObject({
       source: mapSourceIds.basemapDetailVector,
       'source-layer': 'streets',
-      minzoom: 13,
-      filter: ['==', ['get', 'kind'], 'steps'],
     });
     expect(
       orderedLayerIds.slice(
@@ -373,6 +360,57 @@ describe('createHikingMapStyle', () => {
       mapLayerIds.buildings,
       mapLayerIds.boundaries,
     ]);
+  });
+
+  it('hands paths from overview to detail lines by tile zoom, not map zoom', () => {
+    const style = createHikingMapStyle(configuration);
+    const pathLayer = (layerId: string) => {
+      const layer = style.layers.find((candidate) => candidate.id === layerId);
+      if (layer?.type !== 'line') throw new Error(`Missing line layer ${layerId}`);
+      return layer;
+    };
+    // A pitched 3D view at map zoom 12.86 or 13.02 draws z12 and z13 tiles at once, so
+    // every path layer must be in range at both map zooms and pick features per tile.
+    const pathLayerIds = [
+      mapLayerIds.hikingPaths,
+      mapLayerIds.hikingPathDetails,
+      mapLayerIds.hikingBridleways,
+      mapLayerIds.hikingSteps,
+    ];
+    for (const mapZoom of [12.86, 13.02]) {
+      for (const layerId of pathLayerIds) {
+        const { minzoom = 0, maxzoom = 24 } = pathLayer(layerId);
+        expect(
+          minzoom <= mapZoom && mapZoom < maxzoom,
+          `${layerId} at ${String(mapZoom)}`,
+        ).toBe(true);
+      }
+    }
+    const drawsOnTile = (
+      layerId: string,
+      tileZoom: number,
+      properties: Record<string, string>,
+    ) =>
+      featureFilter(pathLayer(layerId).filter, 'filter').filter(
+        { zoom: tileZoom },
+        { type: 2, properties },
+      );
+
+    // OpenFreeMap `transportation` and Shortbread `streets` properties of one track.
+    expect(drawsOnTile(mapLayerIds.hikingPaths, 12, { class: 'track' })).toBe(true);
+    expect(drawsOnTile(mapLayerIds.hikingPaths, 13, { class: 'track' })).toBe(false);
+    expect(drawsOnTile(mapLayerIds.hikingPathDetails, 12, { kind: 'track' })).toBe(
+      false,
+    );
+    expect(drawsOnTile(mapLayerIds.hikingPathDetails, 13, { kind: 'track' })).toBe(
+      true,
+    );
+    const bridleway = { class: 'path', subclass: 'bridleway' };
+    expect(drawsOnTile(mapLayerIds.hikingPaths, 12, bridleway)).toBe(true);
+    expect(drawsOnTile(mapLayerIds.hikingBridleways, 12, bridleway)).toBe(false);
+    expect(drawsOnTile(mapLayerIds.hikingBridleways, 13, bridleway)).toBe(true);
+    expect(drawsOnTile(mapLayerIds.hikingSteps, 12, { kind: 'steps' })).toBe(false);
+    expect(drawsOnTile(mapLayerIds.hikingSteps, 13, { kind: 'steps' })).toBe(true);
   });
 
   it('retains provider attribution and contains no query secrets', () => {

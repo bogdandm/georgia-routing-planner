@@ -46,7 +46,7 @@ generated on first use (`src/presentation/map/basemapSymbols.ts`).
 | Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn                                                |
 | Water                         | `water`, `waterway`   | geometry, `class` (width), `intermittent` (dashed), `brunnel = tunnel` (pale)                                          |
 | Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                                                                  |
-| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13                                                             |
+| Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13 tiles                                                       |
 | Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                                                           |
 | Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                                                             |
 | Peaks, passes, and cliffs     | `mountain_peak`       | `class` (`peak`, `saddle` as a cross, `cliff` as a GOST toothed line), `ele`                                           |
@@ -109,12 +109,15 @@ The OSM Foundation endpoint
 is a second source, not a replacement. Shortbread supplies `land` (`kind = brownfield`,
 vegetation, wetland, scree, and cemetery kinds), unfiltered `buildings`, and `streets`;
 OpenFreeMap stays authoritative for peaks, saddles, ridges, POIs, water and place
-labels, glyphs, and z10–12 overview paths.
+labels, glyphs, and overview paths in z10–12 tiles.
 
 Visible roads use Shortbread `motorway`, `trunk`, `primary`, `secondary`, `tertiary`,
-`unclassified`, `residential`, `living_street`, and `service`; from z13 it also supplies
-`track`, `footway`, `path`, `cycleway`, `pedestrian`, and `steps`. Bridleway styling
-still comes from OpenMapTiles because Shortbread v1 has no such distinction.
+`unclassified`, `residential`, `living_street`, and `service`; in z13 and deeper tiles
+it also supplies `track`, `footway`, `path`, `cycleway`, `pedestrian`, and `steps`.
+Bridleway styling still comes from OpenMapTiles because Shortbread v1 has no such
+distinction. The overview-to-detail switch follows each tile's zoom, not the map zoom: a
+pitched 3D view mixes z12 and z13 tiles at one map zoom, and a layer zoom range would
+leave the z13 tiles below map zoom 13 without paths.
 
 OSM Foundation tiles are best-effort public infrastructure for normal attributed
 interactive use: keep the browser's Referer and User-Agent, allow ordinary caching, add

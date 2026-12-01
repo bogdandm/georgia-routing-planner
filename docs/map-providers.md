@@ -282,11 +282,11 @@ above that, matching the DEM's native resolution. One application-owned module w
 fetches the provider tiles, decodes them with `createImageBitmap`, and generates
 contours; contour requests wait until the camera settles. Each generated tile is then
 simplified with Douglas-Peucker at half a screen pixel of its own zoom and rounded with
-two Chaikin passes: raw marching-squares lines zigzag at DEM-pixel scale, which makes
-MapLibre reject line labels against `text-max-angle`, and bare simplification would
-leave visible facets on overzoomed close views. A broken worker is restarted once, then
-the identical inline engine takes over for the session. Relief and 3D rendering stay on
-MapLibre's own workers and the GPU.
+two Chaikin passes capped at 2 px per cut: raw marching-squares lines zigzag at
+DEM-pixel scale, which makes MapLibre reject line labels against `text-max-angle`, and
+bare simplification would leave visible facets on overzoomed close views. A broken
+worker is restarted once, then the identical inline engine takes over for the session.
+Relief and 3D rendering stay on MapLibre's own workers and the GPU.
 
 ### Sun-shadow worker
 

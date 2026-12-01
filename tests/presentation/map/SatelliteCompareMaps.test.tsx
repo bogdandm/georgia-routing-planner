@@ -46,6 +46,7 @@ vi.mock('react-map-gl/maplibre', () => ({
         touchZoomRotate: { disableRotation: () => undefined },
         setMissingStyleImageResolver: () => undefined,
         on: () => ({ unsubscribe: () => undefined }),
+        off: () => undefined,
         jumpTo: () => undefined,
         getContainer: () => mapContainer.current ?? document.body,
         getCenter: () => ({ lng: 44.5, lat: 42.5 }),

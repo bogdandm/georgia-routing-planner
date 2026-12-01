@@ -358,7 +358,9 @@ export function createContourLabelLayer(
     layout: {
       visibility: layoutVisibility(visible),
       'symbol-placement': 'line',
-      'symbol-spacing': 250,
+      // Close up, contours run straight across the screen; a short spacing would string
+      // the same elevation along them like a train.
+      'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 13, 250, 16, 700],
       'text-field': [
         'concat',
         ['number-format', ['get', 'ele'], { 'max-fraction-digits': 0 }],

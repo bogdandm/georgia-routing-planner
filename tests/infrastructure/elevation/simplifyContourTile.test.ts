@@ -123,6 +123,11 @@ describe('simplifyContourTile', () => {
     expect(openLine.length).toBeLessThan(20);
     // The default `text-max-angle` is 45 degrees.
     expect(maxTurnDegrees(openLine)).toBeLessThan(45);
+    // Rounding the corner moves it by at most the 2 px cut (16 units at 4096 extent).
+    const cornerGap = Math.min(
+      ...openLine.map(([x = 0, y = 0]) => Math.hypot(x - 2_000, y - 1_000)),
+    );
+    expect(cornerGap).toBeLessThanOrEqual(16);
     const closedLine = closed?.lines[0] ?? [];
     expect(closedLine[0]).toEqual(closedLine.at(-1));
     for (const [x = -1, y = -1] of closedLine) {

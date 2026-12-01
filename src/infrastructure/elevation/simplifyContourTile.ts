@@ -18,6 +18,12 @@ const tileScreenPixels = 512;
  * read as sharp facets once a z12 tile is overzoomed for a close view.
  */
 const cornerRoundingPasses = 2;
+/**
+ * Longest cut from a corner, in screen pixels at the tile's own zoom. Plain Chaikin cuts
+ * a quarter of each segment, which would move a sharp corner between long straight runs
+ * hundreds of metres; capped, the line stays within a couple of DEM pixels.
+ */
+const maximumCornerCutScreenPixels = 2;
 
 const lineStringType = 2;
 const moveToCommand = 1;
@@ -40,6 +46,7 @@ export function simplifyContourTile(data: ArrayBuffer): ArrayBuffer {
   const out = new Pbf();
   for (const layer of Object.values(tile.layers)) {
     const tolerance = (toleranceScreenPixels * layer.extent) / tileScreenPixels;
+    const maximumCut = (maximumCornerCutScreenPixels * layer.extent) / tileScreenPixels;
     const encoded: EncodedLayer = {
       version: layer.version,
       name: layer.name,
@@ -74,7 +81,7 @@ export function simplifyContourTile(data: ArrayBuffer): ArrayBuffer {
       }
       const lines = feature
         .loadGeometry()
-        .map((line) => roundCorners(simplifyLine(line, tolerance)))
+        .map((line) => roundCorners(simplifyLine(line, tolerance), maximumCut))
         .filter((line) => line.length >= 2);
       if (lines.length > 0)
         encoded.features.push({ tags, geometry: encodeLines(lines) });
@@ -157,10 +164,11 @@ function simplifyLine(line: readonly Point[], tolerance: number): Point[] {
 }
 
 /**
- * Chaikin corner cutting rounded to integer tile units. Open lines keep their endpoints
- * so neighbouring tiles still meet; closed rings are cut all the way round.
+ * Chaikin corner cutting, each cut capped at `maximumCut`, rounded to integer tile
+ * units. Open lines keep their endpoints so neighbouring tiles still meet; closed rings
+ * are cut all the way round.
  */
-function roundCorners(line: readonly Point[]): Point[] {
+function roundCorners(line: readonly Point[], maximumCut: number): Point[] {
   const first = line[0];
   const last = line.at(-1);
   if (line.length < 3 || first === undefined || last === undefined) return [...line];
@@ -172,9 +180,12 @@ function roundCorners(line: readonly Point[]): Point[] {
       const a = points[index];
       const b = points[index + 1];
       if (a === undefined || b === undefined) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const share = Math.min(0.25, maximumCut / (Math.hypot(dx, dy) || 1));
       cut.push(
-        { x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y },
-        { x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y },
+        { x: a.x + share * dx, y: a.y + share * dy },
+        { x: b.x - share * dx, y: b.y - share * dy },
       );
     }
     const start = cut[0];

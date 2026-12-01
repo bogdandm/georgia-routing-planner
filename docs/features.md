@@ -271,11 +271,15 @@ there is no backend or fallback routing service. Topology rules are in
 [runtime flows](./runtime-flows.md#browser-route-planning).
 
 After each accepted edit the browser samples terrain and recomputes metrics and the
-profile. A terrain failure keeps geometry and distance and still allows saving. Save
-locks editing while it writes through the local-track repository; the result behaves
-like any saved track. Unsaved plans activate the leave-site guard. On desktop with the
-navigation collapsed and in the smartphone disclosure, compact controls offer Undo and
-the mode of new points.
+profile. A terrain failure keeps geometry and distance and still allows saving. Once the
+plan has two points, the same **English place name** candidate as on import is looked up
+in the background for the settled route and looked up again after every edit, which
+aborts the lookup for the replaced route; it still needs an explicit apply and never
+replaces the **Track name** by itself. Save keeps the place-name provenance when the
+candidate describes the saved route. Save locks editing while it writes through the
+local-track repository; the result behaves like any saved track. Unsaved plans activate
+the leave-site guard. On desktop with the navigation collapsed and in the smartphone
+disclosure, compact controls offer Undo and the mode of new points.
 
 #### Library and folders
 

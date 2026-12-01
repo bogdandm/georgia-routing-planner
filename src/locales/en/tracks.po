@@ -162,7 +162,7 @@ msgid "{warningCount, plural, one {Imported with # validation warning} other {Im
 msgstr "{warningCount, plural, one {Imported with # validation warning} other {Imported with # validation warnings}}"
 
 #. js-lingui-id: BEi0CZ
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "↑ Apply place name ↑"
 msgstr "↑ Apply place name ↑"
 
@@ -285,7 +285,7 @@ msgid "Along the route"
 msgstr "Along the route"
 
 #. js-lingui-id: wmtKjA
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Apply place name"
 msgstr "Apply place name"
 
@@ -763,7 +763,7 @@ msgid "Elevation unavailable"
 msgstr "Elevation unavailable"
 
 #. js-lingui-id: 7HgnzO
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "English place name"
 msgstr "English place name"
 
@@ -998,12 +998,12 @@ msgid "Longer"
 msgstr "Longer"
 
 #. js-lingui-id: NJHTJk
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Looking up representative places"
 msgstr "Looking up representative places"
 
 #. js-lingui-id: 3uOeA5
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Looking up representative places…"
 msgstr "Looking up representative places…"
 
@@ -1084,34 +1084,34 @@ msgid "Name"
 msgstr "Name"
 
 #. js-lingui-id: geqCyR
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup could not reach the provider."
 msgstr "Nearby landmark lookup could not reach the provider."
 
 #. js-lingui-id: 8wNUgZ
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup failed because the provider is overloaded."
 msgstr "Nearby landmark lookup failed because the provider is overloaded."
 
 #. js-lingui-id: dHKmf1
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup failed."
 msgstr "Nearby landmark lookup failed."
 
 #. js-lingui-id: _7OG2V
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup received an unsupported provider response."
 msgstr "Nearby landmark lookup received an unsupported provider response."
 
 #. js-lingui-id: eNjrtb
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup timed out."
 msgstr "Nearby landmark lookup timed out."
 
-#. js-lingui-id: e1g1dF
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
-msgstr "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
+#. js-lingui-id: LV0znw
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
+msgstr "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
 
 #. js-lingui-id: A5vcao
 #: src/presentation/tracks/TrackPointsSection.tsx
@@ -1165,7 +1165,7 @@ msgid "No forecast for this date."
 msgstr "No forecast for this date."
 
 #. js-lingui-id: xKg-Bl
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "No generated name is available. Saving is unaffected."
 msgstr "No generated name is available. Saving is unaffected."
 
@@ -1491,34 +1491,34 @@ msgid "Separate segment"
 msgstr "Separate segment"
 
 #. js-lingui-id: qu-1YC
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup could not reach the provider."
 msgstr "Settlement lookup could not reach the provider."
 
 #. js-lingui-id: hOevdc
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup failed because the provider is overloaded."
 msgstr "Settlement lookup failed because the provider is overloaded."
 
 #. js-lingui-id: k5nWY_
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup failed."
 msgstr "Settlement lookup failed."
 
 #. js-lingui-id: fAOru8
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup received an unsupported provider response."
 msgstr "Settlement lookup received an unsupported provider response."
 
 #. js-lingui-id: oBpZur
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup timed out."
 msgstr "Settlement lookup timed out."
 
-#. js-lingui-id: KqB3pI
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
-msgstr "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
+#. js-lingui-id: sLUKgQ
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
+msgstr "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
 
 #. js-lingui-id: Z8lGw6
 #: src/presentation/tracks/TrackShareTable.tsx
@@ -1748,7 +1748,7 @@ msgid "The marker name contains unsupported characters."
 msgstr "The marker name contains unsupported characters."
 
 #. js-lingui-id: njvys6
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "The name may be incomplete."
 msgstr "The name may be incomplete."
 

@@ -29,7 +29,9 @@ import {
   type TrailRouteResult,
 } from '@test/helpers/workspaceShellTestSupport';
 
+import type { PlaceSearchResult } from '@/application/ports/PlaceSearchGateway';
 import type { TrailRouteSearchTrace } from '@/application/ports/TrailRouter';
+import type { TrackNamingPlaces } from '@/application/tracks/suggestTrackName';
 
 /** The Points list's insertion row owns the mode of new points while planning. */
 function newPointsMode(name: 'Line' | 'Routes'): HTMLElement {
@@ -375,6 +377,103 @@ describe('WorkspaceShell', () => {
       content.trackPoints[0]?.every((point) => point.elevationMeters !== undefined),
     ).toBe(true);
     expect(route).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('suggests a place name for a route plan again after each route edit', async () => {
+    const trailRouter: TrailRouter = {
+      route: vi.fn().mockRejectedValue(new Error('Line mode must not invoke routing.')),
+      dispose: vi.fn(),
+    };
+    const elevationProvider: ElevationProvider = {
+      sample: vi.fn().mockResolvedValue({ status: 'available', meters: 1_000 }),
+      sampleMany: vi.fn((coordinates: readonly ElevationCoordinate[]) =>
+        Promise.resolve(
+          coordinates.map(() => ({ status: 'available' as const, meters: 1_000 })),
+        ),
+      ),
+    };
+    const villages = (
+      [
+        ['Alpha', 44.64, 42.66],
+        ['Beta', 44.65, 42.67],
+        ['Gamma', 44.66, 42.68],
+      ] as const
+    ).map(([label, longitude, latitude]): PlaceSearchResult => ({
+      id: `place:village/${label}`,
+      label,
+      category: 'place:village',
+      kind: 'settlement',
+      coordinate: { longitude, latitude },
+      bounds: null,
+    }));
+    const trackNamingPlaces: TrackNamingPlaces = {
+      reverseSettlement: ({ longitude, latitude }) => {
+        const distance = (village: PlaceSearchResult) =>
+          Math.hypot(
+            village.coordinate.longitude - longitude,
+            village.coordinate.latitude - latitude,
+          );
+        const nearest = villages.reduce((best, village) =>
+          distance(village) < distance(best) ? village : best,
+        );
+        return Promise.resolve(nearest);
+      },
+      nearby: () => Promise.resolve([]),
+      nearbySupplement: () => Promise.resolve([]),
+    };
+    setServices({
+      ...createTestServices({ trailRouter }),
+      elevationProvider,
+      trackNamingPlaces,
+    });
+    const facade = new FakeMapFacade();
+    const user = userEvent.setup();
+    renderWorkspaceShell(
+      <MapWorkspace facade={facade} mapCanvas={<div>Route planning map</div>} />,
+    );
+    await user.click(screen.getByRole('tab', { name: 'Tracks' }));
+    await user.click(screen.getByRole('button', { name: 'Plan route' }));
+    await user.click(newPointsMode('Line'));
+    expect(screen.queryByText('Looking up representative places…')).toBeNull();
+
+    act(() => {
+      facade.emitPlanningClick({ longitude: 44.64, latitude: 42.66 });
+    });
+    act(() => {
+      facade.emitPlanningClick({ longitude: 44.65, latitude: 42.67 });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'English place name' })).toHaveValue(
+        'Alpha → Beta',
+      );
+    });
+
+    act(() => {
+      facade.emitPlanningClick({ longitude: 44.66, latitude: 42.68 });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'English place name' })).toHaveValue(
+        'Alpha → Gamma',
+      );
+    });
+    expect(screen.getByRole('textbox', { name: 'Track name' })).toHaveValue(
+      'New route',
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply place name' }));
+    expect(screen.getByRole('textbox', { name: 'Track name' })).toHaveValue(
+      'Alpha → Gamma',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      await expect(services.database.listLocalTracks()).resolves.toEqual([
+        expect.objectContaining({
+          name: 'Alpha → Gamma',
+          generatedName: 'Alpha → Gamma',
+          geometryKind: 'route',
+        }),
+      ]);
+    });
   }, 30_000);
 
   it('switches segment mode and undoes points from collapsed navigation', async () => {

@@ -73,7 +73,8 @@ describe('WorkspaceShell', () => {
     const emptyDetails = screen.getByText(
       'Add at least two route points to see track details.',
     );
-    expect(emptyDetails.parentElement).toHaveStyle({ minHeight: '56px' });
+    // Two stat rows are reserved, so the stats arriving with elevation move nothing.
+    expect(emptyDetails.parentElement).toHaveStyle({ minHeight: '60px' });
     const emptyElevation = screen.getByText(
       'Add at least two route points to see the elevation profile.',
     );
@@ -459,7 +460,7 @@ describe('WorkspaceShell', () => {
     expect(screen.getByRole('textbox', { name: 'Track name' })).toHaveValue(
       'New route',
     );
-    await user.click(screen.getByRole('button', { name: 'Apply place name' }));
+    await user.click(screen.getByRole('button', { name: 'Apply generated name' }));
     expect(screen.getByRole('textbox', { name: 'Track name' })).toHaveValue(
       'Alpha → Gamma',
     );

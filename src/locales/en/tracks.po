@@ -161,10 +161,10 @@ msgstr "{value} and steeper"
 msgid "{warningCount, plural, one {Imported with # validation warning} other {Imported with # validation warnings}}"
 msgstr "{warningCount, plural, one {Imported with # validation warning} other {Imported with # validation warnings}}"
 
-#. js-lingui-id: BEi0CZ
+#. js-lingui-id: 3brKs1
 #: src/presentation/tracks/GeneratedTrackName.tsx
-msgid "↑ Apply place name ↑"
-msgstr "↑ Apply place name ↑"
+msgid "↑ Apply generated name ↑"
+msgstr "↑ Apply generated name ↑"
 
 #. js-lingui-id: C6vDEv
 #: src/presentation/tracks/HikingTimePresetSelect.tsx
@@ -284,10 +284,10 @@ msgstr "After dark"
 msgid "Along the route"
 msgstr "Along the route"
 
-#. js-lingui-id: wmtKjA
+#. js-lingui-id: G493qY
 #: src/presentation/tracks/GeneratedTrackName.tsx
-msgid "Apply place name"
-msgstr "Apply place name"
+msgid "Apply generated name"
+msgstr "Apply generated name"
 
 #. js-lingui-id: -zt5fR
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -1174,6 +1174,11 @@ msgstr "No generated name is available. Saving is unaffected."
 msgid "No markers for this track."
 msgstr "No markers for this track."
 
+#. js-lingui-id: uFsMtl
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "No place name found"
+msgstr "No place name found"
+
 #. js-lingui-id: dm55Zp
 #: src/presentation/tracks/TrackPointsSection.tsx
 msgid "No points in this track."
@@ -1267,14 +1272,14 @@ msgid "Points ({countLabel})"
 msgstr "Points ({countLabel})"
 
 #. js-lingui-id: RefI49
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Preparing elevation"
 msgstr "Preparing elevation"
 
 #. js-lingui-id: DsZhgY
 #: src/presentation/tracks/ElevationProfileChart.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 #: src/presentation/tracks/RoutePlanControls.tsx
-#: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Preparing elevation…"
 msgstr "Preparing elevation…"
 

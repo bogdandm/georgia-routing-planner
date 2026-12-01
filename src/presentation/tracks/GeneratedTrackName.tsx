@@ -5,16 +5,17 @@ import {
   Alert,
   Button,
   CircularProgress,
+  InputAdornment,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
 import type { ReactElement } from 'react';
 import type { TrackNameLookupFailure } from '@/application/tracks/suggestTrackName';
 
 /** Place-name lookup of an unsaved track: an import preview or a route plan. */
 export interface TrackNamingState {
-  readonly namingStatus: 'loading' | 'ready' | 'unavailable';
+  /** `preparing`: an import waits for its elevation before places are looked up. */
+  readonly namingStatus: 'preparing' | 'loading' | 'ready' | 'unavailable';
   readonly generatedName?: string;
   readonly lookupFailures?: readonly TrackNameLookupFailure[];
 }
@@ -55,65 +56,81 @@ function lookupFailureText(
 
 /**
  * The optional English place name below the Track name field. It never replaces the
- * name by itself: `onApply` receives it only on an explicit click.
+ * name by itself: `onApply` receives it only on an explicit click. The Apply button and
+ * the field always keep their place, and every pending or empty state is shown inside
+ * the field, so a finished lookup never shifts the pane; only a lookup failure adds a
+ * warning below. `null` means there is nothing to name yet.
  */
 export function GeneratedTrackName({
   naming,
   onApply,
   disabled = false,
 }: {
-  readonly naming: TrackNamingState;
+  readonly naming: TrackNamingState | null;
   readonly onApply: (name: string) => void;
   /** Locks Apply while the track is being saved. */
   readonly disabled?: boolean;
 }): ReactElement {
   const { i18n, t } = useLingui();
-  const { generatedName, lookupFailures } = naming;
-  if (naming.namingStatus === 'loading') {
-    return (
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <CircularProgress aria-label={t`Looking up representative places`} size={18} />
-        <Typography variant="body2">
-          <Trans>Looking up representative places…</Trans>
-        </Typography>
-      </Stack>
-    );
-  }
-  if (generatedName === undefined) {
-    return lookupFailures === undefined ? (
-      <Typography variant="body2" color="text.secondary">
-        <Trans>No generated name is available. Saving is unaffected.</Trans>
-      </Typography>
-    ) : (
-      <Alert severity="warning">
-        <Trans>No generated name is available. Saving is unaffected.</Trans>{' '}
-        {lookupFailureText(i18n, lookupFailures)}
-      </Alert>
-    );
+  const status = naming?.namingStatus ?? null;
+  const generatedName = status === 'ready' ? naming?.generatedName : undefined;
+  const lookupFailures = status === 'ready' ? naming?.lookupFailures : undefined;
+  const pending = status === 'preparing' || status === 'loading';
+  let placeholder = '';
+  if (status === 'preparing') {
+    placeholder = t`Preparing elevation…`;
+  } else if (status === 'loading') {
+    placeholder = t`Looking up representative places…`;
+  } else if (status !== null && generatedName === undefined) {
+    placeholder = t`No place name found`;
   }
   return (
     <Stack spacing={2}>
       <Button
         size="small"
         variant="text"
-        aria-label={t`Apply place name`}
-        disabled={disabled}
+        aria-label={t`Apply generated name`}
+        disabled={disabled || generatedName === undefined}
         onClick={() => {
-          onApply(generatedName);
+          if (generatedName !== undefined) onApply(generatedName);
         }}
         sx={{ alignSelf: 'center' }}
       >
-        <Trans>↑ Apply place name ↑</Trans>
+        <Trans>↑ Apply generated name ↑</Trans>
       </Button>
       <TextField
         size="small"
         label={t`English place name`}
-        value={generatedName}
-        slotProps={{ input: { readOnly: true } }}
+        value={generatedName ?? ''}
+        placeholder={placeholder}
+        slotProps={{
+          // Shown in every state, so the placeholder is visible and nothing moves.
+          inputLabel: { shrink: true },
+          input: {
+            readOnly: true,
+            startAdornment: pending ? (
+              <InputAdornment position="start">
+                <CircularProgress
+                  aria-label={
+                    status === 'preparing'
+                      ? t`Preparing elevation`
+                      : t`Looking up representative places`
+                  }
+                  size={18}
+                />
+              </InputAdornment>
+            ) : undefined,
+          },
+          htmlInput: { style: { textOverflow: 'ellipsis' } },
+        }}
       />
       {lookupFailures === undefined ? null : (
         <Alert severity="warning">
-          <Trans>The name may be incomplete.</Trans>{' '}
+          {generatedName === undefined ? (
+            <Trans>No generated name is available. Saving is unaffected.</Trans>
+          ) : (
+            <Trans>The name may be incomplete.</Trans>
+          )}{' '}
           {lookupFailureText(i18n, lookupFailures)}
         </Alert>
       )}

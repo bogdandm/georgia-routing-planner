@@ -147,14 +147,18 @@ vi.mock('react-map-gl/maplibre', () => ({
 }));
 
 const tracksWorkspaceMock = vi.hoisted(() => ({
+  /** Provides the workspace even without a profile or path, as the Tracks tab does. */
+  provided: false,
   activeProfile: null as ElevationProfile | null,
   activePath: null as TrackPathDraft | null,
   placePathPoint: vi.fn(),
   selectPathPointNear: vi.fn(),
+  startRoutePlan: vi.fn(),
 }));
 
 vi.mock('@/presentation/tracks/TracksWorkspace', () => ({
   useOptionalTracksWorkspace: () =>
+    !tracksWorkspaceMock.provided &&
     tracksWorkspaceMock.activeProfile === null &&
     tracksWorkspaceMock.activePath === null
       ? null
@@ -251,9 +255,11 @@ describe('MapWorkspace', () => {
     mapClickCoordinate.longitude = 44.8;
     mapClickCoordinate.latitude = 41.7;
     window.history.replaceState(null, '', '/');
+    tracksWorkspaceMock.provided = false;
     tracksWorkspaceMock.activeProfile = null;
     tracksWorkspaceMock.activePath = null;
     tracksWorkspaceMock.placePathPoint.mockReset();
+    tracksWorkspaceMock.startRoutePlan.mockReset();
     mockMatchingMediaQueries();
     useUiStore.setState({
       activeTab: 'satellite',
@@ -1723,7 +1729,7 @@ describe('MapWorkspace', () => {
     });
 
     fireEvent.contextMenu(nativeMap);
-    await user.click(screen.getByRole('menuitem', { name: 'Create marker here' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Create marker' }));
     const contextName = screen.getByRole('textbox', { name: 'Marker name' });
     expect(contextName).toHaveValue('Mtatsminda');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -1811,6 +1817,85 @@ describe('MapWorkspace', () => {
     expect(screen.getByText(copiedUrl)).toBeVisible();
   });
 
+  it('keeps one map menu: right click closes the point popup and reopens the menu', async () => {
+    const facade = new FakeMapFacade();
+    renderWithI18n(
+      <RuntimeServicesProvider services={createTestServices()}>
+        <MapWorkspace facade={facade} />
+      </RuntimeServicesProvider>,
+    );
+    const nativeMap = await screen.findByTestId('native-map');
+    act(() => {
+      facade.openPointInspection({ longitude: 44.8, latitude: 41.7 });
+    });
+
+    fireEvent.contextMenu(nativeMap, { clientX: 100, clientY: 120 });
+
+    expect(facade.getPointInspection().status).toBe('closed');
+    const menuPaper = () =>
+      screen
+        .getByRole('menu', { name: 'Map point actions' })
+        .closest<HTMLElement>('.MuiPopover-paper');
+    expect(menuPaper()).toHaveStyle({ left: '100px', top: '120px' });
+
+    // A second right click lands on the open menu's layer; the map below it gets the
+    // click and opens the menu there, and the browser menu stays hidden.
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: () => [nativeMap],
+    });
+    try {
+      expect(
+        fireEvent.contextMenu(screen.getByRole('menu', { name: 'Map point actions' }), {
+          clientX: 300,
+          clientY: 220,
+        }),
+      ).toBe(false);
+    } finally {
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+    }
+    await waitFor(() => {
+      expect(menuPaper()).toHaveStyle({ left: '300px', top: '220px' });
+    });
+    expect(screen.getAllByRole('menu', { name: 'Map point actions' })).toHaveLength(1);
+  });
+
+  it('starts a route plan at the right-clicked point when routing is available', async () => {
+    tracksWorkspaceMock.provided = true;
+    const user = userEvent.setup();
+    const services = createTestServices({
+      trailRouter: { route: vi.fn(), dispose: vi.fn() },
+    });
+    renderWithI18n(
+      <RuntimeServicesProvider services={services}>
+        <MapWorkspace facade={new FakeMapFacade()} />
+      </RuntimeServicesProvider>,
+    );
+    fireEvent.contextMenu(await screen.findByTestId('native-map'));
+
+    const planRoute = screen.getByRole('menuitem', { name: 'Plan route' });
+    expect(planRoute.querySelector('kbd')?.textContent).toBe('T');
+    await user.click(planRoute);
+
+    expect(tracksWorkspaceMock.startRoutePlan).toHaveBeenCalledExactlyOnceWith([
+      44.8, 41.7,
+    ]);
+    expect(useUiStore.getState().activeTab).toBe('tracks');
+  });
+
+  it('offers no route planning without routing data', async () => {
+    tracksWorkspaceMock.provided = true;
+    renderWithI18n(
+      <RuntimeServicesProvider services={createTestServices()}>
+        <MapWorkspace facade={new FakeMapFacade()} />
+      </RuntimeServicesProvider>,
+    );
+    fireEvent.contextMenu(await screen.findByTestId('native-map'));
+
+    expect(screen.getByRole('menuitem', { name: 'Create marker' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Plan route' })).toBeNull();
+  });
+
   it('hints the related shortcuts in the context menu, but not on touch-first devices', async () => {
     const facade = new FakeMapFacade();
     const { unmount } = renderWithI18n(
@@ -1827,8 +1912,8 @@ describe('MapWorkspace', () => {
         : Array.from(keys, (key) => key.textContent).join(' ');
     };
     expect(keycapText('Copy link')).toBe('Ctrl C');
-    expect(keycapText('Create marker here')).toBe('P');
-    expect(keycapText('Search satellite scenes here')).toBe('S');
+    expect(keycapText('Create marker')).toBe('P');
+    expect(keycapText('Search satellite scenes')).toBe('S');
     expect(keycapText('Show weather forecast')).toBe('W');
     expect(keycapText('Copy coordinates')).toBeNull();
     expect(keycapText('Google Maps')).toBe('G');

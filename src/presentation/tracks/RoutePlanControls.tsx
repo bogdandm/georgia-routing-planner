@@ -300,9 +300,7 @@ export function RoutePlanControls({
         }}
         slotProps={{ htmlInput: { maxLength: 200 } }}
       />
-      {naming === null ? null : (
-        <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
-      )}
+      <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
       {presetControl}
       <RoutePlanStatus draft={draft} elevationProgress={elevationProgress} />
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>

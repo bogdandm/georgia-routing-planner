@@ -637,7 +637,8 @@ interface TracksWorkspaceValue {
   /** Downloads the open saved or shared track as GPX; false when unavailable. */
   readonly downloadActiveTrackGpx: () => boolean;
   readonly refocusActiveTrack: () => void;
-  readonly startRoutePlan: () => void;
+  /** Opens a new route plan, starting at `start` when given (the map point menu). */
+  readonly startRoutePlan: (start?: TrackCoordinate) => void;
   readonly setActiveName: (name: string) => void;
   readonly setQuery: (query: string) => void;
   readonly renameActive: () => Promise<boolean>;
@@ -733,6 +734,8 @@ interface RoutePlanNaming extends TrackNameSuggestion, TrackNamingState {
 const PENDING_TRACK_NAMING: TrackNamingState = { namingStatus: 'loading' };
 /** Shown for every route plan when no place-name service is configured. */
 const UNAVAILABLE_TRACK_NAMING: TrackNamingState = { namingStatus: 'unavailable' };
+/** Shown while an import's elevation is prepared; its places are looked up next. */
+const PREPARING_TRACK_NAMING: TrackNamingState = { namingStatus: 'preparing' };
 
 type LocalTrackContentBuilder = {
   -readonly [Key in keyof LocalTrackContent]: LocalTrackContent[Key];
@@ -2057,39 +2060,43 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     ],
   );
 
-  const startRoutePlan = useCallback(() => {
-    if (routePlanSaveInProgress.current) return;
-    if (trailRouter === null) return;
-    const replacingUnsavedTrack =
-      active?.kind === 'preview' ||
-      (active?.kind === 'route-plan' && active.path.anchors.length > 0) ||
-      (active?.kind === 'saved' && (active.edit?.history.length ?? 0) > 0);
-    if (
-      replacingUnsavedTrack &&
-      !window.confirm(t`Discard the current unsaved track and start a new route?`)
-    ) {
-      return;
-    }
-    setMultiTrackMode(false);
-    setMultiTrackSelections([]);
-    multiTrackSelectionRequests.current.clear();
-    initiallyRestoredTrackId.current = null;
-    namingAbort.current?.abort();
-    preparationAbort.current?.abort();
-    recalculationAbort.current?.abort();
-    routePlanRequestAbort.current?.abort();
-    routePlanElevationAbort.current?.abort();
-    /* eslint-disable lingui/no-unlocalized-strings -- State tokens and track ID prefix. */
-    setRecalculationState('idle');
-    setElevationProgress(null);
-    setImportState('idle');
-    importGeneration.current += 1;
-    const draftId = `local:${idGenerator.generate()}`;
-    /* eslint-enable lingui/no-unlocalized-strings */
-    setActive(createRoutePlanDraft(draftId, t`New route`));
-    setError(null);
-    setMobileWorkspaceOpen(false);
-  }, [active, idGenerator, setMobileWorkspaceOpen, t, trailRouter]);
+  const startRoutePlan = useCallback(
+    (start?: TrackCoordinate) => {
+      if (routePlanSaveInProgress.current) return;
+      if (trailRouter === null) return;
+      const replacingUnsavedTrack =
+        active?.kind === 'preview' ||
+        (active?.kind === 'route-plan' && active.path.anchors.length > 0) ||
+        (active?.kind === 'saved' && (active.edit?.history.length ?? 0) > 0);
+      if (
+        replacingUnsavedTrack &&
+        !window.confirm(t`Discard the current unsaved track and start a new route?`)
+      ) {
+        return;
+      }
+      setMultiTrackMode(false);
+      setMultiTrackSelections([]);
+      multiTrackSelectionRequests.current.clear();
+      initiallyRestoredTrackId.current = null;
+      namingAbort.current?.abort();
+      preparationAbort.current?.abort();
+      recalculationAbort.current?.abort();
+      routePlanRequestAbort.current?.abort();
+      routePlanElevationAbort.current?.abort();
+      /* eslint-disable lingui/no-unlocalized-strings -- State tokens and track ID prefix. */
+      setRecalculationState('idle');
+      setElevationProgress(null);
+      setImportState('idle');
+      importGeneration.current += 1;
+      const draftId = `local:${idGenerator.generate()}`;
+      /* eslint-enable lingui/no-unlocalized-strings */
+      const draft = createRoutePlanDraft(draftId, t`New route`);
+      setActive(start === undefined ? draft : placeTrackPathPoint(draft, start));
+      setError(null);
+      setMobileWorkspaceOpen(false);
+    },
+    [active, idGenerator, setMobileWorkspaceOpen, t, trailRouter],
+  );
 
   /** Applies `update` to the open point editor, if it still belongs to `owner`. */
   const updateActivePath = useCallback(
@@ -7056,17 +7063,17 @@ export function TrackDetailsPane({
                 }}
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
-              {active.preparationStatus === 'preparing' ? (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CircularProgress aria-label={t`Preparing elevation`} size={18} />
-                  <Typography variant="body2">
-                    <Trans>Preparing elevation…</Trans>
-                  </Typography>
-                </Stack>
-              ) : active.preparationStatus === 'failed' ? (
+              {active.preparationStatus === 'failed' ? (
                 <Alert severity="warning">{i18n._(active.preparationError)}</Alert>
               ) : (
-                <GeneratedTrackName naming={active} onApply={setActiveName} />
+                <GeneratedTrackName
+                  naming={
+                    active.preparationStatus === 'preparing'
+                      ? PREPARING_TRACK_NAMING
+                      : active
+                  }
+                  onApply={setActiveName}
+                />
               )}
               {active.preparationStatus === 'ready' &&
               active.komootElevationChoicePending ? (
@@ -7189,7 +7196,9 @@ export function TrackDetailsPane({
               {summaryExpanded ? (
                 <Box
                   id={summaryDetailsId}
-                  sx={{ minHeight: 56, pt: 1, display: 'flex', alignItems: 'center' }}
+                  // Two stat rows (20 px each, 12 px apart) below the 8 px padding, so
+                  // gain and loss arriving with the elevation never move the sections.
+                  sx={{ minHeight: 60, pt: 1, display: 'flex', alignItems: 'center' }}
                 >
                   {metrics === null ? (
                     <Typography variant="body2" color="text.secondary">

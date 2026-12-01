@@ -71,17 +71,17 @@ compass, and **Find my location** buttons use the same tooltip instead of the br
 with `+`, `−`, N, and L. Every tooltip of the map control column opens to the left of
 its button, vertically centered on it. The layer-chooser menu shows each row's key in
 one column at its right edge, and the empty map search shows Ctrl/⌘+F. The map's
-right-click menu hints Ctrl/⌘+C, P, S, W, G, and Y beside **Copy link**, **Create marker
-here**, **Search satellite scenes here**, **Show weather forecast**, **Google Maps**,
-and **Yandex Maps**; these are reminders of the related global shortcuts, which act on
-the current view, through the next map click, or at the map center, not keys of the
-menu. External maps use a supported integer zoom converted from MapLibre's zoom scale.
-Their view URLs preserve the center, not exact viewport bounds, rotation, or pitch.
-Google's view mode has no point marker; Yandex's point action can mark the clicked point
-without recentering, while the global shortcut opens only the view. Devices whose
-primary pointer is coarse, such as phones and tablets, usually have no keyboard and show
-no keycaps. The [help screen](./features.md#help-screen) lists every shortcut with its
-keys.
+right-click menu hints Ctrl/⌘+C, P, T, S, W, G, and Y beside **Copy link**, **Create
+marker**, **Plan route**, **Search satellite scenes**, **Show weather forecast**,
+**Google Maps**, and **Yandex Maps**; these are reminders of the related global
+shortcuts, which act on the current view, through the next map click, or at the map
+center, not keys of the menu. External maps use a supported integer zoom converted from
+MapLibre's zoom scale. Their view URLs preserve the center, not exact viewport bounds,
+rotation, or pitch. Google's view mode has no point marker; Yandex's point action can
+mark the clicked point without recentering, while the global shortcut opens only the
+view. Devices whose primary pointer is coarse, such as phones and tablets, usually have
+no keyboard and show no keycaps. The [help screen](./features.md#help-screen) lists
+every shortcut with its keys.
 
 ## Map controls
 

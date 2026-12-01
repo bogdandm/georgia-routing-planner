@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import AddLocationAltOutlinedIcon from '@mui/icons-material/AddLocationAltOutlined';
+import AltRouteOutlinedIcon from '@mui/icons-material/AltRouteOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import LinkOutlinedIcon from '@mui/icons-material/LinkOutlined';
@@ -47,6 +48,7 @@ export type MapPointAction =
   | 'copy-point-link'
   | 'share-point'
   | 'create-marker'
+  | 'plan-route'
   | 'search-satellite'
   | 'show-weather'
   | 'copy-weather-link'
@@ -146,11 +148,14 @@ export function MapPointActionList({
   coordinate,
   getCamera,
   touch,
+  canPlanRoute,
   onSelect,
 }: {
   readonly coordinate: MapCoordinate;
   readonly getCamera: () => MapCamera;
   readonly touch: boolean;
+  /** False without routing data or outside the tracks workspace; hides Plan route. */
+  readonly canPlanRoute: boolean;
   readonly onSelect: (action: MapPointAction) => void;
 }) {
   const { i18n, t } = useLingui();
@@ -175,16 +180,28 @@ export function MapPointActionList({
     {
       action: 'create-marker',
       icon: <AddLocationAltOutlinedIcon />,
-      label: t`Create marker here`,
+      label: t`Create marker`,
       shortcut: { action: 'place-marker' },
     },
+    ...(canPlanRoute
+      ? [
+          {
+            action: 'plan-route' as const,
+            icon: <AltRouteOutlinedIcon />,
+            label: t`Plan route`,
+            shortcut: { action: 'new-track' as const },
+          },
+        ]
+      : []),
     {
       action: 'search-satellite',
       icon: <SatelliteAltOutlinedIcon />,
-      label: t`Search satellite scenes here`,
+      label: t`Search satellite scenes`,
       shortcut: { action: 'search-satellite' },
     },
-    /* eslint-disable lingui/no-unlocalized-strings -- External product names and URLs stay invariant. */
+  ];
+  /* eslint-disable lingui/no-unlocalized-strings -- External product names and URLs stay invariant. */
+  const externalMapActions: readonly MapPointActionEntry[] = [
     {
       action: 'open-google-maps',
       icon: <OpenInNewOutlinedIcon />,
@@ -199,14 +216,14 @@ export function MapPointActionList({
       href: (camera) => externalMapViewUrl('open-yandex-maps', camera, coordinate),
       shortcut: { action: 'open-yandex-maps' },
     },
-    /* eslint-enable lingui/no-unlocalized-strings */
     {
       action: 'open-wikiloc',
       icon: <OpenInNewOutlinedIcon />,
-      label: t`Open in Wikiloc`,
+      label: 'Wikiloc',
       href: (camera) => wikilocMapUrl(camera.zoom, coordinate, i18n.locale),
     },
   ];
+  /* eslint-enable lingui/no-unlocalized-strings */
   const weatherActions: readonly MapPointActionEntry[] = [
     {
       action: 'show-weather',
@@ -234,6 +251,7 @@ export function MapPointActionList({
   ];
   // Dense rows keep the tap popup short; 40 px still leaves a comfortable touch target.
   const itemSx = touch ? { minHeight: 40 } : undefined;
+  const dividerSx = touch ? { mx: 2, '&&': { my: 0.25 } } : undefined;
   const renderItem = ({ action, icon, label, href, shortcut }: MapPointActionEntry) => {
     const select = () => {
       onSelect(action);
@@ -288,7 +306,9 @@ export function MapPointActionList({
     >
       {pointActions.map(renderItem)}
       {/* `&&` outranks MenuItem's `+ .MuiDivider-root` 8 px margin rule. */}
-      <Divider sx={touch ? { mx: 2, '&&': { my: 0.25 } } : undefined} />
+      <Divider sx={dividerSx} />
+      {externalMapActions.map(renderItem)}
+      <Divider sx={dividerSx} />
       {weatherActions.map(renderItem)}
     </MenuList>
   );

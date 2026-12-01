@@ -95,6 +95,7 @@ describe('MapPointActionList', () => {
           coordinate={coordinate}
           getCamera={() => camera}
           touch={false}
+          canPlanRoute={false}
           onSelect={() => undefined}
         />,
       );
@@ -124,10 +125,11 @@ describe('MapPointActionList', () => {
         coordinate={coordinate}
         getCamera={() => camera}
         touch={false}
+        canPlanRoute={false}
         onSelect={() => undefined}
       />,
     );
-    const link = screen.getByRole('menuitem', { name: 'Open in Wikiloc' });
+    const link = screen.getByRole('menuitem', { name: 'Wikiloc' });
     const initial = wikilocBox(link.getAttribute('href') ?? '');
     camera = { longitude: 45.25, latitude: 43.75, zoom: 10, bearing: 28, pitch: 45 };
     fireEvent.click(link);

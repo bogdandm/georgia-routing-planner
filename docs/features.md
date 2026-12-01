@@ -251,23 +251,24 @@ answering keeps Komoot's elevations.
 #### Route planning
 
 **Plan route** opens a new unsaved-track pane and takes ownership of map clicks. The
-first click sets the start; each later click adds a point after the insertion point,
-which starts at the end of the plan. The pane lists the plan's points in a **Points**
-section (see [Track points](#track-points)); its insertion row chooses **Routes** or
-**Line** for new legs, and every leg between points keeps its own visible **Routes |
-Line** switch. **Routes** snaps the points to the detail-vector street network and
-searches a walkable connection in a browser worker; **Line** draws a direct segment.
-Routed legs prefer the fastest hiking time over the shortest distance, so they avoid
-needless climbs; without terrain data they fall back to distance only. Consecutive legs
-waiting for the router, such as both sides of an inserted point, are routed in one
-request on one graph. A pending routed leg reports tile download, graph construction,
-route terrain loading, and search progress while further clicks queue behind it.
-**Undo** and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field;
-see [keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the
-last edit, including an insertion, move, deletion, mode switch, or **Clear**. Routing
-has a one-minute limit; a failed request undoes the edit that needed it and names the
-points without a nearby trail. Missing provider topology shows an unavailable state;
-there is no backend or fallback routing service. Topology rules are in
+first click sets the start; **Plan route** in the map point actions starts the plan at
+that point instead. Each later click adds a point after the insertion point, which
+starts at the end of the plan. The pane lists the plan's points in a **Points** section
+(see [Track points](#track-points)); its insertion row chooses **Routes** or **Line**
+for new legs, and every leg between points keeps its own visible **Routes | Line**
+switch. **Routes** snaps the points to the detail-vector street network and searches a
+walkable connection in a browser worker; **Line** draws a direct segment. Routed legs
+prefer the fastest hiking time over the shortest distance, so they avoid needless
+climbs; without terrain data they fall back to distance only. Consecutive legs waiting
+for the router, such as both sides of an inserted point, are routed in one request on
+one graph. A pending routed leg reports tile download, graph construction, route terrain
+loading, and search progress while further clicks queue behind it. **Undo** and Mod+Z
+(Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
+[keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the last
+edit, including an insertion, move, deletion, mode switch, or **Clear**. Routing has a
+one-minute limit; a failed request undoes the edit that needed it and names the points
+without a nearby trail. Missing provider topology shows an unavailable state; there is
+no backend or fallback routing service. Topology rules are in
 [runtime flows](./runtime-flows.md#browser-route-planning).
 
 After each accepted edit the browser samples terrain and recomputes metrics and the
@@ -617,10 +618,10 @@ independent local track.
 ### Markers
 
 Markers is a library of named map points. **New marker** starts placement mode, and
-**Create marker here** is available from the map point actions. A map click opens the
-editor prefilled with the nearest inspected POI name; the user confirms the name, one of
-130 searchable Pinhead icons in category tabs with a recently used section, and one of
-ten theme colors before anything is stored.
+**Create marker** is available from the map point actions. A map click opens the editor
+prefilled with the nearest inspected POI name; the user confirms the name, one of 130
+searchable Pinhead icons in category tabs with a recently used section, and one of ten
+theme colors before anything is stored.
 
 The list uses the Tracks row pattern and sorts by newest, name, color, icon, or distance
 from the map center (persisted); icon sorting follows catalog order, then distance. Rows
@@ -702,7 +703,7 @@ it.
 ### Satellite
 
 The search area is a compact `Point | <coordinates>` selector. Point uses the viewport
-center at submission; **Search satellite scenes here** in the map point actions sets a
+center at submission; **Search satellite scenes** in the map point actions sets a
 read-only Custom point until the map moves or Point is chosen. A Marker option is shown
 disabled. Only L2A scenes are searched; the catalog returns scenes whose footprint
 intersects the point, and the submitted viewport is kept for coverage.
@@ -1060,23 +1061,24 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   from the first point. Route planning uses the same cursor label with the distance of
   the pending segment only.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
-  create a marker, search satellite scenes here, open the current view in Google Maps or
-  Yandex Maps, **Open in Wikiloc**, show the weather forecast, copy a weather-map link,
-  and open meteoblue.com or windy.com. External maps receive the current center and zoom
-  converted from MapLibre's 512 px scale to the providers' 256 px scale, rounded to
-  their supported integer range. Google opens a view without a pin; Yandex also marks
-  the clicked point. Their URL controls do not transfer rotation, pitch, or exact
-  viewport bounds. Wikiloc accepts only a bounding box, so its link carries a 640×480 px
-  box at the current zoom, symmetric around the clicked point in Web Mercator; Wikiloc
-  fits it into its map centered on that point, on `ru.wikiloc.com` for the Russian
-  interface and `www.wikiloc.com` otherwise. **G** opens Google Maps and **Y** opens
-  Yandex Maps at the current center without a pin; point actions show these shortcuts as
-  hints. Every external link reads the live camera at activation, including movement
-  before a settled snapshot is published. External map links do not depend on a nearby
-  named feature. On coarse-pointer devices a tap or search instead opens a bottom sheet
-  with the details and the same actions. A search move lands with the point above the
-  sheet, in 2D and 3D; a tapped point under the sheet moves above it. Closing a sheet
-  that moved the map recenters it on the full screen.
+  **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
+  the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather
+  forecast, copy a weather-map link, and open meteoblue.com or windy.com. External maps
+  receive the current center and zoom converted from MapLibre's 512 px scale to the
+  providers' 256 px scale, rounded to their supported integer range. Google opens a view
+  without a pin; Yandex also marks the clicked point. Their URL controls do not transfer
+  rotation, pitch, or exact viewport bounds. Wikiloc accepts only a bounding box, so its
+  link carries a 640×480 px box at the current zoom, symmetric around the clicked point
+  in Web Mercator; Wikiloc fits it into its map centered on that point, on
+  `ru.wikiloc.com` for the Russian interface and `www.wikiloc.com` otherwise. **G**
+  opens Google Maps and **Y** opens Yandex Maps at the current center without a pin;
+  point actions show these shortcuts as hints. Every external link reads the live camera
+  at activation, including movement before a settled snapshot is published. External map
+  links do not depend on a nearby named feature. On coarse-pointer devices a tap or
+  search instead opens a bottom sheet with the details and the same actions. A search
+  move lands with the point above the sheet, in 2D and 3D; a tapped point under the
+  sheet moves above it. Closing a sheet that moved the map recenters it on the full
+  screen.
 - **Sharing:** one **Share** dialog builds a link to the current map. The rail **Share**
   action opens it on the map center; **Share…** in the point actions opens it on the
   clicked point with the current zoom. Its **Map view** section always carries the

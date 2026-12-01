@@ -161,10 +161,10 @@ msgstr "{value} и круче"
 msgid "{warningCount, plural, one {Imported with # validation warning} other {Imported with # validation warnings}}"
 msgstr "{warningCount, plural, one {Импортировано с # предупреждением проверки} few {Импортировано с # предупреждениями проверки} many {Импортировано с # предупреждениями проверки} other {Импортировано с # предупреждениями проверки}}"
 
-#. js-lingui-id: BEi0CZ
+#. js-lingui-id: 3brKs1
 #: src/presentation/tracks/GeneratedTrackName.tsx
-msgid "↑ Apply place name ↑"
-msgstr "↑ Применить название места ↑"
+msgid "↑ Apply generated name ↑"
+msgstr "↑ Применить сгенерированное название ↑"
 
 #. js-lingui-id: C6vDEv
 #: src/presentation/tracks/HikingTimePresetSelect.tsx
@@ -284,10 +284,10 @@ msgstr "В темноте"
 msgid "Along the route"
 msgstr "По маршруту"
 
-#. js-lingui-id: wmtKjA
+#. js-lingui-id: G493qY
 #: src/presentation/tracks/GeneratedTrackName.tsx
-msgid "Apply place name"
-msgstr "Применить название места"
+msgid "Apply generated name"
+msgstr "Применить сгенерированное название"
 
 #. js-lingui-id: -zt5fR
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -1174,6 +1174,11 @@ msgstr "Не удалось подобрать название. На сохра
 msgid "No markers for this track."
 msgstr "У этого трека нет меток."
 
+#. js-lingui-id: uFsMtl
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "No place name found"
+msgstr "Название места не найдено"
+
 #. js-lingui-id: dm55Zp
 #: src/presentation/tracks/TrackPointsSection.tsx
 msgid "No points in this track."
@@ -1267,14 +1272,14 @@ msgid "Points ({countLabel})"
 msgstr "Точки ({countLabel})"
 
 #. js-lingui-id: RefI49
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Preparing elevation"
 msgstr "Подготовка высот"
 
 #. js-lingui-id: DsZhgY
 #: src/presentation/tracks/ElevationProfileChart.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 #: src/presentation/tracks/RoutePlanControls.tsx
-#: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Preparing elevation…"
 msgstr "Подготовка высот…"
 

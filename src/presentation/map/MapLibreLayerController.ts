@@ -119,6 +119,7 @@ import {
   createTerrainDemSource,
   sunShadowSkyOff,
   type TerrainOverlaySnapshot,
+  watchContourLabelTarget,
 } from '@/presentation/map/terrainOverlayStyle';
 import {
   createTrackEndpointIcon,
@@ -1132,6 +1133,7 @@ export class MapLibreLayerController {
   #sunShadowInstantChosen = false;
   /** Sun disk over the 3D map while shadows draw; present while a map is attached. */
   #sunDisk: SunDiskOverlay | null = null;
+  #stopContourLabelWatch: (() => void) | null = null;
   readonly #releaseSunShadowAvailability: () => void;
   readonly #releaseLightingTuning: () => void;
   /** Debounces tile shading from lighting tuning edits; see `handleLightingTuning`. */
@@ -1367,6 +1369,7 @@ export class MapLibreLayerController {
     this.#map?.off('styledata', this.handleStyleData);
     this.#map?.off('sourcedata', this.handleSourceData);
     this.#map?.off('dataloading', this.handleWeatherMapDataLoading);
+    this.#stopContourLabelWatch?.();
     this.#map?.setMissingStyleImageResolver(null);
     this.#map = map;
     map.setMissingStyleImageResolver(this.resolveBasemapImage);
@@ -1383,6 +1386,7 @@ export class MapLibreLayerController {
     map.on('sourcedataabort', this.handleTerrainDemSourceEvent);
     map.on('terrain', this.handleTerrainDemStateChange);
     map.on('idle', this.handleTerrainDemStateChange);
+    this.#stopContourLabelWatch = watchContourLabelTarget(map);
     this.reconcileSatelliteBasemapSource();
     this.reconcileMosaicEntries();
     this.reconcileTerrainOverlays();
@@ -1926,6 +1930,8 @@ export class MapLibreLayerController {
     map.off('error', this.handleTerrainOverlayError);
     map.off('sourcedata', this.handleSourceData);
     map.off('dataloading', this.handleWeatherMapDataLoading);
+    this.#stopContourLabelWatch?.();
+    this.#stopContourLabelWatch = null;
     map.setMissingStyleImageResolver(null);
     this.removeTerrainDemLoadingListeners(map);
     this.clearTerrainDemLoading();

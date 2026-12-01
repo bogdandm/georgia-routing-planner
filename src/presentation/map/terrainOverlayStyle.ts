@@ -1,6 +1,9 @@
 import type {
+  FilterSpecification,
   HillshadeLayerSpecification,
   LineLayerSpecification,
+  Map as MapLibreMap,
+  MapSourceDataEvent,
   RasterDEMSourceSpecification,
   RasterLayerSpecification,
   RasterSourceSpecification,
@@ -303,7 +306,9 @@ export function createReliefShadeLayer(visible: boolean): HillshadeLayerSpecific
   };
 }
 
-/** Minor contours are level 0; index contours carry the labelled elevations. */
+/** Minor contours are level 0; index contours (every 200 m) are level 1. */
+const indexContourFilter: FilterSpecification = ['>', ['get', 'level'], 0];
+
 export function createContourLineLayer(
   kind: 'minor' | 'index',
   minzoom: number,
@@ -319,7 +324,7 @@ export function createContourLineLayer(
     source: mapSourceIds.terrainContours,
     'source-layer': 'contours',
     minzoom,
-    filter: minor ? ['==', ['get', 'level'], 0] : ['>', ['get', 'level'], 0],
+    filter: minor ? ['==', ['get', 'level'], 0] : indexContourFilter,
     layout: { visibility: layoutVisibility(visible) },
     paint: {
       'line-color': minor
@@ -349,11 +354,13 @@ export function createContourLabelLayer(
     source: mapSourceIds.terrainContours,
     'source-layer': 'contours',
     minzoom,
-    filter: ['>', ['get', 'level'], 0],
+    filter: indexContourFilter,
     layout: {
       visibility: layoutVisibility(visible),
       'symbol-placement': 'line',
-      'symbol-spacing': 360,
+      // Close up, contours run straight across the screen; a short spacing would string
+      // the same elevation along them like a train.
+      'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 13, 250, 16, 700],
       'text-field': [
         'concat',
         ['number-format', ['get', 'ele'], { 'max-fraction-digits': 0 }],
@@ -361,6 +368,9 @@ export function createContourLabelLayer(
       ],
       'text-font': ['Noto Sans Regular'],
       'text-size': 10,
+      // Line labels lie flat on the map by default and get squashed when the camera
+      // pitches; facing the viewport keeps them readable while they follow the line.
+      'text-pitch-alignment': 'viewport',
     },
     paint: {
       'text-color': mapVisualPalette.terrain.contourLabel,
@@ -368,4 +378,41 @@ export function createContourLabelLayer(
       'text-halo-width': 1.2,
     },
   };
+}
+
+/**
+ * Labels index contours while one is on screen and every contour otherwise, so a close
+ * view of a gentle slope still shows elevations. Rechecks when the camera stops and when
+ * contour tiles arrive, without waiting for unrelated sources to settle. Returns the
+ * unsubscribe function.
+ */
+export function watchContourLabelTarget(map: MapLibreMap): () => void {
+  const sync = (): void => {
+    syncContourLabelTarget(map);
+  };
+  const handleSourceData = (event: MapSourceDataEvent): void => {
+    if (event.sourceId === mapSourceIds.terrainContours) sync();
+  };
+  map.on('moveend', sync);
+  map.on('sourcedata', handleSourceData);
+  return () => {
+    map.off('moveend', sync);
+    map.off('sourcedata', handleSourceData);
+  };
+}
+
+function syncContourLabelTarget(map: MapLibreMap): void {
+  const labels = terrainOverlayLayerIds.contourLabels;
+  const index = terrainOverlayLayerIds.contourIndex;
+  const indexLayer = map.getLayer(index);
+  if (indexLayer === undefined || map.getLayer(labels) === undefined) return;
+  // Contours that are hidden, out of zoom range, or still loading say nothing about
+  // the view; switching on them would only re-layout the labels twice.
+  if (map.getLayoutProperty(index, 'visibility') === 'none') return;
+  if (map.getZoom() < indexLayer.minzoom) return;
+  if (map.isMoving() || !map.isSourceLoaded(mapSourceIds.terrainContours)) return;
+  const indexOnScreen = map.queryRenderedFeatures({ layers: [index] }).length > 0;
+  const labelsIndexOnly = map.getFilter(labels) !== undefined;
+  if (indexOnScreen === labelsIndexOnly) return;
+  map.setFilter(labels, indexOnScreen ? indexContourFilter : null);
 }

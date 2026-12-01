@@ -1131,20 +1131,20 @@ is recoverable.
 
 Relief shading, 3D terrain, and client-generated contours (labeled 200 m index lines,
 minor spacing 20–100 m, default 50 m) use the Mapterhorn DEM as published, without
-client-side repair. Contour work runs in a terrain worker and falls back to inline work
-with a Layers warning if the worker cannot recover. The 2D/3D control reuses the same
-map and DEM source; failed 3D activation returns to 2D and reports in the status line.
-Under Relief shading, **Shading** chooses **Sun shadows** (default) or **Classic**, the
-same choice as the sun panel switch, usable while relief shading is shown. **Default
-time**, usable with sun shadows, sets where each session opens: **Sunrise** or
-**Sunset** and a slider offset in 15-minute steps (from 2 hours before to 6 hours after
-sunrise, or 6 hours before to 2 hours after sunset; default 3 hours after sunrise).
-Switching the anchor mirrors the offset, and a released change also moves the shown
-instant to that time of its day. **Elevation tiles** chooses 512 px (default) or 256 px
-declared DEM tiles; it is saved in the browser and applies to relief and 3D at once.
-Reloads restore the last settled mode: 2D keeps center and zoom, 3D also keeps bearing
-and pitch and re-enters terrain once the map is ready. Details are in
-[runtime flows](./runtime-flows.md).
+client-side repair. While no index line is on screen, every contour is labeled instead.
+Contour work runs in a terrain worker and falls back to inline work with a Layers
+warning if the worker cannot recover. The 2D/3D control reuses the same map and DEM
+source; failed 3D activation returns to 2D and reports in the status line. Under Relief
+shading, **Shading** chooses **Sun shadows** (default) or **Classic**, the same choice
+as the sun panel switch, usable while relief shading is shown. **Default time**, usable
+with sun shadows, sets where each session opens: **Sunrise** or **Sunset** and a slider
+offset in 15-minute steps (from 2 hours before to 6 hours after sunrise, or 6 hours
+before to 2 hours after sunset; default 3 hours after sunrise). Switching the anchor
+mirrors the offset, and a released change also moves the shown instant to that time of
+its day. **Elevation tiles** chooses 512 px (default) or 256 px declared DEM tiles; it
+is saved in the browser and applies to relief and 3D at once. Reloads restore the last
+settled mode: 2D keeps center and zoom, 3D also keeps bearing and pitch and re-enters
+terrain once the map is ready. Details are in [runtime flows](./runtime-flows.md).
 
 Sun shadows shade relief for the real position of the Sun at the chosen instant. Each
 pixel gets its own solar azimuth and elevation (NOAA/Meeus solar coordinates with

@@ -732,7 +732,7 @@ interface RoutePlanNaming extends TrackNameSuggestion, TrackNamingState {
 
 /** Shown while a route plan's places are looked up or its route is still changing. */
 const PENDING_TRACK_NAMING: TrackNamingState = { namingStatus: 'loading' };
-/** Shown for every route plan when no place-name service is configured. */
+/** No place name can be looked up: no place-name service, or a failed import. */
 const UNAVAILABLE_TRACK_NAMING: TrackNamingState = { namingStatus: 'unavailable' };
 /** Shown while an import's elevation is prepared; its places are looked up next. */
 const PREPARING_TRACK_NAMING: TrackNamingState = { namingStatus: 'preparing' };
@@ -7063,18 +7063,19 @@ export function TrackDetailsPane({
                 }}
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
+              <GeneratedTrackName
+                naming={
+                  active.preparationStatus === 'preparing'
+                    ? PREPARING_TRACK_NAMING
+                    : active.preparationStatus === 'failed'
+                      ? UNAVAILABLE_TRACK_NAMING
+                      : active
+                }
+                onApply={setActiveName}
+              />
               {active.preparationStatus === 'failed' ? (
                 <Alert severity="warning">{i18n._(active.preparationError)}</Alert>
-              ) : (
-                <GeneratedTrackName
-                  naming={
-                    active.preparationStatus === 'preparing'
-                      ? PREPARING_TRACK_NAMING
-                      : active
-                  }
-                  onApply={setActiveName}
-                />
-              )}
+              ) : null}
               {active.preparationStatus === 'ready' &&
               active.komootElevationChoicePending ? (
                 <KomootElevationQuestion

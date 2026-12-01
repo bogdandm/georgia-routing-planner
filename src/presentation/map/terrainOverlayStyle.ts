@@ -368,6 +368,9 @@ export function createContourLabelLayer(
       ],
       'text-font': ['Noto Sans Regular'],
       'text-size': 10,
+      // Line labels lie flat on the map by default and get squashed when the camera
+      // pitches; facing the viewport keeps them readable while they follow the line.
+      'text-pitch-alignment': 'viewport',
     },
     paint: {
       'text-color': mapVisualPalette.terrain.contourLabel,

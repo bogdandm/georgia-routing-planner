@@ -59,7 +59,7 @@ import {
 } from '@/presentation/map/mapShareUrl';
 import { createSatelliteCompareMapStyle } from '@/presentation/map/mapStyleFactory';
 import type { MapCoordinate } from '@/presentation/map/mapTypes';
-import { syncContourLabelTarget } from '@/presentation/map/terrainOverlayStyle';
+import { watchContourLabelTarget } from '@/presentation/map/terrainOverlayStyle';
 import { appColors } from '@/presentation/theme/appColors';
 import { SatelliteCompareSync } from '@/presentation/map/SatelliteCompareSync';
 import { ComparedSceneDatePicker } from '@/presentation/satellite-browser/SatelliteComparison';
@@ -508,8 +508,8 @@ function SatelliteComparePane({
           if (map.getSource(mapSourceIds.sentinelRasterA) !== undefined) {
             publishTileProgress(true);
           }
-          syncContourLabelTarget(map);
         }),
+        { unsubscribe: watchContourLabelTarget(map) },
       ];
       /* eslint-enable lingui/no-unlocalized-strings */
     },

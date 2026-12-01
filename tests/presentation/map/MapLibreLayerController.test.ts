@@ -3929,17 +3929,27 @@ describe('MapLibreLayerController', () => {
       map.layers.get(terrainOverlayLayerIds.contourLabels)?.filter;
     expect(labelFilter()).toEqual(indexFilter);
 
-    map.fire('idle', {});
+    map.fire('moveend', {});
     expect(labelFilter()).toBeUndefined();
 
+    // Contour tiles arriving for the settled view recheck without another move.
     map.renderedLayerIds.add(terrainOverlayLayerIds.contourIndex);
-    map.fire('idle', {});
+    map.fire('sourcedata', { sourceId: 'terrain-contours' });
     expect(labelFilter()).toEqual(indexFilter);
 
-    // Below the contour zoom nothing renders, which must not switch the labels.
+    // Loading contours or a zoom below them say nothing about the view.
     map.renderedLayerIds.clear();
+    map.sourceLoaded = false;
+    map.fire('moveend', {});
+    expect(labelFilter()).toEqual(indexFilter);
+    map.sourceLoaded = true;
     map.zoom = 10;
-    map.fire('idle', {});
+    map.fire('moveend', {});
+    expect(labelFilter()).toEqual(indexFilter);
+
+    controller.detach(map as unknown as MapLibreMap);
+    map.zoom = 12;
+    map.fire('moveend', {});
     expect(labelFilter()).toEqual(indexFilter);
   });
 

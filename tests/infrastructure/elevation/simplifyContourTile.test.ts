@@ -71,8 +71,21 @@ function decode(data: ArrayBuffer) {
   });
 }
 
+/** Largest direction change between consecutive segments, in degrees. */
+function maxTurnDegrees(line: readonly number[][]): number {
+  let max = 0;
+  for (let index = 1; index < line.length - 1; index++) {
+    const [ax = 0, ay = 0] = line[index - 1] ?? [];
+    const [bx = 0, by = 0] = line[index] ?? [];
+    const [cx = 0, cy = 0] = line[index + 1] ?? [];
+    const turn = Math.abs(Math.atan2(cy - by, cx - bx) - Math.atan2(by - ay, bx - ax));
+    max = Math.max(max, (Math.min(turn, 2 * Math.PI - turn) * 180) / Math.PI);
+  }
+  return max;
+}
+
 describe('simplifyContourTile', () => {
-  it('drops pixel-scale zigzag while keeping real bends and closed rings', () => {
+  it('replaces pixel-scale zigzag with a smooth line MapLibre can label', () => {
     // A marching-squares-like staircase: 1-unit wobble around an L-shaped path.
     const staircase: [number, number][] = [];
     for (let x = 0; x <= 2_000; x += 8)
@@ -89,7 +102,7 @@ describe('simplifyContourTile', () => {
       [0, 0],
     ];
 
-    const result = decode(
+    const [open, closed] = decode(
       simplifyContourTile(
         contourTile([
           { ele: 2_400, level: 1, line: staircase },
@@ -98,31 +111,25 @@ describe('simplifyContourTile', () => {
       ),
     );
 
-    expect(result).toEqual([
-      {
-        extent: 4096,
-        properties: { ele: 2_400, level: 1 },
-        lines: [
-          [
-            [0, 1_000],
-            [2_000, 1_000],
-            [2_000, 3_000],
-          ],
-        ],
-      },
-      {
-        extent: 4096,
-        properties: { ele: 2_450, level: 0 },
-        lines: [
-          [
-            [0, 0],
-            [100, 0],
-            [100, 100],
-            [0, 100],
-            [0, 0],
-          ],
-        ],
-      },
-    ]);
+    expect(open).toMatchObject({ extent: 4096, properties: { ele: 2_400, level: 1 } });
+    expect(closed).toMatchObject({
+      extent: 4096,
+      properties: { ele: 2_450, level: 0 },
+    });
+    const openLine = open?.lines[0] ?? [];
+    // Endpoints stay so the line still meets its neighbouring tiles.
+    expect(openLine[0]).toEqual([0, 1_000]);
+    expect(openLine.at(-1)).toEqual([2_000, 3_000]);
+    expect(openLine.length).toBeLessThan(20);
+    // The default `text-max-angle` is 45 degrees.
+    expect(maxTurnDegrees(openLine)).toBeLessThan(45);
+    const closedLine = closed?.lines[0] ?? [];
+    expect(closedLine[0]).toEqual(closedLine.at(-1));
+    for (const [x = -1, y = -1] of closedLine) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(100);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(100);
+    }
   });
 });

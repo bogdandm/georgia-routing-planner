@@ -3,6 +3,7 @@ import type {
   HillshadeLayerSpecification,
   LineLayerSpecification,
   Map as MapLibreMap,
+  MapSourceDataEvent,
   RasterDEMSourceSpecification,
   RasterLayerSpecification,
   RasterSourceSpecification,
@@ -376,17 +377,35 @@ export function createContourLabelLayer(
 
 /**
  * Labels index contours while one is on screen and every contour otherwise, so a close
- * view of a gentle slope still shows elevations. Call on `idle`: rendered features are
- * only complete once every visible tile has loaded.
+ * view of a gentle slope still shows elevations. Rechecks when the camera stops and when
+ * contour tiles arrive, without waiting for unrelated sources to settle. Returns the
+ * unsubscribe function.
  */
-export function syncContourLabelTarget(map: MapLibreMap): void {
+export function watchContourLabelTarget(map: MapLibreMap): () => void {
+  const sync = (): void => {
+    syncContourLabelTarget(map);
+  };
+  const handleSourceData = (event: MapSourceDataEvent): void => {
+    if (event.sourceId === mapSourceIds.terrainContours) sync();
+  };
+  map.on('moveend', sync);
+  map.on('sourcedata', handleSourceData);
+  return () => {
+    map.off('moveend', sync);
+    map.off('sourcedata', handleSourceData);
+  };
+}
+
+function syncContourLabelTarget(map: MapLibreMap): void {
   const labels = terrainOverlayLayerIds.contourLabels;
   const index = terrainOverlayLayerIds.contourIndex;
   const indexLayer = map.getLayer(index);
   if (indexLayer === undefined || map.getLayer(labels) === undefined) return;
-  // Hidden or not yet drawn contours say nothing about the view; keep the last target.
+  // Contours that are hidden, out of zoom range, or still loading say nothing about
+  // the view; switching on them would only re-layout the labels twice.
   if (map.getLayoutProperty(index, 'visibility') === 'none') return;
   if (map.getZoom() < indexLayer.minzoom) return;
+  if (map.isMoving() || !map.isSourceLoaded(mapSourceIds.terrainContours)) return;
   const indexOnScreen = map.queryRenderedFeatures({ layers: [index] }).length > 0;
   const labelsIndexOnly = map.getFilter(labels) !== undefined;
   if (indexOnScreen === labelsIndexOnly) return;

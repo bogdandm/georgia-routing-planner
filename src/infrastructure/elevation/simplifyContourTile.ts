@@ -9,23 +9,28 @@ interface Point {
 
 /**
  * Douglas-Peucker tolerance in screen pixels at the tile's own zoom (tiles render at
- * 512 px). A quarter pixel already removes the zigzag that blocks labels; larger values
- * visibly facet the overzoomed lines at close zoom.
+ * 512 px). Half a pixel removes the zigzag that blocks labels.
  */
-const toleranceScreenPixels = 0.25;
+const toleranceScreenPixels = 0.5;
 const tileScreenPixels = 512;
+/**
+ * Chaikin passes over the simplified line. Without them the long simplified segments
+ * read as sharp facets once a z12 tile is overzoomed for a close view.
+ */
+const cornerRoundingPasses = 2;
 
 const lineStringType = 2;
 const moveToCommand = 1;
 const lineToCommand = 2;
 
 /**
- * Re-encodes a contour vector tile with Douglas-Peucker-simplified lines.
+ * Re-encodes a contour vector tile with simplified, corner-rounded lines.
  *
  * Marching squares emits one vertex per DEM pixel, so the raw lines zigzag at pixel
  * scale. MapLibre rejects a line label whenever its glyphs would turn more than
  * `text-max-angle` along the line, which left the zoomed-out map with no elevation
- * labels at all. Removing that sub-pixel noise lets the labels follow the line.
+ * labels at all. Douglas-Peucker removes that sub-pixel noise; Chaikin corner cutting
+ * then turns the remaining polyline back into a smooth curve.
  *
  * Only LineString features with numeric properties are supported: the tile comes from
  * maplibre-contour, which writes nothing else.
@@ -69,7 +74,7 @@ export function simplifyContourTile(data: ArrayBuffer): ArrayBuffer {
       }
       const lines = feature
         .loadGeometry()
-        .map((line) => simplifyLine(line, tolerance))
+        .map((line) => roundCorners(simplifyLine(line, tolerance)))
         .filter((line) => line.length >= 2);
       if (lines.length > 0)
         encoded.features.push({ tags, geometry: encodeLines(lines) });
@@ -149,6 +154,40 @@ function simplifyLine(line: readonly Point[], tolerance: number): Point[] {
     ranges.push([first, farthest], [farthest, end]);
   }
   return line.filter((_, index) => keep[index] === 1);
+}
+
+/**
+ * Chaikin corner cutting rounded to integer tile units. Open lines keep their endpoints
+ * so neighbouring tiles still meet; closed rings are cut all the way round.
+ */
+function roundCorners(line: readonly Point[]): Point[] {
+  const first = line[0];
+  const last = line.at(-1);
+  if (line.length < 3 || first === undefined || last === undefined) return [...line];
+  const closed = first.x === last.x && first.y === last.y;
+  let points: readonly Point[] = line;
+  for (let pass = 0; pass < cornerRoundingPasses; pass++) {
+    const cut: Point[] = [];
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index];
+      const b = points[index + 1];
+      if (a === undefined || b === undefined) continue;
+      cut.push(
+        { x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y },
+        { x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y },
+      );
+    }
+    const start = cut[0];
+    points = closed && start !== undefined ? [...cut, start] : [first, ...cut, last];
+  }
+  const rounded: Point[] = [];
+  for (const point of points) {
+    const x = Math.round(point.x);
+    const y = Math.round(point.y);
+    const previous = rounded.at(-1);
+    if (previous?.x !== x || previous.y !== y) rounded.push({ x, y });
+  }
+  return rounded;
 }
 
 /** MVT command stream: MoveTo then LineTo per line, zigzag-encoded relative deltas. */

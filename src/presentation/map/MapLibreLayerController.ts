@@ -118,6 +118,7 @@ import {
   createTerrainContourSource,
   createTerrainDemSource,
   sunShadowSkyOff,
+  syncContourLabelTarget,
   type TerrainOverlaySnapshot,
 } from '@/presentation/map/terrainOverlayStyle';
 import {
@@ -1367,6 +1368,7 @@ export class MapLibreLayerController {
     this.#map?.off('styledata', this.handleStyleData);
     this.#map?.off('sourcedata', this.handleSourceData);
     this.#map?.off('dataloading', this.handleWeatherMapDataLoading);
+    this.#map?.off('idle', this.handleContourLabelIdle);
     this.#map?.setMissingStyleImageResolver(null);
     this.#map = map;
     map.setMissingStyleImageResolver(this.resolveBasemapImage);
@@ -1383,6 +1385,7 @@ export class MapLibreLayerController {
     map.on('sourcedataabort', this.handleTerrainDemSourceEvent);
     map.on('terrain', this.handleTerrainDemStateChange);
     map.on('idle', this.handleTerrainDemStateChange);
+    map.on('idle', this.handleContourLabelIdle);
     this.reconcileSatelliteBasemapSource();
     this.reconcileMosaicEntries();
     this.reconcileTerrainOverlays();
@@ -1926,6 +1929,7 @@ export class MapLibreLayerController {
     map.off('error', this.handleTerrainOverlayError);
     map.off('sourcedata', this.handleSourceData);
     map.off('dataloading', this.handleWeatherMapDataLoading);
+    map.off('idle', this.handleContourLabelIdle);
     map.setMissingStyleImageResolver(null);
     this.removeTerrainDemLoadingListeners(map);
     this.clearTerrainDemLoading();
@@ -3975,6 +3979,10 @@ export class MapLibreLayerController {
     this.syncTerrainMode();
     this.updateTerrainDemLoading();
     if (this.#sunShadowEnabled) this.handleSunShadowSkyChange();
+  };
+
+  private readonly handleContourLabelIdle = (): void => {
+    if (this.#map !== null) syncContourLabelTarget(this.#map);
   };
 
   private removeTerrainDemLoadingListeners(map: MapLibreMap): void {

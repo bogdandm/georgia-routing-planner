@@ -148,6 +148,9 @@ class FakeLayerMap {
     [];
   center = { lng: 43.14, lat: 42.71 };
   moving = false;
+  zoom = 12;
+  /** Layers `queryRenderedFeatures` reports a feature for. */
+  readonly renderedLayerIds = new Set<string>();
   readonly failingLayerAdds = new Set<string>();
 
   public constructor() {
@@ -266,6 +269,34 @@ class FakeLayerMap {
 
   public setLayoutProperty(id: string, _name: string, value: unknown): void {
     this.visibility.set(id, String(value));
+  }
+
+  public getLayoutProperty(id: string, name: string): unknown {
+    if (name === 'visibility' && this.visibility.has(id))
+      return this.visibility.get(id);
+    const layout = this.layers.get(id)?.layout as Record<string, unknown> | undefined;
+    return layout?.[name];
+  }
+
+  public getZoom(): number {
+    return this.zoom;
+  }
+
+  public queryRenderedFeatures(options: { readonly layers: readonly string[] }) {
+    return options.layers
+      .filter((id) => this.renderedLayerIds.has(id))
+      .map((id) => ({ layer: { id } }));
+  }
+
+  public getFilter(id: string): unknown {
+    return this.layers.get(id)?.filter;
+  }
+
+  public setFilter(id: string, filter: unknown): void {
+    const layer = this.layers.get(id);
+    if (layer === undefined) return;
+    if (filter === null) delete layer.filter;
+    else layer.filter = filter;
   }
 
   public getCenter(): { readonly lng: number; readonly lat: number } {
@@ -3885,6 +3916,31 @@ describe('MapLibreLayerController', () => {
     };
     expect(updatedSource.tiles[0]).toContain('minor=25&major=200');
     expect(map.layers.has('terrain-contour-minor')).toBe(true);
+  });
+
+  it('labels every contour only while no index contour is on screen', () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    const indexFilter = ['>', ['get', 'level'], 0];
+    const labelFilter = () =>
+      map.layers.get(terrainOverlayLayerIds.contourLabels)?.filter;
+    expect(labelFilter()).toEqual(indexFilter);
+
+    map.fire('idle', {});
+    expect(labelFilter()).toBeUndefined();
+
+    map.renderedLayerIds.add(terrainOverlayLayerIds.contourIndex);
+    map.fire('idle', {});
+    expect(labelFilter()).toEqual(indexFilter);
+
+    // Below the contour zoom nothing renders, which must not switch the labels.
+    map.renderedLayerIds.clear();
+    map.zoom = 10;
+    map.fire('idle', {});
+    expect(labelFilter()).toEqual(indexFilter);
   });
 
   it('loads relief and 3D terrain directly from the provider DEM URL', () => {

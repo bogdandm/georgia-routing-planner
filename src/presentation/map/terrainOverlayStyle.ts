@@ -1,6 +1,8 @@
 import type {
+  FilterSpecification,
   HillshadeLayerSpecification,
   LineLayerSpecification,
+  Map as MapLibreMap,
   RasterDEMSourceSpecification,
   RasterLayerSpecification,
   RasterSourceSpecification,
@@ -303,7 +305,9 @@ export function createReliefShadeLayer(visible: boolean): HillshadeLayerSpecific
   };
 }
 
-/** Minor contours are level 0; index contours carry the labelled elevations. */
+/** Minor contours are level 0; index contours (every 200 m) are level 1. */
+const indexContourFilter: FilterSpecification = ['>', ['get', 'level'], 0];
+
 export function createContourLineLayer(
   kind: 'minor' | 'index',
   minzoom: number,
@@ -319,7 +323,7 @@ export function createContourLineLayer(
     source: mapSourceIds.terrainContours,
     'source-layer': 'contours',
     minzoom,
-    filter: minor ? ['==', ['get', 'level'], 0] : ['>', ['get', 'level'], 0],
+    filter: minor ? ['==', ['get', 'level'], 0] : indexContourFilter,
     layout: { visibility: layoutVisibility(visible) },
     paint: {
       'line-color': minor
@@ -349,11 +353,11 @@ export function createContourLabelLayer(
     source: mapSourceIds.terrainContours,
     'source-layer': 'contours',
     minzoom,
-    filter: ['>', ['get', 'level'], 0],
+    filter: indexContourFilter,
     layout: {
       visibility: layoutVisibility(visible),
       'symbol-placement': 'line',
-      'symbol-spacing': 360,
+      'symbol-spacing': 250,
       'text-field': [
         'concat',
         ['number-format', ['get', 'ele'], { 'max-fraction-digits': 0 }],
@@ -368,4 +372,23 @@ export function createContourLabelLayer(
       'text-halo-width': 1.2,
     },
   };
+}
+
+/**
+ * Labels index contours while one is on screen and every contour otherwise, so a close
+ * view of a gentle slope still shows elevations. Call on `idle`: rendered features are
+ * only complete once every visible tile has loaded.
+ */
+export function syncContourLabelTarget(map: MapLibreMap): void {
+  const labels = terrainOverlayLayerIds.contourLabels;
+  const index = terrainOverlayLayerIds.contourIndex;
+  const indexLayer = map.getLayer(index);
+  if (indexLayer === undefined || map.getLayer(labels) === undefined) return;
+  // Hidden or not yet drawn contours say nothing about the view; keep the last target.
+  if (map.getLayoutProperty(index, 'visibility') === 'none') return;
+  if (map.getZoom() < indexLayer.minzoom) return;
+  const indexOnScreen = map.queryRenderedFeatures({ layers: [index] }).length > 0;
+  const labelsIndexOnly = map.getFilter(labels) !== undefined;
+  if (indexOnScreen === labelsIndexOnly) return;
+  map.setFilter(labels, indexOnScreen ? indexContourFilter : null);
 }

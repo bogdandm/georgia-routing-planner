@@ -74,8 +74,10 @@ export type BorderZoneCollection = FeatureCollection<
 const radiansPerDegree = Math.PI / 180;
 const simplificationToleranceMeters = 10;
 const maximumArcStepRadians = 15 * radiansPerDegree;
-/** Edge parts this long are kept or dropped as a whole. */
+/** The zone edge is sampled this often for coverage by other pieces. */
 const edgePartMeters = 150;
+/** Six halvings of a ~150 m part place a coverage change within about 2.5 m. */
+const edgeTransitionBisections = 6;
 /** Grid cell of the piece index, in degrees. */
 const pieceIndexCellDegrees = 0.1;
 
@@ -380,7 +382,8 @@ function coveredByOtherPiece(
 /**
  * The parts of every piece's outer edge that no other piece covers: the outline of the
  * merged zone away from the border. Merging the polygons themselves ran out of memory on
- * real mountain borders, so the edge is cut into ~150 m parts tested one by one.
+ * real mountain borders, so the edge is sampled every ~150 m and each change of coverage
+ * between two samples is located by bisection to within a few metres.
  */
 function zoneEdges(
   pieces: readonly ZonePiece[],
@@ -415,15 +418,43 @@ function zoneEdges(
         startLongitude + (endLongitude - startLongitude) * fraction,
         startLatitude + (endLatitude - startLatitude) * fraction,
       ];
-      for (let part = 0; part < parts; part += 1) {
-        const [middleLongitude = 0, middleLatitude = 0] = at((part + 0.5) / parts);
-        if (isCovered([middleLongitude, middleLatitude], pieceIndex)) {
-          flush();
-          continue;
+      const coveredAt = (fraction: number) => {
+        const [longitude = 0, latitude = 0] = at(fraction);
+        return isCovered([longitude, latitude], pieceIndex);
+      };
+      const transition = (from: number, to: number, fromCovered: boolean) => {
+        let low = from;
+        let high = to;
+        for (let step = 0; step < edgeTransitionBisections; step += 1) {
+          const middle = (low + high) / 2;
+          if (coveredAt(middle) === fromCovered) low = middle;
+          else high = middle;
         }
-        if (run.length === 0) run.push(at(part / parts));
-        run.push(at((part + 1) / parts));
+        return (low + high) / 2;
+      };
+      let previous: { readonly fraction: number; readonly covered: boolean } | null =
+        null;
+      for (let part = 0; part < parts; part += 1) {
+        const fraction = (part + 0.5) / parts;
+        const covered = coveredAt(fraction);
+        if (previous === null) {
+          // A run reaching this segment's start continues only if it stays uncovered.
+          if (covered) flush();
+          else if (run.length === 0) run.push(at(0));
+        } else if (covered !== previous.covered) {
+          const boundary = at(
+            transition(previous.fraction, fraction, previous.covered),
+          );
+          if (covered) {
+            run.push(boundary);
+            flush();
+          } else {
+            run = [boundary];
+          }
+        }
+        previous = { fraction, covered };
       }
+      if (previous !== null && !previous.covered) run.push(at(1));
     }
     flush();
   });

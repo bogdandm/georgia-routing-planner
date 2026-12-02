@@ -175,6 +175,31 @@ describe('BasemapBorderLineGateway', () => {
     expect(lines[0]).toMatchObject({ left: 'GEO', right: 'TUR' });
   });
 
+  it('keeps pieces apart whose real ends only nearly meet', async () => {
+    const properties = { ...stateBorder, adm0_l: 'GEO', adm0_r: 'TUR' };
+    serveBoundaries([
+      {
+        pixels: [
+          [1_000, 2_000],
+          [2_000, 2_000],
+        ],
+        properties,
+      },
+      {
+        pixels: [
+          [2_002, 2_001],
+          [3_000, 2_000],
+        ],
+        properties,
+      },
+    ]);
+
+    const lines = await linesInFixtureTile(createGateway());
+
+    expect(lines).toHaveLength(2);
+    expect(lines.every((line) => line.startIsLineEnd && line.endIsLineEnd)).toBe(true);
+  });
+
   it('joins a border cut at a tile edge back into one line', async () => {
     const properties = { ...stateBorder, adm0_l: 'GEO', adm0_r: 'RUS' };
     // One border running east into the next tile and turning south there.

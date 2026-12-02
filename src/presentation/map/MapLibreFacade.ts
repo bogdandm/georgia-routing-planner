@@ -1439,17 +1439,7 @@ export class MapLibreFacade implements MapFacade {
     ) {
       return;
     }
-    if (
-      map.getLayer(borderZoneLayerIds.entries) !== undefined &&
-      event.originalEvent.button === 0 &&
-      map.queryRenderedFeatures(
-        [
-          [event.point.x - trackPointHitPixels, event.point.y - trackPointHitPixels],
-          [event.point.x + trackPointHitPixels, event.point.y + trackPointHitPixels],
-        ],
-        { layers: [borderZoneLayerIds.entries] },
-      ).length > 0
-    ) {
+    if (this.borderZoneEntryAt(map, event.point) && event.originalEvent.button === 0) {
       for (const listener of this.#borderZoneEntryClickListeners) listener();
       return;
     }
@@ -1479,6 +1469,23 @@ export class MapLibreFacade implements MapFacade {
     }
     this.openPointInspection(coordinate);
   };
+
+  /** Whether a border-zone entry triangle is drawn within the hit tolerance of `point`. */
+  private borderZoneEntryAt(
+    map: MapLibreMap,
+    point: { readonly x: number; readonly y: number },
+  ): boolean {
+    return (
+      map.getLayer(borderZoneLayerIds.entries) !== undefined &&
+      map.queryRenderedFeatures(
+        [
+          [point.x - trackPointHitPixels, point.y - trackPointHitPixels],
+          [point.x + trackPointHitPixels, point.y + trackPointHitPixels],
+        ],
+        { layers: [borderZoneLayerIds.entries] },
+      ).length > 0
+    );
+  }
 
   /** In 3D Shift+left presses orbit; one released in place extends a point selection. */
   private handleShiftClick(event: MouseEvent): void {
@@ -1634,10 +1641,10 @@ export class MapLibreFacade implements MapFacade {
     ) {
       return;
     }
-    const projection = this.trackPointDragProjection(
-      map,
-      this.trackPointMousePosition(map, event),
-    );
+    const position = this.trackPointMousePosition(map, event);
+    // A press on an entry triangle stays a click, which reveals the border-zone alert.
+    if (this.borderZoneEntryAt(map, position)) return;
+    const projection = this.trackPointDragProjection(map, position);
     if (projection === null || !handlers.start(projection)) return;
     this.clearPlanningPreview();
     event.preventDefault();

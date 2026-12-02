@@ -205,8 +205,8 @@ interface LineChain {
  * Joins pieces whose ends meet with matching sides, reversing a piece whose sides are
  * swapped. Tiles cut a border at every tile edge; joined, a seam becomes an ordinary
  * vertex, so the zone gets its wedge on the outer side of a turn there instead of a notch.
- * Each tile clips the shared geometry on its own, so seam ends match within
- * `toleranceDegrees` rather than exactly.
+ * Each tile clips the shared geometry on its own, so two cut ends match within
+ * `toleranceDegrees`; ends that end in the data join only where they coincide exactly.
  */
 function joinLines(
   lines: readonly BorderLine[],
@@ -223,10 +223,16 @@ function joinLines(
       else if (cell.at(-1) !== index) cell.push(index);
     }
   });
-  const meets = (first: TrackCoordinate | undefined, second: TrackCoordinate) =>
+  const meets = (
+    first: TrackCoordinate | undefined,
+    second: TrackCoordinate,
+    bothCut: boolean,
+  ) =>
     first !== undefined &&
-    Math.abs(first[0] - second[0]) <= toleranceDegrees &&
-    Math.abs(first[1] - second[1]) <= toleranceDegrees;
+    ((first[0] === second[0] && first[1] === second[1]) ||
+      (bothCut &&
+        Math.abs(first[0] - second[0]) <= toleranceDegrees &&
+        Math.abs(first[1] - second[1]) <= toleranceDegrees));
   const linesNear = function* (coordinate: TrackCoordinate) {
     const column = cellOf(coordinate[0]);
     const row = cellOf(coordinate[1]);
@@ -245,6 +251,7 @@ function joinLines(
     const extend = (atEnd: boolean): boolean => {
       const tip = atEnd ? chain.coordinates.at(-1) : chain.coordinates[0];
       if (tip === undefined) return false;
+      const tipIsCut = !(atEnd ? chain.endIsLineEnd : chain.startIsLineEnd);
       for (const candidateIndex of linesNear(tip)) {
         const candidate = lines[candidateIndex];
         if (used[candidateIndex] === true || candidate === undefined) continue;
@@ -257,12 +264,21 @@ function joinLines(
         const forwardEnd = atEnd
           ? candidate.coordinates[0]
           : candidate.coordinates.at(-1);
+        const forwardEndIsCut = !(atEnd
+          ? candidate.startIsLineEnd
+          : candidate.endIsLineEnd);
         const backwardEnd = atEnd
           ? candidate.coordinates.at(-1)
           : candidate.coordinates[0];
-        if (sameSides && meets(forwardEnd, tip)) {
+        const backwardEndIsCut = !(atEnd
+          ? candidate.endIsLineEnd
+          : candidate.startIsLineEnd);
+        if (sameSides && meets(forwardEnd, tip, tipIsCut && forwardEndIsCut)) {
           oriented = candidate;
-        } else if (swappedSides && meets(backwardEnd, tip)) {
+        } else if (
+          swappedSides &&
+          meets(backwardEnd, tip, tipIsCut && backwardEndIsCut)
+        ) {
           oriented = {
             coordinates: [...candidate.coordinates].reverse(),
             left: candidate.right,

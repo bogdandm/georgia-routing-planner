@@ -18,6 +18,7 @@ import type {
 } from '@/presentation/map/MapFacade';
 import {
   naprOrthophotoSourceIds,
+  borderZoneLayerIds,
   routePlanLayerIds,
   sovietTopographicSourceIds,
   sentinelMosaicIdPrefixes,
@@ -1995,6 +1996,54 @@ describe('MapLibreFacade', () => {
     expect(trackPointListener).toHaveBeenCalledOnce();
     facade.destroy();
   });
+
+  it.each(['track-editing', 'route-planning'] as const)(
+    'lets a press on a border-zone entry triangle reveal the alert while %s',
+    (mode) => {
+      const nativeMap = new FakeNativeMap();
+      nativeMap.renderedFeatures = [
+        { layer: { id: borderZoneLayerIds.entries }, properties: { kind: 'entry' } },
+        { layer: { id: routePlanLayerIds.waypoints }, properties: { kind: 'anchor' } },
+      ];
+      nativeMap.renderedLayers = [
+        borderZoneLayerIds.entries,
+        routePlanLayerIds.waypoints,
+        routePlanLayerIds.direct,
+      ];
+      const facade = new MapLibreFacade(createTestServices().logger);
+      facade.attach(nativeMap as unknown as MapLibreMap);
+      facade.setInteractionMode(mode);
+      const start = vi.fn(() => true);
+      facade.setTrackPointDragHandlers({ start, move: vi.fn(), end: vi.fn() });
+      const entryListener = vi.fn();
+      const trackPointListener = vi.fn();
+      const planningListener = vi.fn();
+      facade.subscribeBorderZoneEntryClicks(entryListener);
+      facade.subscribeTrackPointClicks(trackPointListener);
+      facade.subscribePlanningClicks(planningListener);
+
+      nativeMap.getCanvas().dispatchEvent(
+        new MouseEvent('mousedown', {
+          button: 0,
+          buttons: 1,
+          clientX: 100,
+          clientY: 100,
+          bubbles: true,
+        }),
+      );
+      nativeMap.fire('click', {
+        lngLat: { lng: 44.64, lat: 42.66 },
+        point: { x: 100, y: 100 },
+        originalEvent: { button: 0, shiftKey: false },
+      });
+
+      expect(start).not.toHaveBeenCalled();
+      expect(entryListener).toHaveBeenCalledOnce();
+      expect(trackPointListener).not.toHaveBeenCalled();
+      expect(planningListener).not.toHaveBeenCalled();
+      facade.destroy();
+    },
+  );
 
   it.each([
     { terrain: false, hitLayer: null },

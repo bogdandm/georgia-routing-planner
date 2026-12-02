@@ -137,16 +137,32 @@ describe('border zones', () => {
       startIsLineEnd: true,
       endIsLineEnd: true,
     };
-    const edgeVertices = buildBorderZones([turningLeft], settings).features.flatMap(
-      ({ geometry }) =>
-        geometry.type === 'LineString'
-          ? geometry.coordinates.map(
-              ([longitude = 0, latitude = 0]) => [longitude, latitude] as const,
-            )
-          : [],
+    const edges = buildBorderZones([turningLeft], settings).features.flatMap(
+      ({ geometry }) => (geometry.type === 'LineString' ? [geometry.coordinates] : []),
     );
-    const nearestEdgeMeters = (point: TrackCoordinate) =>
-      Math.min(...edgeVertices.map((vertex) => geodesicDistanceMeters(point, vertex)));
+    /** Distance to the nearest edge segment, in a flat frame around `point`. */
+    const nearestEdgeMeters = ([longitude, latitude]: TrackCoordinate) => {
+      const metersEast = 111_320 * Math.cos((latitude * Math.PI) / 180);
+      const local = ([x = 0, y = 0]: readonly number[]) =>
+        [(x - longitude) * metersEast, (y - latitude) * 110_574] as const;
+      return Math.min(
+        ...edges.flatMap((edge) =>
+          edge.slice(1).map((end, index) => {
+            const [ax, ay] = local(edge[index] ?? []);
+            const [bx, by] = local(end);
+            const lengthSquared = (bx - ax) ** 2 + (by - ay) ** 2;
+            const along =
+              lengthSquared === 0
+                ? 0
+                : Math.min(
+                    1,
+                    Math.max(0, -(ax * (bx - ax) + ay * (by - ay)) / lengthSquared),
+                  );
+            return Math.hypot(ax + (bx - ax) * along, ay + (by - ay) * along);
+          }),
+        ),
+      );
+    };
 
     // Georgia's 5 km edge south of the first segment.
     expect(nearestEdgeMeters([44.05, 41.955])).toBeLessThan(100);

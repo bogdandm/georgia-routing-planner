@@ -5,6 +5,7 @@ import {
   buildBorderZones,
   densifyTrack,
   isNearBorder,
+  largestBorderZoneKilometers,
   type BorderLine,
   type BorderZoneSettings,
 } from '@/domain/borders/borderZones';
@@ -155,6 +156,13 @@ describe('border zones', () => {
     for (const [longitude] of samples) {
       expect(Math.abs(longitude)).toBeGreaterThanOrEqual(179.99);
     }
+  });
+
+  it('takes the widest of the default and every country as the lookup margin', () => {
+    expect(largestBorderZoneKilometers(settings)).toBe(5);
+    expect(
+      largestBorderZoneKilometers({ defaultKilometers: 8, countryKilometers: {} }),
+    ).toBe(8);
   });
 });
 

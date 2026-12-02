@@ -189,6 +189,8 @@ describe('user data archive', () => {
       ],
     };
     await database.saveHikingTimePresets(hikingTimePresets);
+    const borderZoneSettings = { defaultKilometers: 2, countryKilometers: { GEO: 7 } };
+    await database.saveBorderZoneSettings(borderZoneSettings);
     const folders = await database.listTrackFolders();
     const [stored] = await database.listLocalTracks();
     if (stored === undefined) throw new Error('Missing stored track.');
@@ -214,6 +216,9 @@ describe('user data archive', () => {
     await expect(restored.loadMaximumCloudCoverPercent()).resolves.toBe(20);
     await expect(restored.loadTrackSyncEnabled()).resolves.toBe(false);
     await expect(restored.loadHikingTimePresets()).resolves.toEqual(hikingTimePresets);
+    await expect(restored.loadBorderZoneSettings()).resolves.toEqual(
+      borderZoneSettings,
+    );
     await expect(restored.loadTrackSyncState(summary.id)).resolves.toMatchObject({
       remoteRevision: null,
       pendingKind: 'upsert',

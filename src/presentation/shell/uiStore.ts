@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 
+import {
+  builtInBorderZoneSettings,
+  type BorderZoneSettings,
+} from '@/domain/borders/borderZones';
 import type { MarkerSort } from '@/domain/markers/savedMarker';
 import {
   defaultHikingTimePresetSettings,
@@ -16,6 +20,8 @@ export type TrackSection =
   'summary' | 'elevation' | 'climbs' | 'markers' | 'timing' | 'points' | 'metadata';
 
 interface UiState {
+  /** Hydrated by `main.tsx`; the shell saves every change. */
+  readonly borderZoneSettings: BorderZoneSettings;
   readonly activeTab: WorkspaceTab;
   readonly developerDrawerOpen: boolean;
   readonly developerMode: boolean;
@@ -32,6 +38,7 @@ interface UiState {
   /** Defaults to true so the tour only auto-starts after `main.tsx` hydrates it. */
   readonly onboardingCompleted: boolean;
   readonly settingsOpen: boolean;
+  readonly setBorderZoneSettings: (value: BorderZoneSettings) => void;
   readonly setActiveTab: (value: WorkspaceTab) => void;
   readonly setDeveloperDrawerOpen: (value: boolean) => void;
   readonly setDeveloperMode: (value: boolean) => void;
@@ -49,6 +56,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>()((set) => ({
+  borderZoneSettings: builtInBorderZoneSettings,
   activeTab: 'satellite',
   developerDrawerOpen: false,
   developerMode: false,
@@ -67,6 +75,9 @@ export const useUiStore = create<UiState>()((set) => ({
   navigationCollapsed: false,
   onboardingCompleted: true,
   settingsOpen: false,
+  setBorderZoneSettings: (borderZoneSettings) => {
+    set({ borderZoneSettings });
+  },
   setActiveTab: (activeTab) => {
     set({ activeTab });
   },

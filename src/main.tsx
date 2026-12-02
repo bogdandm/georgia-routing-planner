@@ -12,6 +12,7 @@ import { WorkspaceErrorBoundary } from '@/presentation/shell/WorkspaceErrorBound
 import { WorkspaceShell } from '@/presentation/shell/WorkspaceShell';
 import { activateAppLocale, appI18n } from '@/presentation/localization/appI18n';
 import { resolveAppLocale } from '@/domain/localization/appLocale';
+import { builtInBorderZoneSettings } from '@/domain/borders/borderZones';
 import type { MarkerSort } from '@/domain/markers/savedMarker';
 import {
   defaultHikingTimePresetSettings,
@@ -35,6 +36,7 @@ void runApplicationBootstrap(async (rootElement, services) => {
   let trackSectionExpanded: Readonly<Record<string, boolean>> = {};
   let komootElevation: KomootElevationPreference = 'ask';
   let hikingTimePresets: HikingTimePresetSettings = defaultHikingTimePresetSettings;
+  let borderZoneSettings = builtInBorderZoneSettings;
   // Unreadable settings must not reopen the tour on every visit.
   let onboardingCompleted = true;
   let locale = resolveAppLocale(null, navigator.languages);
@@ -58,6 +60,11 @@ void runApplicationBootstrap(async (rootElement, services) => {
   } catch {
     services.logger.log({ level: 'warn', name: 'storage.settings.load-failed' });
   }
+  try {
+    borderZoneSettings = await services.database.loadBorderZoneSettings();
+  } catch {
+    services.logger.log({ level: 'warn', name: 'storage.settings.load-failed' });
+  }
 
   activateAppLocale(locale);
 
@@ -70,6 +77,7 @@ void runApplicationBootstrap(async (rootElement, services) => {
     trackSectionExpanded,
     komootElevation,
     hikingTimePresets,
+    borderZoneSettings,
     onboardingCompleted,
   });
   const root = createRoot(rootElement);

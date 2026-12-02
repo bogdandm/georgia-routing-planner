@@ -398,6 +398,17 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
     return unsubscribe;
   }, [database, logger, userData]);
 
+  useEffect(
+    () =>
+      useUiStore.subscribe((state, previous) => {
+        if (state.borderZoneSettings === previous.borderZoneSettings) return;
+        database.saveBorderZoneSettings(state.borderZoneSettings).catch(() => {
+          logger.log({ level: 'warn', name: 'storage.settings.save-failed' });
+        });
+      }),
+    [database, logger],
+  );
+
   const handleSectionChange = useCallback(
     (section: WorkspaceTab) => {
       setActiveTab(section);

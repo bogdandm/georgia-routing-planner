@@ -430,6 +430,12 @@ function generateBasemapImage(imageId: string): Promise<BasemapImage> | null {
       pixelRatio: basemapImagePixelRatio,
     });
   }
+  if (imageId === basemapImageIds.borderZoneEntry) {
+    return Promise.resolve({
+      image: rasterizeBorderZoneEntry(),
+      pixelRatio: basemapImagePixelRatio,
+    });
+  }
   const icon = pinheadIcons[imageId];
   return icon === undefined ? null : pinheadImage(icon.svg, icon.color, icon.sizeCss);
 }
@@ -570,6 +576,33 @@ function rasterizeAttractionDot(): RawRgbaImage {
     const distance = Math.hypot(x - 4, y - 4);
     if (distance <= 3) return fill;
     return distance <= 4 ? white : null;
+  });
+}
+
+/** A red warning triangle with a white exclamation mark and a white halo. */
+function rasterizeBorderZoneEntry(): RawRgbaImage {
+  const red = hexRgb(mapVisualPalette.borderZone.color);
+  const corners = [
+    [11, 2],
+    [20.5, 18.5],
+    [1.5, 18.5],
+  ] as const;
+  // Signed distance to the triangle's edges: positive inside, in CSS pixels.
+  const insideBy = (x: number, y: number) =>
+    Math.min(
+      ...corners.map(([ax, ay], index) => {
+        const [bx, by] = corners[(index + 1) % corners.length] ?? corners[0];
+        const length = Math.hypot(bx - ax, by - ay);
+        return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / length;
+      }),
+    );
+  return rasterize(22, 21, (x, y) => {
+    const distance = insideBy(x, y);
+    if (distance < -1.25) return null;
+    if (distance < 0.75) return white;
+    const bar = x >= 10 && x <= 12 && y >= 7.5 && y <= 13;
+    const dot = Math.hypot(x - 11, y - 15.6) <= 1.15;
+    return bar || dot ? white : red;
   });
 }
 

@@ -1014,6 +1014,16 @@ export function MapWorkspace({
     return facade.subscribeTrackPointClicks(selectPathPointNear);
   }, [facade, selectPathPointNear, trackEditingActive]);
 
+  // A border-zone entry triangle opens the track's details and flashes the entry alert.
+  const revealBorderZoneWarning = tracksWorkspace?.revealBorderZoneWarning;
+  useEffect(() => {
+    if (revealBorderZoneWarning === undefined) return undefined;
+    return facade.subscribeBorderZoneEntryClicks(() => {
+      openWorkspaceTab('tracks');
+      revealBorderZoneWarning();
+    });
+  }, [facade, openWorkspaceTab, revealBorderZoneWarning]);
+
   useEffect(() => {
     if (!trackEditingActive || hoverPathPointNear === undefined) return undefined;
     const unsubscribe = facade.subscribeTrackPointHover(hoverPathPointNear);

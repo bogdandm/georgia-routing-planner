@@ -28,6 +28,7 @@ import type {
   TrackPointPointer,
 } from '@/presentation/map/MapFacade';
 import {
+  borderZoneLayerIds,
   mapLayerIds,
   mapSourceIds,
   naprOrthophotoSourceIds,
@@ -327,6 +328,7 @@ export class MapLibreFacade implements MapFacade {
   readonly #listeners = new Set<() => void>();
   readonly #planningClickListeners = new Set<(coordinate: MapCoordinate) => void>();
   readonly #trackPointClickListeners = new Set<(click: TrackPointClick) => void>();
+  readonly #borderZoneEntryClickListeners = new Set<() => void>();
   readonly #trackPointHoverListeners = new Set<
     (pointer: TrackPointPointer | null) => void
   >();
@@ -509,6 +511,13 @@ export class MapLibreFacade implements MapFacade {
     this.#trackPointClickListeners.add(listener);
     return () => {
       this.#trackPointClickListeners.delete(listener);
+    };
+  }
+
+  public subscribeBorderZoneEntryClicks(listener: () => void): () => void {
+    this.#borderZoneEntryClickListeners.add(listener);
+    return () => {
+      this.#borderZoneEntryClickListeners.delete(listener);
     };
   }
 
@@ -1428,6 +1437,20 @@ export class MapLibreFacade implements MapFacade {
       this.#interactionMode === 'marker-placement' ||
       this.#interactionMode === 'weather-point-selection'
     ) {
+      return;
+    }
+    if (
+      map.getLayer(borderZoneLayerIds.entries) !== undefined &&
+      event.originalEvent.button === 0 &&
+      map.queryRenderedFeatures(
+        [
+          [event.point.x - trackPointHitPixels, event.point.y - trackPointHitPixels],
+          [event.point.x + trackPointHitPixels, event.point.y + trackPointHitPixels],
+        ],
+        { layers: [borderZoneLayerIds.entries] },
+      ).length > 0
+    ) {
+      for (const listener of this.#borderZoneEntryClickListeners) listener();
       return;
     }
     const coordinate = {

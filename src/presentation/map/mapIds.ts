@@ -121,6 +121,8 @@ export const routeSearchLayerIds = {
 export const borderZoneLayerIds = {
   fill: 'border-zones-fill',
   edge: 'border-zones-edge',
+  /** Warning triangles where the active track enters a zone; clicking one reveals the alert. */
+  entries: 'border-zones-entries',
 } as const;
 export const measurementLayerIds = {
   routed: 'measurement-routed',
@@ -223,6 +225,7 @@ export const basemapImageIds = {
   cemeteryPattern: 'basemap-cemetery-pattern',
   protectedAreaPattern: 'basemap-protected-area-pattern',
   protectedAreaSparsePattern: 'basemap-protected-area-sparse-pattern',
+  borderZoneEntry: 'basemap-border-zone-entry',
 } as const;
 
 /**

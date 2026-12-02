@@ -33,6 +33,7 @@ export class FakeMapFacade implements MapFacade {
   readonly #listeners = new Set<() => void>();
   readonly #planningClickListeners = new Set<(coordinate: MapCoordinate) => void>();
   readonly #trackPointClickListeners = new Set<(click: TrackPointClick) => void>();
+  readonly #borderZoneEntryClickListeners = new Set<() => void>();
   readonly #trackPointHoverListeners = new Set<
     (pointer: TrackPointPointer | null) => void
   >();
@@ -136,6 +137,17 @@ export class FakeMapFacade implements MapFacade {
 
   public emitTrackPointClick(click: TrackPointClick): void {
     for (const listener of this.#trackPointClickListeners) listener(click);
+  }
+
+  public subscribeBorderZoneEntryClicks(listener: () => void): () => void {
+    this.#borderZoneEntryClickListeners.add(listener);
+    return () => {
+      this.#borderZoneEntryClickListeners.delete(listener);
+    };
+  }
+
+  public emitBorderZoneEntryClick(): void {
+    for (const listener of this.#borderZoneEntryClickListeners) listener();
   }
 
   public subscribeTrackPointHover(

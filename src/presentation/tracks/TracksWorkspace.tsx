@@ -84,6 +84,7 @@ import {
   type ReactElement,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { keyframes } from '@mui/material/styles';
 import { useStore } from 'zustand';
 
 import {
@@ -595,6 +596,10 @@ interface TracksWorkspaceValue {
   readonly activeTrackLighting: TrackLightingView | null;
   /** Border zones the active track enters; `off` in multi-track mode or without a track. */
   readonly activeBorderZones: TrackBorderZoneCheck;
+  /** Increases each time the map asks to show the border-zone alert. */
+  readonly borderZoneWarningReveals: number;
+  /** Opens nothing itself: the shell opens the details pane and the alert flashes. */
+  readonly revealBorderZoneWarning: () => void;
   readonly updateActiveTrackWeatherTimeline: (
     settings: TrackWeatherTimelineSettings,
   ) => void;
@@ -903,6 +908,10 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
   const [pointRevealRequest, setPointRevealRequest] = useState<{
     readonly index: number;
   } | null>(null);
+  const [borderZoneWarningReveals, setBorderZoneWarningReveals] = useState(0);
+  const revealBorderZoneWarning = useCallback(() => {
+    setBorderZoneWarningReveals((count) => count + 1);
+  }, []);
   const editableTrackId =
     active?.kind === 'saved'
       ? active.summary.id
@@ -4120,6 +4129,8 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       activePresetEstimates,
       activeTrackLighting,
       activeBorderZones,
+      borderZoneWarningReveals,
+      revealBorderZoneWarning,
       updateActiveTrackWeatherTimeline,
       createFolder,
       updateFolder,
@@ -4209,6 +4220,8 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       activePresetEstimates,
       activeTrackLighting,
       activeBorderZones,
+      borderZoneWarningReveals,
+      revealBorderZoneWarning,
       updateActiveTrackWeatherTimeline,
       importErrorMessage,
       importFiles,
@@ -6409,9 +6422,31 @@ function KomootElevationQuestion({
   );
 }
 
-/** A red alert while the active track enters a border zone. */
-function BorderZoneWarning({ check }: { readonly check: TrackBorderZoneCheck }) {
+const borderZoneAlertFlash = keyframes`
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+`;
+
+/**
+ * A red alert while the active track enters a border zone. Each map request to reveal
+ * it scrolls it into view and remounts it, which replays the flash.
+ */
+function BorderZoneWarning({
+  check,
+  revealCount,
+}: {
+  readonly check: TrackBorderZoneCheck;
+  readonly revealCount: number;
+}) {
   const { t, i18n } = useLingui();
+  const alertRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const alert = alertRef.current;
+    // JSDOM has no scrollIntoView.
+    if (revealCount > 0 && typeof alert?.scrollIntoView === 'function') {
+      alert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [revealCount]);
   if (check.status === 'failed') {
     return (
       <Typography variant="body2" color="text.secondary">
@@ -6425,7 +6460,16 @@ function BorderZoneWarning({ check }: { readonly check: TrackBorderZoneCheck }) 
     .map((country) => countryName(country, i18n.locale));
   const list = new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(names);
   return (
-    <Alert severity="error">
+    <Alert
+      key={revealCount}
+      ref={alertRef}
+      severity="error"
+      sx={
+        revealCount > 0
+          ? { animation: `${borderZoneAlertFlash} 0.6s ease-in-out 3` }
+          : undefined
+      }
+    >
       {names.length > 0
         ? t`The track enters a border zone: ${list}`
         : t`The track enters a border zone.`}
@@ -6448,6 +6492,7 @@ export function TrackDetailsPane({
     activePresetEstimates,
     activeTrackLighting,
     activeBorderZones,
+    borderZoneWarningReveals,
     routePlanNaming,
     closeActive,
     clearRoutePlan,
@@ -7079,7 +7124,10 @@ export function TrackDetailsPane({
       </Stack>
       <Box sx={{ minHeight: 0, flex: 1, overflowY: 'auto', p: 2 }}>
         <Stack spacing={2} sx={{ minHeight: '100%' }}>
-          <BorderZoneWarning check={activeBorderZones} />
+          <BorderZoneWarning
+            check={activeBorderZones}
+            revealCount={borderZoneWarningReveals}
+          />
           {active.kind === 'route-plan' ? (
             <RoutePlanControls
               draft={active}

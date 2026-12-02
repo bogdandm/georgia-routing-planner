@@ -86,6 +86,8 @@ export interface MapFacade {
   subscribePlanningClicks(listener: (coordinate: MapCoordinate) => void): () => void;
   /** Primary clicks while editing track points; other modes never publish them. */
   subscribeTrackPointClicks(listener: (click: TrackPointClick) => void): () => void;
+  /** Primary clicks on a border-zone entry triangle, in every mode that handles clicks. */
+  subscribeBorderZoneEntryClicks(listener: () => void): () => void;
   /** Pointer moves while editing track points; null once the pointer leaves the map. */
   subscribeTrackPointHover(
     listener: (pointer: TrackPointPointer | null) => void,

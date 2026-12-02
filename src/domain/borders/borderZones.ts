@@ -3,6 +3,7 @@ import type {
   Feature,
   FeatureCollection,
   LineString,
+  Point,
   Polygon,
   Position,
 } from 'geojson';
@@ -63,10 +64,10 @@ export interface BorderZoneProperties {
 
 /**
  * Polygons are the overlapping zone pieces; line strings are the zone's outer edge,
- * drawn where no other piece covers it.
+ * drawn where no other piece covers it; points mark where a track enters the zones.
  */
 export type BorderZoneCollection = FeatureCollection<
-  Polygon | LineString,
+  Polygon | LineString | Point,
   BorderZoneProperties
 >;
 
@@ -325,16 +326,13 @@ function sectorPiece(
   return zonePiece(ring, ring.slice(1, -1), country);
 }
 
-/**
- * Whether a piece other than `own` strictly contains `point`, boundaries excluded.
- * Pieces are bucketed by the grid cells their boxes touch.
- */
-function coveredByOtherPiece(
-  pieces: readonly ZonePiece[],
-): (point: TrackCoordinate, own: number) => boolean {
+/** Indexes of the boxes touching `point`'s grid cell; boxes are bucketed by grid cells. */
+function boxIndex(
+  boxes: readonly LongitudeLatitudeBox[],
+): (point: TrackCoordinate) => readonly number[] {
   const cellKey = (column: number, row: number) => `${String(column)}/${String(row)}`;
   const cells = new Map<string, number[]>();
-  pieces.forEach(({ box }, index) => {
+  boxes.forEach((box, index) => {
     for (
       let column = Math.floor(box.west / pieceIndexCellDegrees);
       column <= Math.floor(box.east / pieceIndexCellDegrees);
@@ -351,15 +349,22 @@ function coveredByOtherPiece(
       }
     }
   });
-  return (point, own) => {
-    const candidates =
-      cells.get(
-        cellKey(
-          Math.floor(point[0] / pieceIndexCellDegrees),
-          Math.floor(point[1] / pieceIndexCellDegrees),
-        ),
-      ) ?? [];
-    return candidates.some((index) => {
+  return (point) =>
+    cells.get(
+      cellKey(
+        Math.floor(point[0] / pieceIndexCellDegrees),
+        Math.floor(point[1] / pieceIndexCellDegrees),
+      ),
+    ) ?? [];
+}
+
+/** Whether a piece other than `own` strictly contains `point`, boundaries excluded. */
+function coveredByOtherPiece(
+  pieces: readonly ZonePiece[],
+): (point: TrackCoordinate, own: number) => boolean {
+  const candidatesAt = boxIndex(pieces.map((piece) => piece.box));
+  return (point, own) =>
+    candidatesAt(point).some((index) => {
       const piece = pieces[index];
       return (
         index !== own &&
@@ -370,7 +375,6 @@ function coveredByOtherPiece(
         })
       );
     });
-  };
 }
 
 /**
@@ -606,12 +610,21 @@ export function isNearBorder(
   return false;
 }
 
-/** The distinct zone countries the samples enter, in order of first entry. */
-export function borderZoneCountriesEntered(
+export interface BorderZoneCrossings {
+  /** Distinct zone countries the samples enter, in order of first entry. */
+  readonly entered: readonly (string | null)[];
+  /**
+   * Where the samples pass from outside every zone into one; a track starting inside a
+   * zone enters at its start.
+   */
+  readonly entries: readonly TrackCoordinate[];
+}
+
+export function borderZoneCrossings(
   samples: readonly TrackCoordinate[],
   zones: BorderZoneCollection,
-): readonly (string | null)[] {
-  const candidates = zones.features.flatMap(({ geometry, properties }) =>
+): BorderZoneCrossings {
+  const areas = zones.features.flatMap(({ geometry, properties }) =>
     geometry.type === 'Polygon'
       ? [
           {
@@ -622,12 +635,26 @@ export function borderZoneCountriesEntered(
         ]
       : [],
   );
+  const candidatesAt = boxIndex(areas.map((area) => area.box));
   const entered = new Set<string | null>();
+  const entries: TrackCoordinate[] = [];
+  let wasInside = false;
   for (const sample of samples) {
-    for (const { geometry, country, box } of candidates) {
-      if (entered.has(country) || !boxContains(box, sample)) continue;
-      if (booleanPointInPolygon([sample[0], sample[1]], geometry)) entered.add(country);
+    let inside = false;
+    for (const index of candidatesAt(sample)) {
+      const area = areas[index];
+      if (
+        area === undefined ||
+        !boxContains(area.box, sample) ||
+        !booleanPointInPolygon([sample[0], sample[1]], area.geometry)
+      ) {
+        continue;
+      }
+      inside = true;
+      entered.add(area.country);
     }
+    if (inside && !wasInside) entries.push(sample);
+    wasInside = inside;
   }
-  return [...entered];
+  return { entered: [...entered], entries };
 }

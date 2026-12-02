@@ -10,6 +10,7 @@ import {
   encodeBoundaryTile,
 } from '@test/helpers/vectorTileFixtures';
 import {
+  act,
   screen,
   within,
   userEvent,
@@ -21,6 +22,8 @@ import {
   setServices,
   setupWorkspaceShellTest,
   renderWorkspaceShell,
+  FakeMapFacade,
+  MapWorkspace,
 } from '@test/helpers/workspaceShellTestSupport';
 import { mswServer } from '@test/setup/mswServer';
 
@@ -81,7 +84,7 @@ function lastTrackZones(
 describe('WorkspaceShell border zones', () => {
   setupWorkspaceShellTest();
 
-  it('warns about the zones an imported track enters and draws them on the map', async () => {
+  it('warns about the zones an imported track enters, marks the entries, and reveals the alert from the map', async () => {
     mswServer.use(
       http.get(tileJsonUrl, () =>
         HttpResponse.json({
@@ -111,7 +114,10 @@ describe('WorkspaceShell border zones', () => {
     const setBorderZones = vi.spyOn(mapLayers, 'setBorderZones');
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
-    const { container } = renderWorkspaceShell();
+    const facade = new FakeMapFacade();
+    const { container } = renderWorkspaceShell(
+      <MapWorkspace facade={facade} mapCanvas={<div>Border zone map</div>} />,
+    );
     await user.click(screen.getByRole('tab', { name: 'Tracks' }));
     const input = container.querySelector<HTMLInputElement>('input[type="file"]');
     if (input === null) throw new Error('The track file input is missing.');
@@ -130,7 +136,30 @@ describe('WorkspaceShell border zones', () => {
         'The track enters a border zone: Georgia and Armenia',
       ),
     ).toBeVisible();
-    expect(lastTrackZones(setBorderZones)?.features.length).toBeGreaterThan(0);
+    const zones = lastTrackZones(setBorderZones);
+    expect(zones?.features.some(({ geometry }) => geometry.type === 'Polygon')).toBe(
+      true,
+    );
+    // The track starts inside Georgia's zone, so its one entry is the start.
+    expect(
+      zones?.features.flatMap(({ geometry }) =>
+        geometry.type === 'Point' ? [geometry.coordinates] : [],
+      ),
+    ).toEqual([[44.25, 42.04]]);
+
+    await user.click(screen.getByRole('tab', { name: 'Layers' }));
+    act(() => {
+      facade.emitBorderZoneEntryClick();
+    });
+    expect(screen.getByRole('tab', { name: 'Tracks' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      await within(
+        await screen.findByRole('complementary', { name: 'Track details' }),
+      ).findByText('The track enters a border zone: Georgia and Armenia'),
+    ).toBeVisible();
 
     await user.upload(
       input,

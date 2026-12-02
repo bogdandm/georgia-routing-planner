@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import {
-  borderZoneCountriesEntered,
+  borderZoneCrossings,
   borderZoneProximityMeters,
   buildBorderZones,
   densifyTrack,
@@ -89,9 +89,22 @@ export function useTrackBorderZones(
             controller.signal,
           );
           const zones = buildBorderZones(fine, settings);
+          const { entered, entries } = borderZoneCrossings(samples, zones);
+          // Entry points ride in the zone collection: the map marks them with a
+          // warning triangle that reveals the entry alert.
           settle(
-            { status: 'near', entered: borderZoneCountriesEntered(samples, zones) },
-            zones,
+            { status: 'near', entered },
+            {
+              type: 'FeatureCollection',
+              features: [
+                ...zones.features,
+                ...entries.map((coordinate) => ({
+                  type: 'Feature' as const,
+                  geometry: { type: 'Point' as const, coordinates: [...coordinate] },
+                  properties: { country: null },
+                })),
+              ],
+            },
           );
         } catch {
           if (controller.signal.aborted) return;

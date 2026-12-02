@@ -69,6 +69,7 @@ import type { SavedMarker } from '@/domain/markers/savedMarker';
 import type { TrackMarker } from '@/domain/tracks/localTrack';
 import { createBasemapImage } from '@/presentation/map/basemapSymbols';
 import {
+  basemapImageIds,
   borderZoneLayerIds,
   importedTrackEndpointImageIds,
   importedTrackLayerIds,
@@ -5205,7 +5206,7 @@ export class MapLibreLayerController {
     ];
     try {
       if (features.length === 0) {
-        for (const layerId of [borderZoneLayerIds.edge, borderZoneLayerIds.fill]) {
+        for (const layerId of Object.values(borderZoneLayerIds)) {
           if (map.getLayer(layerId) !== undefined) map.removeLayer(layerId);
         }
         if (map.getSource(mapSourceIds.borderZones) !== undefined) {
@@ -5237,7 +5238,7 @@ export class MapLibreLayerController {
             filter: ['==', ['geometry-type'], 'Polygon'],
             paint: {
               'fill-color': mapVisualPalette.borderZone.color,
-              'fill-layer-opacity': 0.08,
+              'fill-layer-opacity': 0.04,
             },
           },
           beforeLayerId,
@@ -5254,11 +5255,25 @@ export class MapLibreLayerController {
               'line-color': mapVisualPalette.borderZone.color,
               'line-width': 1.5,
               'line-dasharray': [4, 3],
-              'line-layer-opacity': 0.2,
+              'line-layer-opacity': 0.5,
             },
           },
           beforeLayerId,
         );
+      }
+      // Entry triangles draw above tracks and labels so the warning stays visible.
+      if (map.getLayer(borderZoneLayerIds.entries) === undefined) {
+        map.addLayer({
+          id: borderZoneLayerIds.entries,
+          type: 'symbol',
+          source: mapSourceIds.borderZones,
+          filter: ['==', ['geometry-type'], 'Point'],
+          layout: {
+            'icon-image': basemapImageIds.borderZoneEntry,
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          },
+        });
       }
     } catch {
       this.logger.log({ level: 'warn', name: 'map.border-zones.render-failed' });

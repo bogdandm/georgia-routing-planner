@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  borderZoneCountriesEntered,
+  borderZoneCrossings,
   buildBorderZones,
   densifyTrack,
   isNearBorder,
@@ -35,7 +35,7 @@ function entered(
   lines: readonly BorderLine[] = [eastwardLine],
   zoneSettings: BorderZoneSettings = settings,
 ): readonly (string | null)[] {
-  return borderZoneCountriesEntered(samples, buildBorderZones(lines, zoneSettings));
+  return borderZoneCrossings(samples, buildBorderZones(lines, zoneSettings)).entered;
 }
 
 describe('border zones', () => {
@@ -67,6 +67,31 @@ describe('border zones', () => {
       50,
     );
     expect(entered(track)).toEqual(['GEO', 'ARM']);
+  });
+
+  it('marks each passage into the zones, including a start inside one', () => {
+    const zones = buildBorderZones([eastwardLine], settings);
+    // North of Georgia's zone, into it, back out, and in again.
+    const inAndOut = densifyTrack(
+      [
+        [
+          [44.2, 42.06],
+          [44.2, 42.03],
+          [44.3, 42.06],
+          [44.3, 42.03],
+        ],
+      ],
+      50,
+    );
+    const { entries } = borderZoneCrossings(inAndOut, zones);
+    expect(entries).toHaveLength(2);
+    for (const [, latitude] of entries) {
+      expect(latitude).toBeCloseTo(42.045, 2);
+    }
+
+    expect(borderZoneCrossings([[44.25, 42.04]], zones).entries).toEqual([
+      [44.25, 42.04],
+    ]);
   });
 
   it('draws no zone for a country set to 0 km', () => {

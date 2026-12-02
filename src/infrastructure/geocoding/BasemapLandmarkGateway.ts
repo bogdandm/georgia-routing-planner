@@ -1,7 +1,6 @@
 import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile';
 import type { KyInstance } from 'ky';
 import Pbf from 'pbf';
-import { z } from 'zod';
 
 import type { IdGenerator } from '@/application/ports/IdGenerator';
 import {
@@ -14,16 +13,12 @@ import {
   geodesicDistanceMeters,
 } from '@/domain/tracks/trackCalculations';
 import { translatePlaceSearchFailure } from '@/infrastructure/geocoding/NominatimPlaceSearchGateway';
+import { fetchVectorTileTemplate } from '@/infrastructure/http/fetchVectorTileTemplate';
 
 /** OpenMapTiles puts hiking and historic POIs only into z14 tiles. */
 const landmarkZoom = 14;
 const landmarkRadiusMeters = 2_000;
 const webMercatorMaximumLatitude = 85.051_128_78;
-
-const tileJsonSchema = z.looseObject({
-  tiles: z.array(z.string()).min(1),
-  maxzoom: z.number().int(),
-});
 
 type FeatureProperties = VectorTileFeature['properties'];
 
@@ -267,31 +262,23 @@ export class BasemapLandmarkGateway {
 
   private async tileTemplate(signal: AbortSignal): Promise<string> {
     if (this.#tileTemplate !== null) return this.#tileTemplate;
-    const tileJson = tileJsonSchema.parse(
-      await this.httpClient
-        .get(this.tileJsonUrl, {
-          context: { operationId: this.idGenerator.generate() },
-          signal,
-          timeout: this.requestTimeoutMs,
-        })
-        .json<unknown>(),
+    const template = await fetchVectorTileTemplate(
+      this.httpClient,
+      this.tileJsonUrl,
+      landmarkZoom,
+      {
+        signal,
+        timeoutMs: this.requestTimeoutMs,
+        operationId: this.idGenerator.generate(),
+      },
     );
-    const template = tileJson.tiles.find(
-      (candidate) =>
-        candidate.includes('{z}') &&
-        candidate.includes('{x}') &&
-        candidate.includes('{y}'),
-    );
-    if (tileJson.maxzoom < landmarkZoom || template === undefined) {
+    if (template === null) {
       throw new PlaceSearchFailure(
         'invalid-response',
         'The basemap TileJSON has no z14 vector tiles.',
       );
     }
-    this.#tileTemplate = new URL(template, this.tileJsonUrl)
-      .toString()
-      .replaceAll('%7B', '{')
-      .replaceAll('%7D', '}');
-    return this.#tileTemplate;
+    this.#tileTemplate = template;
+    return template;
   }
 }

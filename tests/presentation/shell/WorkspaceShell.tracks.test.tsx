@@ -1510,8 +1510,9 @@ describe('WorkspaceShell', () => {
     await user.upload(input, gpxFile('Unmount.gpx'));
     expect(await screen.findByRole('heading', { name: 'New track' })).toBeVisible();
     expect(
-      within(screen.getByRole('complementary', { name: 'Track details' })).getByText(
-        'Preparing elevation…',
+      within(screen.getByRole('complementary', { name: 'Track details' })).getByRole(
+        'progressbar',
+        { name: 'Preparing elevation' },
       ),
     ).toBeVisible();
     rendered.unmount();

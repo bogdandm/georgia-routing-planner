@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -395,6 +396,7 @@ export function MapWorkspace({
     satelliteCatalogGateway,
     idGenerator,
     terrainSampler,
+    trailRouter,
   } = useRuntimeServices();
   const satelliteMode = useSatelliteMode();
   const mosaicActive = satelliteMode === 'mosaic';
@@ -517,6 +519,7 @@ export function MapWorkspace({
     (state) => state.sunShadow.enabled && state.visibility['terrain-relief'],
   );
   const tracksWorkspace = useOptionalTracksWorkspace();
+  const canPlanRoute = trailRouter !== null && tracksWorkspace !== null;
   const markersWorkspace = useOptionalMarkersWorkspace();
   const activeTab = useUiStore((state) => state.activeTab);
   const markerWeatherCardsShown =
@@ -1648,6 +1651,8 @@ export function MapWorkspace({
       cancelWeatherPointSelection();
       return;
     }
+    // The left-click point popup and the right-click menu never show together.
+    facade.closePointInspection();
     setContextMenu({
       mouseX: event.originalEvent.clientX,
       mouseY: event.originalEvent.clientY,
@@ -1734,6 +1739,11 @@ export function MapWorkspace({
           coordinate,
           facade.getNearestPoi(coordinate)?.name ?? undefined,
         );
+        return;
+      case 'plan-route':
+        openWorkspaceTab('tracks');
+        // Asks before replacing unsaved work and closes the phone workspace itself.
+        tracksWorkspace?.startRoutePlan([coordinate.longitude, coordinate.latitude]);
         return;
       case 'search-satellite':
         requestSatelliteSearch(coordinate);
@@ -2437,12 +2447,38 @@ export function MapWorkspace({
             ? undefined
             : { top: contextMenu.mouseY, left: contextMenu.mouseX }
         }
+        slotProps={{
+          // The open menu's layer covers the map. A second right click is passed to the
+          // element under it, so the map opens a new menu at that point instead of the
+          // browser showing its own menu over this one.
+          root: {
+            onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) => {
+              event.preventDefault();
+              closeContextMenu();
+              const layer = event.currentTarget;
+              const target = document
+                .elementsFromPoint(event.clientX, event.clientY)
+                .find((element) => !layer.contains(element));
+              target?.dispatchEvent(
+                // eslint-disable-next-line lingui/no-unlocalized-strings -- DOM event type.
+                new MouseEvent('contextmenu', {
+                  bubbles: true,
+                  cancelable: true,
+                  button: 2,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                }),
+              );
+            },
+          },
+        }}
       >
         {contextMenu === null ? null : (
           <MapPointActionList
             coordinate={contextMenu.coordinate}
             getCamera={() => facade.getCamera()}
             touch={false}
+            canPlanRoute={canPlanRoute}
             onSelect={(action) => {
               closeContextMenu();
               runPointAction(action, contextMenu.coordinate);
@@ -2505,6 +2541,7 @@ export function MapWorkspace({
                   coordinate={sheetInspection.coordinate}
                   getCamera={() => facade.getCamera()}
                   touch
+                  canPlanRoute={canPlanRoute}
                   onSelect={(action) => {
                     runPointAction(action, sheetInspection.coordinate);
                     // Unmounting waits for the Slide exit (a timer even at 0 ms), so a

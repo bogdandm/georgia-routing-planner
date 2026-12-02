@@ -17,6 +17,10 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import type { TrackElevationPreparationProgress } from '@/application/tracks/prepareImportedTrack';
 
+import {
+  GeneratedTrackName,
+  type TrackNamingState,
+} from '@/presentation/tracks/GeneratedTrackName';
 import { ShortcutTooltipTitle } from '@/presentation/KeyboardShortcutKeys';
 import {
   canSaveTrackPath,
@@ -30,6 +34,8 @@ import { formatPercent } from '@/presentation/formatPercent';
 
 interface RoutePlanControlsProps {
   readonly draft: RoutePlanDraft;
+  /** Place-name lookup for the current route; null until the plan has one. */
+  readonly naming: TrackNamingState | null;
   readonly elevationProgress?: TrackElevationPreparationProgress | null;
   readonly onClear: () => void;
   readonly onDiscard: () => void;
@@ -271,6 +277,7 @@ export function RoutePlanStatus({
 
 export function RoutePlanControls({
   draft,
+  naming,
   elevationProgress = null,
   onClear,
   onDiscard,
@@ -293,6 +300,7 @@ export function RoutePlanControls({
         }}
         slotProps={{ htmlInput: { maxLength: 200 } }}
       />
+      <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
       {presetControl}
       <RoutePlanStatus draft={draft} elevationProgress={elevationProgress} />
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>

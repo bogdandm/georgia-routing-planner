@@ -99,6 +99,7 @@ import {
 import {
   suggestTrackName,
   type TrackNameLookupFailure,
+  type TrackNameSuggestion,
 } from '@/application/tracks/suggestTrackName';
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import {
@@ -269,7 +270,13 @@ import {
   type RoutePlanDraft,
   type TrackPath,
   type TrackPathDraft,
+  type TrackPathElevation,
+  type TrackPathGeometry,
 } from '@/presentation/tracks/trackPathEditor';
+import {
+  GeneratedTrackName,
+  type TrackNamingState,
+} from '@/presentation/tracks/GeneratedTrackName';
 import {
   TrackPointsSection,
   type TrackPointsAnchorView,
@@ -606,11 +613,12 @@ interface TracksWorkspaceValue {
   readonly toggleMultiTrackMode: () => Promise<void>;
   readonly toggleMultiTrackSelection: (summary: LocalTrackSummary) => Promise<void>;
   readonly clearRoutePlan: () => void;
+  /** Place-name lookup of the open route plan; null before it has a route. */
+  readonly routePlanNaming: TrackNamingState | null;
   readonly importState: 'idle' | 'preparing';
   readonly recalculationState: 'idle' | 'recalculating';
   readonly query: string;
   readonly summaries: readonly LocalTrackSummary[];
-  readonly applyGeneratedName: () => void;
   readonly closeActive: () => Promise<boolean>;
   readonly deleteSaved: (summary: LocalTrackSummary) => Promise<void>;
   readonly discardPreview: () => void;
@@ -629,7 +637,8 @@ interface TracksWorkspaceValue {
   /** Downloads the open saved or shared track as GPX; false when unavailable. */
   readonly downloadActiveTrackGpx: () => boolean;
   readonly refocusActiveTrack: () => void;
-  readonly startRoutePlan: () => void;
+  /** Opens a new route plan, starting at `start` when given (the map point menu). */
+  readonly startRoutePlan: (start?: TrackCoordinate) => void;
   readonly setActiveName: (name: string) => void;
   readonly setQuery: (query: string) => void;
   readonly renameActive: () => Promise<boolean>;
@@ -697,6 +706,37 @@ interface ImportErrorNotice {
 type LocalTrackSummaryBuilder = {
   -readonly [Key in keyof LocalTrackSummary]: LocalTrackSummary[Key];
 };
+
+/** Copies the place-name provenance a saved track keeps; lookup failures are not kept. */
+function assignTrackNameProvenance(
+  summary: LocalTrackSummaryBuilder,
+  suggestion: TrackNameSuggestion,
+): void {
+  if (suggestion.generatedName !== undefined) {
+    summary.generatedName = suggestion.generatedName;
+  }
+  if (suggestion.middleAnchorKind !== undefined) {
+    summary.middleAnchorKind = suggestion.middleAnchorKind;
+  }
+  if (suggestion.startPoi !== undefined) summary.startPoi = suggestion.startPoi;
+  if (suggestion.middlePoi !== undefined) summary.middlePoi = suggestion.middlePoi;
+  if (suggestion.endPoi !== undefined) summary.endPoi = suggestion.endPoi;
+}
+
+/** Place-name lookup for one settled state of a route plan. */
+interface RoutePlanNaming extends TrackNameSuggestion, TrackNamingState {
+  readonly planId: string;
+  /** Points the lookup describes; every route edit replaces this object. */
+  readonly source: TrackPathElevation | TrackPathGeometry;
+}
+
+/** Shown while a route plan's places are looked up or its route is still changing. */
+const PENDING_TRACK_NAMING: TrackNamingState = { namingStatus: 'loading' };
+/** No place name can be looked up: no place-name service, or a failed import. */
+const UNAVAILABLE_TRACK_NAMING: TrackNamingState = { namingStatus: 'unavailable' };
+/** Shown while an import's elevation is prepared; its places are looked up next. */
+const PREPARING_TRACK_NAMING: TrackNamingState = { namingStatus: 'preparing' };
+
 type LocalTrackContentBuilder = {
   -readonly [Key in keyof LocalTrackContent]: LocalTrackContent[Key];
 };
@@ -718,40 +758,6 @@ function initialTrackName(file: File, parsed: ParsedGpx, fallbackName: string): 
   }
   const filenameStem = file.name.replace(/\.(gpx|fit|kml)$/iu, '').trim();
   return filenameStem.length > 0 ? filenameStem : fallbackName;
-}
-
-const lookupFailureMessages: Readonly<
-  Record<
-    TrackNameLookupFailure['lookup'],
-    Readonly<Record<TrackNameLookupFailure['reason'], MessageDescriptor>>
-  >
-> = {
-  landmark: {
-    'rate-limited': msg`Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again.`,
-    timeout: msg`Nearby landmark lookup timed out.`,
-    provider: msg`Nearby landmark lookup failed because the provider is overloaded.`,
-    network: msg`Nearby landmark lookup could not reach the provider.`,
-    'invalid-response': msg`Nearby landmark lookup received an unsupported provider response.`,
-    unknown: msg`Nearby landmark lookup failed.`,
-  },
-  settlement: {
-    'rate-limited': msg`Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again.`,
-    timeout: msg`Settlement lookup timed out.`,
-    provider: msg`Settlement lookup failed because the provider is overloaded.`,
-    network: msg`Settlement lookup could not reach the provider.`,
-    'invalid-response': msg`Settlement lookup received an unsupported provider response.`,
-    unknown: msg`Settlement lookup failed.`,
-  },
-};
-
-/** Explains why a generated name is missing or may be incomplete. */
-function lookupFailureText(
-  i18n: I18n,
-  failures: readonly TrackNameLookupFailure[],
-): string {
-  return failures
-    .map(({ lookup, reason }) => i18n._(lookupFailureMessages[lookup][reason]))
-    .join(' ');
 }
 
 /** Returns DEM-calculated elevation, rejecting preparations that produced none. */
@@ -921,6 +927,27 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
   } | null>(null);
   const [trackMarkerDraft, setTrackMarkerDraft] =
     useState<TrackMarkerEditorDraft | null>(null);
+  const [routePlanNaming, setRoutePlanNaming] = useState<RoutePlanNaming | null>(null);
+  const routePlanId = active?.kind === 'route-plan' ? active.id : null;
+  // The points Save would store once routing and elevation settle; Save keeps them.
+  const routePlanNamingSource =
+    active?.kind === 'route-plan' &&
+    (active.status === 'elevation-ready' ||
+      active.status === 'elevation-failed' ||
+      active.status === 'saving')
+      ? (active.elevation ?? active.geometry)
+      : null;
+  const routePlanNamingView: TrackNamingState | null =
+    active?.kind !== 'route-plan' ||
+    active.path.anchors.length < 2 ||
+    active.status === 'route-ready'
+      ? null
+      : trackNamingPlaces === null
+        ? UNAVAILABLE_TRACK_NAMING
+        : routePlanNaming?.planId === active.id &&
+            routePlanNaming.source === routePlanNamingSource
+          ? routePlanNaming
+          : PENDING_TRACK_NAMING;
   useEffect(() => {
     const command = markerCreationCommand;
     if (command?.target.kind !== 'track-marker') return;
@@ -2033,39 +2060,43 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     ],
   );
 
-  const startRoutePlan = useCallback(() => {
-    if (routePlanSaveInProgress.current) return;
-    if (trailRouter === null) return;
-    const replacingUnsavedTrack =
-      active?.kind === 'preview' ||
-      (active?.kind === 'route-plan' && active.path.anchors.length > 0) ||
-      (active?.kind === 'saved' && (active.edit?.history.length ?? 0) > 0);
-    if (
-      replacingUnsavedTrack &&
-      !window.confirm(t`Discard the current unsaved track and start a new route?`)
-    ) {
-      return;
-    }
-    setMultiTrackMode(false);
-    setMultiTrackSelections([]);
-    multiTrackSelectionRequests.current.clear();
-    initiallyRestoredTrackId.current = null;
-    namingAbort.current?.abort();
-    preparationAbort.current?.abort();
-    recalculationAbort.current?.abort();
-    routePlanRequestAbort.current?.abort();
-    routePlanElevationAbort.current?.abort();
-    /* eslint-disable lingui/no-unlocalized-strings -- State tokens and track ID prefix. */
-    setRecalculationState('idle');
-    setElevationProgress(null);
-    setImportState('idle');
-    importGeneration.current += 1;
-    const draftId = `local:${idGenerator.generate()}`;
-    /* eslint-enable lingui/no-unlocalized-strings */
-    setActive(createRoutePlanDraft(draftId, t`New route`));
-    setError(null);
-    setMobileWorkspaceOpen(false);
-  }, [active, idGenerator, setMobileWorkspaceOpen, t, trailRouter]);
+  const startRoutePlan = useCallback(
+    (start?: TrackCoordinate) => {
+      if (routePlanSaveInProgress.current) return;
+      if (trailRouter === null) return;
+      const replacingUnsavedTrack =
+        active?.kind === 'preview' ||
+        (active?.kind === 'route-plan' && active.path.anchors.length > 0) ||
+        (active?.kind === 'saved' && (active.edit?.history.length ?? 0) > 0);
+      if (
+        replacingUnsavedTrack &&
+        !window.confirm(t`Discard the current unsaved track and start a new route?`)
+      ) {
+        return;
+      }
+      setMultiTrackMode(false);
+      setMultiTrackSelections([]);
+      multiTrackSelectionRequests.current.clear();
+      initiallyRestoredTrackId.current = null;
+      namingAbort.current?.abort();
+      preparationAbort.current?.abort();
+      recalculationAbort.current?.abort();
+      routePlanRequestAbort.current?.abort();
+      routePlanElevationAbort.current?.abort();
+      /* eslint-disable lingui/no-unlocalized-strings -- State tokens and track ID prefix. */
+      setRecalculationState('idle');
+      setElevationProgress(null);
+      setImportState('idle');
+      importGeneration.current += 1;
+      const draftId = `local:${idGenerator.generate()}`;
+      /* eslint-enable lingui/no-unlocalized-strings */
+      const draft = createRoutePlanDraft(draftId, t`New route`);
+      setActive(start === undefined ? draft : placeTrackPathPoint(draft, start));
+      setError(null);
+      setMobileWorkspaceOpen(false);
+    },
+    [active, idGenerator, setMobileWorkspaceOpen, t, trailRouter],
+  );
 
   /** Applies `update` to the open point editor, if it still belongs to `owner`. */
   const updateActivePath = useCallback(
@@ -2144,6 +2175,46 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
         }
       });
   }, [activePath, activePathOwner, elevationProvider, updateActivePath]);
+
+  // Each settled route is named again; an edit aborts the lookup for the old route,
+  // and the pane shows the lookup as pending until a result matches the route.
+  useEffect(() => {
+    const source = routePlanNamingSource;
+    if (routePlanId === null || source === null || trackNamingPlaces === null) return;
+    const controller = new AbortController();
+    void suggestTrackName({
+      segments:
+        'trackPoints' in source
+          ? source.trackPoints.map((points) => ({ points }))
+          : source.segments,
+      places: trackNamingPlaces,
+      logger,
+      lookedUpAt: clock.now().toISOString(),
+      signal: controller.signal,
+    }).then(
+      (suggestion) => {
+        if (controller.signal.aborted) return;
+        setRoutePlanNaming({
+          ...suggestion,
+          planId: routePlanId,
+          source,
+          namingStatus: 'ready',
+        });
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        logger.log({ level: 'warn', name: 'local-track.naming.failed' });
+        setRoutePlanNaming({
+          planId: routePlanId,
+          source,
+          namingStatus: 'unavailable',
+        });
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [clock, logger, routePlanId, routePlanNamingSource, trackNamingPlaces]);
 
   useEffect(() => {
     const owner = activePathOwner;
@@ -2309,7 +2380,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
         unsavedTrackTimeline?.trackId === planId
           ? adjustedTrackRouteTiming(unsavedTrackTimeline.settings)
           : null;
-      const summary: LocalTrackSummary = {
+      const summary: LocalTrackSummaryBuilder = {
         schemaVersion: LOCAL_TRACK_SCHEMA_VERSION,
         id: planId,
         ...normalizedName,
@@ -2336,6 +2407,13 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
         },
         warnings: [],
       };
+      if (
+        routePlanNaming?.planId === planId &&
+        routePlanNaming.source === routePlanNamingSource &&
+        routePlanNaming.namingStatus === 'ready'
+      ) {
+        assignTrackNameProvenance(summary, routePlanNaming);
+      }
       await database.saveLocalTrack(summary, content);
       void userData.trackSaved(summary.id);
       if (generation !== importGeneration.current) return;
@@ -2371,6 +2449,8 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     unsavedTrackTimeline,
     database,
     reloadSummaries,
+    routePlanNaming,
+    routePlanNamingSource,
     saveLatestOpenedTrackId,
     trackContentHasher,
     userData,
@@ -2442,14 +2522,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       if (!promoteCalculatedElevation && active.calculatedMetrics !== null) {
         summary.calculatedMetrics = active.calculatedMetrics;
       }
-      if (active.generatedName !== undefined)
-        summary.generatedName = active.generatedName;
-      if (active.middleAnchorKind !== undefined) {
-        summary.middleAnchorKind = active.middleAnchorKind;
-      }
-      if (active.startPoi !== undefined) summary.startPoi = active.startPoi;
-      if (active.middlePoi !== undefined) summary.middlePoi = active.middlePoi;
-      if (active.endPoi !== undefined) summary.endPoi = active.endPoi;
+      assignTrackNameProvenance(summary, active);
       if (unsavedTrackTimeline?.trackId === previewId) {
         const { settings } = unsavedTrackTimeline;
         const routeTiming = adjustedTrackRouteTiming(
@@ -3315,16 +3388,6 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     [active, database, reloadSummaries, saveLatestOpenedTrackId, userData],
   );
 
-  const applyGeneratedName = useCallback(() => {
-    setActive((current) =>
-      current?.kind === 'preview' &&
-      current.preparationStatus === 'ready' &&
-      current.generatedName !== undefined
-        ? { ...current, name: current.generatedName }
-        : current,
-    );
-  }, []);
-
   const filteredSummaries = useMemo(() => {
     // eslint-disable-next-line lingui/no-unlocalized-strings -- BCP 47 locale token.
     const normalizedQuery = query.trim().toLocaleLowerCase('en');
@@ -4038,7 +4101,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       multiTrackSelectionStats,
       query,
       summaries,
-      applyGeneratedName,
+      routePlanNaming: routePlanNamingView,
       closeActive,
       createReversedTrack,
       deleteSaved,
@@ -4084,7 +4147,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       cancelTrackEdit,
       saveTrackEdit,
       activeStatsMetrics,
-      applyGeneratedName,
+      routePlanNamingView,
       elevationProgress,
       closeActive,
       clearRoutePlan,
@@ -6325,7 +6388,7 @@ export function TrackDetailsPane({
     activeTimingRoute,
     activePresetEstimates,
     activeTrackLighting,
-    applyGeneratedName,
+    routePlanNaming,
     closeActive,
     clearRoutePlan,
     createReversedTrack,
@@ -6959,6 +7022,7 @@ export function TrackDetailsPane({
           {active.kind === 'route-plan' ? (
             <RoutePlanControls
               draft={active}
+              naming={routePlanNaming}
               elevationProgress={elevationProgress}
               onClear={clearRoutePlan}
               onDiscard={discardRoutePlan}
@@ -6999,61 +7063,19 @@ export function TrackDetailsPane({
                 }}
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
-              {active.preparationStatus === 'preparing' ? (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CircularProgress aria-label={t`Preparing elevation`} size={18} />
-                  <Typography variant="body2">
-                    <Trans>Preparing elevation…</Trans>
-                  </Typography>
-                </Stack>
-              ) : active.preparationStatus === 'failed' ? (
+              <GeneratedTrackName
+                naming={
+                  active.preparationStatus === 'preparing'
+                    ? PREPARING_TRACK_NAMING
+                    : active.preparationStatus === 'failed'
+                      ? UNAVAILABLE_TRACK_NAMING
+                      : active
+                }
+                onApply={setActiveName}
+              />
+              {active.preparationStatus === 'failed' ? (
                 <Alert severity="warning">{i18n._(active.preparationError)}</Alert>
-              ) : active.namingStatus === 'loading' ? (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CircularProgress
-                    aria-label={t`Looking up representative places`}
-                    size={18}
-                  />
-                  <Typography variant="body2">
-                    <Trans>Looking up representative places…</Trans>
-                  </Typography>
-                </Stack>
-              ) : active.generatedName === undefined ? (
-                active.lookupFailures === undefined ? (
-                  <Typography variant="body2" color="text.secondary">
-                    <Trans>No generated name is available. Saving is unaffected.</Trans>
-                  </Typography>
-                ) : (
-                  <Alert severity="warning">
-                    <Trans>No generated name is available. Saving is unaffected.</Trans>{' '}
-                    {lookupFailureText(i18n, active.lookupFailures)}
-                  </Alert>
-                )
-              ) : (
-                <Stack spacing={2}>
-                  <Button
-                    size="small"
-                    variant="text"
-                    aria-label={t`Apply place name`}
-                    onClick={applyGeneratedName}
-                    sx={{ alignSelf: 'center' }}
-                  >
-                    <Trans>↑ Apply place name ↑</Trans>
-                  </Button>
-                  <TextField
-                    size="small"
-                    label={t`English place name`}
-                    value={active.generatedName}
-                    slotProps={{ input: { readOnly: true } }}
-                  />
-                  {active.lookupFailures === undefined ? null : (
-                    <Alert severity="warning">
-                      <Trans>The name may be incomplete.</Trans>{' '}
-                      {lookupFailureText(i18n, active.lookupFailures)}
-                    </Alert>
-                  )}
-                </Stack>
-              )}
+              ) : null}
               {active.preparationStatus === 'ready' &&
               active.komootElevationChoicePending ? (
                 <KomootElevationQuestion
@@ -7175,7 +7197,9 @@ export function TrackDetailsPane({
               {summaryExpanded ? (
                 <Box
                   id={summaryDetailsId}
-                  sx={{ minHeight: 56, pt: 1, display: 'flex', alignItems: 'center' }}
+                  // Two stat rows (20 px each, 12 px apart) below the 8 px padding, so
+                  // gain and loss arriving with the elevation never move the sections.
+                  sx={{ minHeight: 60, pt: 1, display: 'flex', alignItems: 'center' }}
                 >
                   {metrics === null ? (
                     <Typography variant="body2" color="text.secondary">

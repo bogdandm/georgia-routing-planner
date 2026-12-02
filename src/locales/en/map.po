@@ -213,10 +213,10 @@ msgstr "Copy map link"
 msgid "Copy weather map link"
 msgstr "Copy weather map link"
 
-#. js-lingui-id: Shcont
+#. js-lingui-id: xCBfsE
 #: src/presentation/map/MapPointInspectorContent.tsx
-msgid "Create marker here"
-msgstr "Create marker here"
+msgid "Create marker"
+msgstr "Create marker"
 
 #. js-lingui-id: _j3RtS
 #: src/presentation/map/MapWorkspace.tsx
@@ -448,11 +448,6 @@ msgstr "Open a track to record its video."
 msgid "Open image comparison"
 msgstr "Open image comparison"
 
-#. js-lingui-id: TZf1Q9
-#: src/presentation/map/MapPointInspectorContent.tsx
-msgid "Open in Wikiloc"
-msgstr "Open in Wikiloc"
-
 #. js-lingui-id: 6plAyV
 #: src/presentation/map/MapPointInspectorContent.tsx
 msgid "Open meteoblue.com"
@@ -477,6 +472,11 @@ msgstr "OSM overlay"
 #: src/presentation/map/SatelliteCompareMaps.tsx
 msgid "Pick image date"
 msgstr "Pick image date"
+
+#. js-lingui-id: P7wp80
+#: src/presentation/map/MapPointInspectorContent.tsx
+msgid "Plan route"
+msgstr "Plan route"
 
 #. js-lingui-id: bmT7Do
 #: src/presentation/map/SunShadowControl.tsx
@@ -528,10 +528,10 @@ msgstr "Reset section"
 msgid "Satellite layer"
 msgstr "Satellite layer"
 
-#. js-lingui-id: -dYCED
+#. js-lingui-id: SYcFf1
 #: src/presentation/map/MapPointInspectorContent.tsx
-msgid "Search satellite scenes here"
-msgstr "Search satellite scenes here"
+msgid "Search satellite scenes"
+msgstr "Search satellite scenes"
 
 #. js-lingui-id: ae6vjJ
 #: src/presentation/map/MapShareDialog.tsx

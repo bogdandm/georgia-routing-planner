@@ -31,6 +31,7 @@ function callbacks() {
     onSave: vi.fn(),
     onUndo: vi.fn(),
     presetControl: null,
+    naming: null,
   };
 }
 

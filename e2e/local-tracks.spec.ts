@@ -765,12 +765,12 @@ test('imports, retains, reopens, renames, and deletes a local GPX track', async 
   await expect(page.getByRole('heading', { name: 'New track' })).toBeVisible();
   const trackDetails = page.getByRole('complementary', { name: 'Track details' });
   const trackName = trackDetails.getByLabel('Track name');
-  const applyPlaceName = page.getByRole('button', { name: 'Apply place name' });
+  const applyPlaceName = page.getByRole('button', { name: 'Apply generated name' });
   const englishPlaceName = page.getByLabel('English place name');
   const saveTrack = page.getByRole('button', { name: 'Save', exact: true });
   await expect(trackName).toHaveValue('Mon 13 Jul 2026');
   await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
-  await expect(applyPlaceName).toHaveText('↑ Apply place name ↑');
+  await expect(applyPlaceName).toHaveText('↑ Apply generated name ↑');
   await expect(englishPlaceName).toHaveValue('Stepantsminda');
   const trackNameBox = await trackName.boundingBox();
   const applyPlaceNameBox = await applyPlaceName.boundingBox();

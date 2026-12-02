@@ -666,7 +666,9 @@ export function WorkspaceSidebar({
                   size="small"
                   variant="contained"
                   startIcon={<AltRouteOutlinedIcon />}
-                  onClick={startRoutePlan}
+                  onClick={() => {
+                    startRoutePlan();
+                  }}
                 >
                   <Trans>Plan route</Trans>
                 </Button>

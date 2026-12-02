@@ -161,10 +161,10 @@ msgstr "{value} и круче"
 msgid "{warningCount, plural, one {Imported with # validation warning} other {Imported with # validation warnings}}"
 msgstr "{warningCount, plural, one {Импортировано с # предупреждением проверки} few {Импортировано с # предупреждениями проверки} many {Импортировано с # предупреждениями проверки} other {Импортировано с # предупреждениями проверки}}"
 
-#. js-lingui-id: BEi0CZ
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "↑ Apply place name ↑"
-msgstr "↑ Применить название места ↑"
+#. js-lingui-id: 3brKs1
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "↑ Apply generated name ↑"
+msgstr "↑ Применить сгенерированное название ↑"
 
 #. js-lingui-id: C6vDEv
 #: src/presentation/tracks/HikingTimePresetSelect.tsx
@@ -284,10 +284,10 @@ msgstr "В темноте"
 msgid "Along the route"
 msgstr "По маршруту"
 
-#. js-lingui-id: wmtKjA
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "Apply place name"
-msgstr "Применить название места"
+#. js-lingui-id: G493qY
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "Apply generated name"
+msgstr "Применить сгенерированное название"
 
 #. js-lingui-id: -zt5fR
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -763,7 +763,7 @@ msgid "Elevation unavailable"
 msgstr "Высота недоступна"
 
 #. js-lingui-id: 7HgnzO
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "English place name"
 msgstr "Название места на английском"
 
@@ -998,12 +998,12 @@ msgid "Longer"
 msgstr "Дольше"
 
 #. js-lingui-id: NJHTJk
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Looking up representative places"
 msgstr "Поиск характерных мест"
 
 #. js-lingui-id: 3uOeA5
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Looking up representative places…"
 msgstr "Поиск характерных мест…"
 
@@ -1084,34 +1084,34 @@ msgid "Name"
 msgstr "По названию"
 
 #. js-lingui-id: geqCyR
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup could not reach the provider."
 msgstr "Не удалось связаться с сервисом поиска ближайших ориентиров."
 
 #. js-lingui-id: 8wNUgZ
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup failed because the provider is overloaded."
 msgstr "Поиск ближайших ориентиров не удался: сервис перегружен."
 
 #. js-lingui-id: dHKmf1
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup failed."
 msgstr "Поиск ближайших ориентиров не удался."
 
 #. js-lingui-id: _7OG2V
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup received an unsupported provider response."
 msgstr "Сервис поиска ближайших ориентиров вернул неподдерживаемый ответ."
 
 #. js-lingui-id: eNjrtb
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Nearby landmark lookup timed out."
 msgstr "Сервис поиска ближайших ориентиров не ответил вовремя."
 
-#. js-lingui-id: e1g1dF
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
-msgstr "Сервис ограничил поиск ближайших ориентиров (HTTP 429); подождите минуту и импортируйте трек снова."
+#. js-lingui-id: LV0znw
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "Nearby landmark lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
+msgstr "Сервис ограничил поиск ближайших ориентиров (HTTP 429); подождите минуту и попробуйте снова."
 
 #. js-lingui-id: A5vcao
 #: src/presentation/tracks/TrackPointsSection.tsx
@@ -1165,7 +1165,7 @@ msgid "No forecast for this date."
 msgstr "Нет прогноза на эту дату."
 
 #. js-lingui-id: xKg-Bl
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "No generated name is available. Saving is unaffected."
 msgstr "Не удалось подобрать название. На сохранение это не влияет."
 
@@ -1173,6 +1173,11 @@ msgstr "Не удалось подобрать название. На сохра
 #: src/presentation/tracks/TrackMarkersSection.tsx
 msgid "No markers for this track."
 msgstr "У этого трека нет меток."
+
+#. js-lingui-id: uFsMtl
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "No place name found"
+msgstr "Название места не найдено"
 
 #. js-lingui-id: dm55Zp
 #: src/presentation/tracks/TrackPointsSection.tsx
@@ -1267,14 +1272,14 @@ msgid "Points ({countLabel})"
 msgstr "Точки ({countLabel})"
 
 #. js-lingui-id: RefI49
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Preparing elevation"
 msgstr "Подготовка высот"
 
 #. js-lingui-id: DsZhgY
 #: src/presentation/tracks/ElevationProfileChart.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 #: src/presentation/tracks/RoutePlanControls.tsx
-#: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Preparing elevation…"
 msgstr "Подготовка высот…"
 
@@ -1491,34 +1496,34 @@ msgid "Separate segment"
 msgstr "Отдельный сегмент"
 
 #. js-lingui-id: qu-1YC
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup could not reach the provider."
 msgstr "Не удалось связаться с сервисом поиска населённых пунктов."
 
 #. js-lingui-id: hOevdc
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup failed because the provider is overloaded."
 msgstr "Поиск населённого пункта не удался: сервис перегружен."
 
 #. js-lingui-id: k5nWY_
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup failed."
 msgstr "Поиск населённого пункта не удался."
 
 #. js-lingui-id: fAOru8
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup received an unsupported provider response."
 msgstr "Сервис поиска населённых пунктов вернул неподдерживаемый ответ."
 
 #. js-lingui-id: oBpZur
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "Settlement lookup timed out."
 msgstr "Сервис поиска населённых пунктов не ответил вовремя."
 
-#. js-lingui-id: KqB3pI
-#: src/presentation/tracks/TracksWorkspace.tsx
-msgid "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and import the track again."
-msgstr "Сервис ограничил поиск населённого пункта (HTTP 429); подождите минуту и импортируйте трек снова."
+#. js-lingui-id: sLUKgQ
+#: src/presentation/tracks/GeneratedTrackName.tsx
+msgid "Settlement lookup was rate-limited by the provider (HTTP 429); wait a minute and try again."
+msgstr "Сервис ограничил поиск населённого пункта (HTTP 429); подождите минуту и попробуйте снова."
 
 #. js-lingui-id: Z8lGw6
 #: src/presentation/tracks/TrackShareTable.tsx
@@ -1748,7 +1753,7 @@ msgid "The marker name contains unsupported characters."
 msgstr "Название метки содержит недопустимые символы."
 
 #. js-lingui-id: njvys6
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/GeneratedTrackName.tsx
 msgid "The name may be incomplete."
 msgstr "Название может быть неполным."
 

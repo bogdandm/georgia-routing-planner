@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  borderZoneCountriesEntered,
+  buildBorderZones,
+  densifyTrack,
+  isNearBorder,
+  type BorderLine,
+  type BorderZoneSettings,
+} from '@/domain/borders/borderZones';
+import { countryName, iso3ToIso2 } from '@/domain/borders/countryCodes';
+import type { TrackCoordinate } from '@/domain/tracks/gpx';
+import { geodesicDistanceMeters } from '@/domain/tracks/trackCalculations';
+
+const settings: BorderZoneSettings = {
+  defaultKilometers: 3,
+  countryKilometers: { GEO: 5, ARM: 1 },
+};
+
+/** Runs east, so its left side is north. */
+const eastwardLine: BorderLine = {
+  coordinates: [
+    [44.0, 42.0],
+    [44.5, 42.0],
+  ],
+  left: 'GEO',
+  right: 'ARM',
+  startIsLineEnd: true,
+  endIsLineEnd: true,
+};
+
+function entered(
+  samples: readonly TrackCoordinate[],
+  lines: readonly BorderLine[] = [eastwardLine],
+  zoneSettings: BorderZoneSettings = settings,
+): readonly (string | null)[] {
+  return borderZoneCountriesEntered(samples, buildBorderZones(lines, zoneSettings));
+}
+
+describe('border zones', () => {
+  it('covers each side to its own country width', () => {
+    expect(entered([[44.25, 42.04]])).toEqual(['GEO']);
+    expect(entered([[44.25, 42.05]])).toEqual([]);
+    expect(entered([[44.25, 41.995]])).toEqual(['ARM']);
+    expect(entered([[44.25, 41.985]])).toEqual([]);
+  });
+
+  it('puts the left country on the left of the vertex order', () => {
+    const reversed: BorderLine = {
+      ...eastwardLine,
+      coordinates: [...eastwardLine.coordinates].reverse(),
+      left: 'ARM',
+      right: 'GEO',
+    };
+    expect(entered([[44.25, 42.04]], [reversed])).toEqual(['GEO']);
+  });
+
+  it('lists the countries a track enters in order of first entry', () => {
+    const track = densifyTrack(
+      [
+        [
+          [44.25, 42.04],
+          [44.25, 41.995],
+        ],
+      ],
+      50,
+    );
+    expect(entered(track)).toEqual(['GEO', 'ARM']);
+  });
+
+  it('draws no zone for a country set to 0 km', () => {
+    const zones = buildBorderZones([eastwardLine], {
+      ...settings,
+      countryKilometers: { GEO: 5, ARM: 0 },
+    });
+    expect(zones.features.some((feature) => feature.properties.country === 'ARM')).toBe(
+      false,
+    );
+  });
+
+  it('uses the default width for an unnamed side', () => {
+    expect(entered([[44.25, 41.98]], [{ ...eastwardLine, right: null }])).toEqual([
+      null,
+    ]);
+  });
+
+  it('fills the convex corner of a turning border', () => {
+    const turningLeft: BorderLine = {
+      coordinates: [
+        [44, 42],
+        [44.1, 42],
+        [44.1, 42.1],
+      ],
+      left: 'ARM',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    expect(entered([[44.1256, 41.9809]], [turningLeft])).toEqual(['GEO']);
+  });
+
+  it('rounds only real line ends, not tile cuts', () => {
+    expect(entered([[44.53, 42.02]])).toEqual(['GEO']);
+    expect(
+      entered([[44.53, 42.02]], [{ ...eastwardLine, endIsLineEnd: false }]),
+    ).toEqual([]);
+  });
+
+  it('finds a track near a border within 15 km or a wider zone', () => {
+    const kilometersNorth = (kilometers: number): TrackCoordinate => [
+      44.25,
+      42 + kilometers / 111.195,
+    ];
+    expect(isNearBorder([kilometersNorth(14)], [eastwardLine], settings)).toBe(true);
+    expect(isNearBorder([kilometersNorth(16)], [eastwardLine], settings)).toBe(false);
+    expect(
+      isNearBorder([kilometersNorth(20)], [eastwardLine], {
+        ...settings,
+        countryKilometers: { GEO: 25 },
+      }),
+    ).toBe(true);
+  });
+
+  it('densifies a track without moving its ends', () => {
+    const samples = densifyTrack(
+      [
+        [
+          [44, 42],
+          [44, 42.009],
+        ],
+      ],
+      50,
+    );
+    expect(samples[0]).toEqual([44, 42]);
+    expect(samples.at(-1)).toEqual([44, 42.009]);
+    for (let index = 1; index < samples.length; index += 1) {
+      const previous = samples[index - 1];
+      const current = samples[index];
+      if (previous === undefined || current === undefined) throw new Error('gap');
+      expect(geodesicDistanceMeters(previous, current)).toBeLessThanOrEqual(50);
+    }
+  });
+});
+
+describe('country names', () => {
+  it('names countries in the interface language', () => {
+    expect(countryName('GEO', 'en')).toBe('Georgia');
+    expect(countryName('GEO', 'ru')).toBe('Грузия');
+    expect(countryName('ZZZ', 'en')).toBe('ZZZ');
+  });
+
+  it('has a name for every known code', () => {
+    for (const [iso3, iso2] of Object.entries(iso3ToIso2)) {
+      const name = countryName(iso3, 'en');
+      expect(name, iso3).not.toBe(iso3);
+      expect(name, iso3).not.toBe(iso2);
+    }
+  });
+});

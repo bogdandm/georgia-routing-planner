@@ -1,0 +1,482 @@
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
+import type { Feature, FeatureCollection, Polygon, Position } from 'geojson';
+
+import type { TrackCoordinate } from '@/domain/tracks/gpx';
+import {
+  EARTH_RADIUS_METERS,
+  geodesicDistanceMeters,
+} from '@/domain/tracks/trackCalculations';
+
+export interface BorderZoneSettings {
+  /** Kilometres for countries without their own entry; 0 draws no zone. */
+  readonly defaultKilometers: number;
+  /** ISO 3166-1 alpha-3 code → kilometres, 0–100. */
+  readonly countryKilometers: Readonly<Record<string, number>>;
+}
+
+export const maximumBorderZoneKilometers = 100;
+
+/** A track this close to a state border gets its zones drawn and checked. */
+export const borderZoneProximityMeters = 15_000;
+
+/*
+ * Built-in permit-zone widths:
+ * - GEO 5 km: Law of Georgia on the State Border, border area up to 5 km —
+ *   https://matsne.gov.ge/en/document/view/31966
+ * - ARM 5 km: Law ЗР-265 (2001) on the State Border, border zone up to 5 km —
+ *   https://www.arlis.am/hy/acts/65131
+ * - KAZ 25 km: Government Decree No. 356 of 16.04.2014 as amended 09.02.2021, item 1 —
+ *   https://adilet.kz/ru/laws/doc-78917
+ * - KGZ 50 km: Government Decree No. 172 of 04.04.2016, items 2–3 —
+ *   https://cis-legislation.com/document.fwx?rgn=84427
+ * - TJK 25 km: Law No. 481 of 01.08.1997 "On the State Border", art. 17 —
+ *   https://base.spinform.ru/show_doc.fwx?rgn=2118
+ * - PAK 16 km: 10-mile foreigner restriction near the China/Afghanistan borders (UK FCDO) —
+ *   https://www.gov.uk/foreign-travel-advice/pakistan/regional-risks
+ * Every other country, including RUS, AZE, TUR, IRN, UZB, TKM, CHN, and AFG, whose laws
+ * give no width in km, uses the 3 km default.
+ */
+export const builtInBorderZoneSettings: BorderZoneSettings = {
+  defaultKilometers: 3,
+  countryKilometers: { GEO: 5, ARM: 5, KAZ: 25, KGZ: 50, TJK: 25, PAK: 16 },
+};
+
+/** A land state border piece; `left`/`right` follow the vertex order with north up. */
+export interface BorderLine {
+  readonly coordinates: readonly TrackCoordinate[];
+  readonly left: string | null;
+  readonly right: string | null;
+  /** False where the piece was cut at a tile edge rather than ending in the data. */
+  readonly startIsLineEnd: boolean;
+  readonly endIsLineEnd: boolean;
+}
+
+export interface BorderZoneProperties {
+  readonly country: string | null;
+}
+
+export type BorderZoneCollection = FeatureCollection<Polygon, BorderZoneProperties>;
+
+const radiansPerDegree = Math.PI / 180;
+const simplificationToleranceMeters = 10;
+const maximumArcStepRadians = 15 * radiansPerDegree;
+
+/** A direction or offset in metres in a local east/north frame. */
+interface Vector {
+  readonly east: number;
+  readonly north: number;
+}
+
+export function borderZoneKilometers(
+  settings: BorderZoneSettings,
+  country: string | null,
+): number {
+  if (country === null) return settings.defaultKilometers;
+  return settings.countryKilometers[country] ?? settings.defaultKilometers;
+}
+
+export function largestBorderZoneKilometers(settings: BorderZoneSettings): number {
+  return Math.max(
+    settings.defaultKilometers,
+    ...Object.values(settings.countryKilometers),
+  );
+}
+
+/** All segments as one ordered sample list with no gap wider than `spacingMeters`. */
+export function densifyTrack(
+  segments: readonly (readonly TrackCoordinate[])[],
+  spacingMeters: number,
+): readonly TrackCoordinate[] {
+  const points = segments.flat();
+  const first = points[0];
+  if (first === undefined) return [];
+  const samples: TrackCoordinate[] = [first];
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    if (start === undefined || end === undefined) continue;
+    const steps = Math.ceil(geodesicDistanceMeters(start, end) / spacingMeters);
+    for (let step = 1; step <= steps; step += 1) {
+      const fraction = step / steps;
+      samples.push(
+        step === steps
+          ? end
+          : [
+              start[0] + (end[0] - start[0]) * fraction,
+              start[1] + (end[1] - start[1]) * fraction,
+            ],
+      );
+    }
+  }
+  return samples;
+}
+
+function segmentTangent(start: TrackCoordinate, end: TrackCoordinate): Vector {
+  const middleLatitude = ((start[1] + end[1]) / 2) * radiansPerDegree;
+  return {
+    east:
+      (end[0] - start[0]) *
+      radiansPerDegree *
+      EARTH_RADIUS_METERS *
+      Math.cos(middleLatitude),
+    north: (end[1] - start[1]) * radiansPerDegree * EARTH_RADIUS_METERS,
+  };
+}
+
+function unitVector(vector: Vector): Vector | null {
+  const length = Math.hypot(vector.east, vector.north);
+  return length === 0
+    ? null
+    : { east: vector.east / length, north: vector.north / length };
+}
+
+function cross(first: Vector, second: Vector): number {
+  return first.east * second.north - first.north * second.east;
+}
+
+function offsetCoordinate(
+  origin: TrackCoordinate,
+  eastMeters: number,
+  northMeters: number,
+): Position {
+  const latitude = origin[1] + northMeters / EARTH_RADIUS_METERS / radiansPerDegree;
+  const longitude =
+    origin[0] +
+    eastMeters /
+      (EARTH_RADIUS_METERS *
+        Math.cos(((origin[1] + latitude) / 2) * radiansPerDegree)) /
+      radiansPerDegree;
+  return [longitude, latitude];
+}
+
+/** Metres east and north of `origin`, measured at `origin`'s latitude. */
+function localOffset(origin: TrackCoordinate, point: TrackCoordinate): Vector {
+  return {
+    east:
+      (point[0] - origin[0]) *
+      radiansPerDegree *
+      EARTH_RADIUS_METERS *
+      Math.cos(origin[1] * radiansPerDegree),
+    north: (point[1] - origin[1]) * radiansPerDegree * EARTH_RADIUS_METERS,
+  };
+}
+
+function distanceToSegmentMeters(start: Vector, end: Vector, point: Vector): number {
+  const east = end.east - start.east;
+  const north = end.north - start.north;
+  const lengthSquared = east * east + north * north;
+  const fraction =
+    lengthSquared === 0
+      ? 0
+      : Math.min(
+          1,
+          Math.max(
+            0,
+            ((point.east - start.east) * east + (point.north - start.north) * north) /
+              lengthSquared,
+          ),
+        );
+  return Math.hypot(
+    point.east - (start.east + east * fraction),
+    point.north - (start.north + north * fraction),
+  );
+}
+
+/** Douglas–Peucker at 10 m, keeping both endpoints and dropping repeated vertices. */
+function simplifyLine(
+  coordinates: readonly TrackCoordinate[],
+): readonly TrackCoordinate[] {
+  const unique = coordinates.filter(
+    (coordinate, index) =>
+      index === 0 ||
+      coordinate[0] !== coordinates[index - 1]?.[0] ||
+      coordinate[1] !== coordinates[index - 1]?.[1],
+  );
+  const origin = unique[0];
+  if (origin === undefined || unique.length < 3) return unique;
+  const local = unique.map((coordinate) => localOffset(origin, coordinate));
+  const keep = new Array<boolean>(unique.length).fill(false);
+  keep[0] = true;
+  keep[unique.length - 1] = true;
+  const ranges: [number, number][] = [[0, unique.length - 1]];
+  for (let range = ranges.pop(); range !== undefined; range = ranges.pop()) {
+    const [first, last] = range;
+    const start = local[first];
+    const end = local[last];
+    if (start === undefined || end === undefined) continue;
+    let farthest = -1;
+    let farthestDistance = simplificationToleranceMeters;
+    for (let index = first + 1; index < last; index += 1) {
+      const point = local[index];
+      if (point === undefined) continue;
+      const distance = distanceToSegmentMeters(start, end, point);
+      if (distance > farthestDistance) {
+        farthest = index;
+        farthestDistance = distance;
+      }
+    }
+    if (farthest === -1) continue;
+    keep[farthest] = true;
+    ranges.push([first, farthest], [farthest, last]);
+  }
+  return unique.filter((_, index) => keep[index]);
+}
+
+/** `[center, arc from `from` to `to` over the smaller angle at `radius`, center]`. */
+function sectorRing(
+  center: TrackCoordinate,
+  from: Vector,
+  to: Vector,
+  radiusMeters: number,
+): Position[] {
+  const startAngle = Math.atan2(from.north, from.east);
+  const sweep = Math.atan2(
+    cross(from, to),
+    from.east * to.east + from.north * to.north,
+  );
+  const steps = Math.max(1, Math.ceil(Math.abs(sweep) / maximumArcStepRadians));
+  const ring: Position[] = [[center[0], center[1]]];
+  for (let step = 0; step <= steps; step += 1) {
+    const angle = startAngle + (sweep * step) / steps;
+    ring.push(
+      offsetCoordinate(
+        center,
+        radiusMeters * Math.cos(angle),
+        radiusMeters * Math.sin(angle),
+      ),
+    );
+  }
+  ring.push([center[0], center[1]]);
+  return ring;
+}
+
+interface LineSegment {
+  readonly start: TrackCoordinate;
+  readonly end: TrackCoordinate;
+  /** Unit direction from `start` to `end`. */
+  readonly tangent: Vector;
+}
+
+function lineSegments(coordinates: readonly TrackCoordinate[]): readonly LineSegment[] {
+  const segments: LineSegment[] = [];
+  for (let index = 1; index < coordinates.length; index += 1) {
+    const start = coordinates[index - 1];
+    const end = coordinates[index];
+    if (start === undefined || end === undefined) continue;
+    const tangent = unitVector(segmentTangent(start, end));
+    if (tangent !== null) segments.push({ start, end, tangent });
+  }
+  return segments;
+}
+
+function zoneFeature(
+  ring: Position[],
+  country: string | null,
+): Feature<Polygon, BorderZoneProperties> {
+  return {
+    type: 'Feature',
+    geometry: { type: 'Polygon', coordinates: [ring] },
+    properties: { country },
+  };
+}
+
+/**
+ * Each side's zone as a buffer on that side only: one quad per segment, a wedge at every
+ * convex vertex, and a quarter-disc at each real line end. Pieces overlap; the map layer
+ * applies its opacity once per layer, so overlaps do not darken.
+ */
+export function buildBorderZones(
+  lines: readonly BorderLine[],
+  settings: BorderZoneSettings,
+): BorderZoneCollection {
+  const features: Feature<Polygon, BorderZoneProperties>[] = [];
+  for (const line of lines) {
+    const segments = lineSegments(simplifyLine(line.coordinates));
+    const firstSegment = segments[0];
+    const lastSegment = segments.at(-1);
+    if (firstSegment === undefined || lastSegment === undefined) continue;
+    for (const side of ['left', 'right'] as const) {
+      const country = line[side];
+      const kilometers = borderZoneKilometers(settings, country);
+      if (kilometers <= 0) continue;
+      const radiusMeters = kilometers * 1_000;
+      const sign = side === 'left' ? 1 : -1;
+      const normal = (tangent: Vector): Vector => ({
+        east: -tangent.north * sign,
+        north: tangent.east * sign,
+      });
+      for (const segment of segments) {
+        const offset = normal(segment.tangent);
+        features.push(
+          zoneFeature(
+            [
+              [segment.start[0], segment.start[1]],
+              [segment.end[0], segment.end[1]],
+              offsetCoordinate(
+                segment.end,
+                offset.east * radiusMeters,
+                offset.north * radiusMeters,
+              ),
+              offsetCoordinate(
+                segment.start,
+                offset.east * radiusMeters,
+                offset.north * radiusMeters,
+              ),
+              [segment.start[0], segment.start[1]],
+            ],
+            country,
+          ),
+        );
+      }
+      for (let index = 1; index < segments.length; index += 1) {
+        const previous = segments[index - 1];
+        const next = segments[index];
+        if (previous === undefined || next === undefined) continue;
+        const turn = cross(previous.tangent, next.tangent);
+        const convex = side === 'left' ? turn < 0 : turn > 0;
+        if (!convex) continue;
+        features.push(
+          zoneFeature(
+            sectorRing(
+              previous.end,
+              normal(previous.tangent),
+              normal(next.tangent),
+              radiusMeters,
+            ),
+            country,
+          ),
+        );
+      }
+      if (line.startIsLineEnd) {
+        const outward = {
+          east: -firstSegment.tangent.east,
+          north: -firstSegment.tangent.north,
+        };
+        features.push(
+          zoneFeature(
+            sectorRing(
+              firstSegment.start,
+              normal(firstSegment.tangent),
+              outward,
+              radiusMeters,
+            ),
+            country,
+          ),
+        );
+      }
+      if (line.endIsLineEnd) {
+        features.push(
+          zoneFeature(
+            sectorRing(
+              lastSegment.end,
+              normal(lastSegment.tangent),
+              lastSegment.tangent,
+              radiusMeters,
+            ),
+            country,
+          ),
+        );
+      }
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+interface LongitudeLatitudeBox {
+  readonly west: number;
+  readonly south: number;
+  readonly east: number;
+  readonly north: number;
+}
+
+function boxOf(coordinates: readonly (readonly number[])[]): LongitudeLatitudeBox {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const [longitude = 0, latitude = 0] of coordinates) {
+    west = Math.min(west, longitude);
+    south = Math.min(south, latitude);
+    east = Math.max(east, longitude);
+    north = Math.max(north, latitude);
+  }
+  return { west, south, east, north };
+}
+
+function boxContains(box: LongitudeLatitudeBox, coordinate: TrackCoordinate): boolean {
+  return (
+    coordinate[0] >= box.west &&
+    coordinate[0] <= box.east &&
+    coordinate[1] >= box.south &&
+    coordinate[1] <= box.north
+  );
+}
+
+/** Whether a sample lies within 15 km, or a wider side's own zone, of some border line. */
+export function isNearBorder(
+  samples: readonly TrackCoordinate[],
+  lines: readonly BorderLine[],
+  settings: BorderZoneSettings,
+): boolean {
+  for (const line of lines) {
+    const thresholdMeters = Math.max(
+      borderZoneProximityMeters,
+      borderZoneKilometers(settings, line.left) * 1_000,
+      borderZoneKilometers(settings, line.right) * 1_000,
+    );
+    const box = boxOf(line.coordinates);
+    const latitudeDelta = thresholdMeters / EARTH_RADIUS_METERS / radiansPerDegree;
+    const widestLatitude = Math.min(
+      89,
+      Math.max(Math.abs(box.south), Math.abs(box.north)) + latitudeDelta,
+    );
+    const longitudeDelta = latitudeDelta / Math.cos(widestLatitude * radiansPerDegree);
+    const expanded = {
+      west: box.west - longitudeDelta,
+      south: box.south - latitudeDelta,
+      east: box.east + longitudeDelta,
+      north: box.north + latitudeDelta,
+    };
+    for (const sample of samples) {
+      if (!boxContains(expanded, sample)) continue;
+      const here = { east: 0, north: 0 };
+      for (let index = 1; index < line.coordinates.length; index += 1) {
+        const start = line.coordinates[index - 1];
+        const end = line.coordinates[index];
+        if (start === undefined || end === undefined) continue;
+        if (
+          distanceToSegmentMeters(
+            localOffset(sample, start),
+            localOffset(sample, end),
+            here,
+          ) <= thresholdMeters
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** The distinct zone countries the samples enter, in order of first entry. */
+export function borderZoneCountriesEntered(
+  samples: readonly TrackCoordinate[],
+  zones: BorderZoneCollection,
+): readonly (string | null)[] {
+  const candidates = zones.features.map((feature) => ({
+    feature,
+    box: boxOf(feature.geometry.coordinates[0] ?? []),
+  }));
+  const entered = new Set<string | null>();
+  for (const sample of samples) {
+    for (const { feature, box } of candidates) {
+      if (entered.has(feature.properties.country) || !boxContains(box, sample))
+        continue;
+      if (booleanPointInPolygon([sample[0], sample[1]], feature)) {
+        entered.add(feature.properties.country);
+      }
+    }
+  }
+  return [...entered];
+}

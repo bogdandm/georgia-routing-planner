@@ -25,6 +25,7 @@ import { HealthCheckService } from '@/diagnostics/snapshots/HealthCheckService';
 import { MapDiagnosticsSnapshotStore } from '@/diagnostics/snapshots/MapDiagnosticsSnapshotStore';
 import { SentinelQueryDiagnosticsStore } from '@/diagnostics/snapshots/SentinelQueryDiagnosticsStore';
 import { createHttpClient } from '@/infrastructure/http/createHttpClient';
+import type { BasemapBorderLineGateway } from '@/infrastructure/map/BasemapBorderLineGateway';
 import { AppDatabase } from '@/infrastructure/persistence/AppDatabase';
 import { EarthSearchSatelliteCatalogGateway } from '@/infrastructure/stac/EarthSearchSatelliteCatalogGateway';
 import { BrowserStorageUsageReader } from '@/infrastructure/runtime/BrowserStorageUsageReader';
@@ -123,6 +124,7 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
 }
 
 interface CreateTestServicesOptions {
+  readonly borderLines?: BasemapBorderLineGateway | null;
   readonly satelliteCatalogGateway?: SatelliteCatalogGateway;
   readonly trackShares?: TrackShareService | null;
   readonly userData?: UserDataService;
@@ -228,6 +230,7 @@ export function createTestServices(
   );
 
   return {
+    borderLines: options.borderLines ?? null,
     buildInfo,
     clock,
     database,

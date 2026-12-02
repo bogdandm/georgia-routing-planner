@@ -177,9 +177,9 @@ On style readiness, style data changes, imagery swaps, preference changes, and 3
 transitions, the layer controller idempotently restores the DEM source, relief shade,
 sun-shadow raster, generated contour source, minor/index lines, and index labels. The
 order is base surface fills, relief/satellite in the selected order, waterways,
-contours, water-body polygons and shorelines, sun shadow, buildings, then OSM
-boundaries, transport, ridges and cliffs, the Sentinel scene footprint, user routes and
-tracks, and finally icons and labels (contour labels included), so relief and shadow
+contours, water-body polygons and shorelines, sun shadow, buildings, border zones, then
+OSM boundaries, transport, ridges and cliffs, the Sentinel scene footprint, user routes
+and tracks, and finally icons and labels (contour labels included), so relief and shadow
 stay visible over opaque land-cover fills while water bodies mask isolines and shadow.
 3D terrain draws consecutive line, fill, raster, and hillshade layers into one draped
 texture per terrain tile, and every icon or label layer between them would add another

@@ -967,6 +967,7 @@ describe('WorkspaceShell', () => {
     const refreshedViewport = {
       bounds: { west: 44.2, south: 42.1, east: 44.8, north: 42.7 },
       center: { longitude: 44.5, latitude: 42.4 },
+      zoom: 8,
     } as const;
     await user.click(screen.getByRole('tab', { name: 'Tracks' }));
     act(() => {

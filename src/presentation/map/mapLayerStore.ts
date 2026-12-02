@@ -204,6 +204,10 @@ export interface MapLayerState {
   readonly importedTrackOpacity: number;
   /** Default for tracks without their own time-marker choice. */
   readonly trackTimeMarkers: boolean;
+  /** Border zones near the active track. */
+  readonly borderZones: boolean;
+  /** Border zones across the viewport from zoom 10; applies only with `borderZones`. */
+  readonly alwaysShowBorderZones: boolean;
   readonly satelliteRenderingMode: SatelliteRenderingMode;
   readonly satelliteRenderingTuning: SatelliteRenderingTuning;
   readonly selectedScene: SatelliteScene | null;
@@ -249,6 +253,8 @@ const initialMapLayerState: MapLayerState = {
   openStreetMapOpacity: 1,
   importedTrackOpacity: 1,
   trackTimeMarkers: true,
+  borderZones: true,
+  alwaysShowBorderZones: false,
   satelliteRenderingMode: defaultSatelliteRenderingMode,
   satelliteRenderingTuning: defaultSatelliteRenderingTuning,
   selectedScene: null,

@@ -66,11 +66,11 @@ panel.
 
 - Owner: `src/presentation/shell`; visual tokens in
   `src/presentation/theme/appColors.ts` and the Material UI theme.
-- Settings is non-modal with `General`, `Hiking time`, and `Storage` tabs. General
-  offers English/Русский language selection, developer diagnostics, and **Komoot
-  elevation on import** (ask, always keep, or always replace with the terrain model).
-  Without an explicit choice, the first English or Russian browser language is used,
-  falling back to English. UI strings use Lingui catalogs in `src/locales`.
+- Settings is non-modal with `General`, `Hiking time`, `Border zones`, and `Storage`
+  tabs. General offers English/Русский language selection, developer diagnostics, and
+  **Komoot elevation on import** (ask, always keep, or always replace with the terrain
+  model). Without an explicit choice, the first English or Russian browser language is
+  used, falling back to English. UI strings use Lingui catalogs in `src/locales`.
 - Hiking time picks the **Default preset** that tracks without their own preset use and
   edits every parameter of a preset: the movement model (the DIN 33466 formula with
   horizontal, ascent, and descent rates, or a pace-by-grade table of knots between which
@@ -86,6 +86,15 @@ panel.
   be saved as a new preset; user presets can be saved, renamed, and deleted (a deleted
   default falls back to Day hike). Presets stay in this browser and travel in data
   archives.
+- Border zones sets the permit-zone width inside each country from its state border:
+  **Other countries, km** for every country without its own row, then one row per listed
+  country with its width and a remove button, an **Add country** search that adds a
+  country at the current default, and **Restore built-in values**. Widths run from 0 to
+  100 km, 0 meaning no zone; invalid text shows an error and changes nothing. Built-ins
+  are Georgia 5, Armenia 5, Kazakhstan 25, Kyrgyzstan 50, Tajikistan 25, and Pakistan 16
+  km, with 3 km for every other country; the legal sources are cited beside them in
+  `src/domain/borders/borderZones.ts`. Widths stay in this browser and travel in data
+  archives; they are not synchronized.
 - Storage shows only browser-supplied measurements: origin usage and quota, IndexedDB,
   Cache Storage, localStorage, residual origin data, and Chromium's optional JavaScript
   heap estimate. Browser HTTP and MapLibre tile caches are not measurable, so no size or
@@ -528,6 +537,23 @@ without changing the forecast's arrival times. It is disabled when map times are
 Tracks without their own visibility choice follow **Time markers** in Layers, on by
 default. Multi-track view labels every selected track with its own stored settings.
 
+#### Border zones
+
+The route plan (pending straight legs included), a track being edited, a saved track,
+and an import or shared-track preview are checked against state border zones; in
+multi-track view nothing is checked. A track that comes within 15 km of a land state
+border, or within the wider zone of a country beside it, gets the zones on both sides of
+that border drawn on the map as a faint red tint with a dashed outer edge while Layers ›
+**Border zones** is on, and a red warning triangle marks each place the track passes
+into a zone (its start, when it starts inside one). When the track enters a zone, a red
+alert at the top of the detail pane says **The track enters a border zone:** followed by
+the countries in the order the track enters them, whatever the Layers choice. Clicking a
+triangle opens the track's details, scrolls to that alert, and makes it flash. A border
+side without a country in the map data uses the default width and is not named. A failed
+check says **Border zones could not be checked.** Disputed and occupation lines are not
+state borders and get no zone. Where a border meanders within a zone width of itself, a
+zone can reach slightly across the line; the drawing and the warning agree there.
+
 #### Track points
 
 Saved tracks end with a collapsed **Points** section after Weather on desktop and
@@ -681,7 +707,10 @@ MapLibre layer IDs; native IDs never reach the UI.
   Protected areas (outline, NR sign while Area patterns is on, and name), and one
   opacity that applies to OSM layers and isolines while a raster is active. It dims each
   line and area layer as a whole, so overlapping features such as road junctions or
-  nested reserves do not darken.
+  nested reserves do not darken. **Border zones** (default on) draws the zones near the
+  active track described under Tracks; its indented **Always show** (default off, usable
+  only while Border zones is on) also draws them across the visible map from zoom 10
+  without a track.
 
 Visibility, opacities, imagery choice, rendering mode, stretch, and terrain preferences
 persist locally. Sentinel scene data is never persisted; imagery starts empty unless a

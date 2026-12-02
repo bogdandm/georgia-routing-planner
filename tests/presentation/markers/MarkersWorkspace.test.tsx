@@ -40,6 +40,7 @@ import { createTestServices } from '@test/helpers/createTestServices';
 const viewport = {
   bounds: { west: 44, south: 41, east: 45, north: 42 },
   center: { longitude: 44.8, latitude: 41.7 },
+  zoom: 8,
 };
 
 let services: ReturnType<typeof createTestServices>;

@@ -445,6 +445,7 @@ export async function saveMultiTrackPair(): Promise<{
 export const testViewport = {
   bounds: { west: 44.1, south: 42.1, east: 44.9, north: 42.9 },
   center: { longitude: 44.5, latitude: 42.5 },
+  zoom: 8,
 } as const;
 
 export const trackSortTestNames = [

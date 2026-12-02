@@ -39,6 +39,11 @@ msgstr "{expandedRadius} of {maximumRadius} kilometres"
 msgid "{loadedSourceCount, number} of {totalSourceCount, number} weather map sources rendered"
 msgstr "{loadedSourceCount, number} of {totalSourceCount, number} weather map sources rendered"
 
+#. js-lingui-id: LWq8k4
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "{name}, km"
+msgstr "{name}, km"
+
 #. js-lingui-id: jmJyIX
 #: src/presentation/shell/MapSearchPlaceholder.tsx
 msgid "{otherResultCount, plural, one {Show # other result} other {Show # other results}}"
@@ -123,6 +128,11 @@ msgstr "Actions for a point"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Add altitude band"
 msgstr "Add altitude band"
+
+#. js-lingui-id: DP1W73
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Add country"
+msgstr "Add country"
 
 #. js-lingui-id: mL5gr3
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
@@ -223,6 +233,16 @@ msgstr "Bay"
 #: src/presentation/shell/MapLegend.tsx
 msgid "Border checkpoint"
 msgstr "Border checkpoint"
+
+#. js-lingui-id: Y8vVIb
+#: src/presentation/shell/SettingsDialog.tsx
+msgid "Border zone settings"
+msgstr "Border zone settings"
+
+#. js-lingui-id: 4xXkhS
+#: src/presentation/shell/SettingsDialog.tsx
+msgid "Border zones"
+msgstr "Border zones"
 
 #. js-lingui-id: IFenxZ
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
@@ -504,6 +524,11 @@ msgstr "Enable developer diagnostics"
 #: src/presentation/shell/SettingsDialog.tsx
 msgid "English"
 msgstr "English"
+
+#. js-lingui-id: -xIIYJ
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Enter 0–100 km."
+msgstr "Enter 0–100 km."
 
 #. js-lingui-id: OSJlm5
 #: src/presentation/shell/MapSearchPlaceholder.tsx
@@ -1067,6 +1092,11 @@ msgstr "Origin quota"
 msgid "Other attraction"
 msgstr "Other attraction"
 
+#. js-lingui-id: NCA-a-
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Other countries, km"
+msgstr "Other countries, km"
+
 #. js-lingui-id: fnY81r
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Other origin storage"
@@ -1233,6 +1263,11 @@ msgstr "Refresh forecast"
 msgid "Refresh marker weather"
 msgstr "Refresh marker weather"
 
+#. js-lingui-id: HLazKQ
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
 #. js-lingui-id: 3Bex_e
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Remove altitude band {row}"
@@ -1282,6 +1317,11 @@ msgstr "Reservoir"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Reset"
 msgstr "Reset"
+
+#. js-lingui-id: Orw6F8
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Restore built-in values"
+msgstr "Restore built-in values"
 
 #. js-lingui-id: 6gRgw8
 #: src/presentation/shell/StorageUsagePanel.tsx
@@ -1927,6 +1967,11 @@ msgstr "Workspace sections"
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "You can drop a GPX, FIT, or KML file anywhere on the page."
 msgstr "You can drop a GPX, FIT, or KML file anywhere on the page."
+
+#. js-lingui-id: uxdlYL
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Zone width inside each country from its state border. Near a planned, viewed, or imported track the map shows the zones, and the track warns when it enters one. 0 km means no zone."
+msgstr "Zone width inside each country from its state border. Near a planned, viewed, or imported track the map shows the zones, and the track warns when it enters one. 0 km means no zone."
 
 #. js-lingui-id: liG8e7
 #: src/presentation/shell/HelpScreen.tsx

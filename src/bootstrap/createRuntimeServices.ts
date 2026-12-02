@@ -44,6 +44,7 @@ import { SentinelQueryDiagnosticsStore } from '@/diagnostics/snapshots/SentinelQ
 import { createHttpClient } from '@/infrastructure/http/createHttpClient';
 import { RasterDemElevationProvider } from '@/infrastructure/elevation/RasterDemElevationProvider';
 import { BasemapLandmarkGateway } from '@/infrastructure/geocoding/BasemapLandmarkGateway';
+import { BasemapBorderLineGateway } from '@/infrastructure/map/BasemapBorderLineGateway';
 import { NominatimPlaceSearchGateway } from '@/infrastructure/geocoding/NominatimPlaceSearchGateway';
 import { BrowserTrailRouter } from '@/infrastructure/routing/BrowserTrailRouter';
 import { AppDatabase } from '@/infrastructure/persistence/AppDatabase';
@@ -65,6 +66,8 @@ import { SupabaseUserDataService } from '@/infrastructure/user/SupabaseUserDataS
 /** The complete dependency bundle injected once at the React composition boundary. */
 export interface RuntimeServices {
   readonly buildInfo: BuildInfo;
+  /** State border lines from the basemap; null without a valid map configuration. */
+  readonly borderLines: BasemapBorderLineGateway | null;
   readonly clock: Clock;
   readonly database: AppDatabase;
   readonly diagnostics: DiagnosticsService;
@@ -299,6 +302,16 @@ export function createRuntimeServices(): RuntimeServices {
           idGenerator,
         )
       : null;
+  const borderLines =
+    mapProviderConfiguration.status === 'valid'
+      ? new BasemapBorderLineGateway(
+          httpClient,
+          mapProviderConfiguration.value.vector.tileJsonUrl,
+          mapProviderConfiguration.value.vector.sourceLayers.boundaries,
+          mapProviderConfiguration.value.policy.requestTimeoutMs,
+          idGenerator,
+        )
+      : null;
   const trackNamingPlaces: TrackNamingPlaces | null =
     placeGateway === null || basemapLandmarks === null
       ? null
@@ -358,6 +371,7 @@ export function createRuntimeServices(): RuntimeServices {
   });
 
   return {
+    borderLines,
     buildInfo,
     clock,
     database,

@@ -39,10 +39,20 @@ msgstr "{offsetLabel} от заката"
 msgid "{size} px"
 msgstr "{size} пикс."
 
+#. js-lingui-id: Kvq0io
+#: src/presentation/layers/LayersPanel.tsx
+msgid "A faint red tint with a dashed edge inside state borders near a planned, viewed, or imported track. Widths are in Settings."
+msgstr "Бледно-красная заливка с пунктирной границей у государственных границ рядом с планируемым, открытым или импортируемым треком. Ширина задаётся в настройках."
+
 #. js-lingui-id: bXom1Q
 #: src/presentation/layers/LayersPanel.tsx
 msgid "All weather fields use the same metadata-selected forecast frame."
 msgstr "Все погодные слои показаны на одно время прогноза."
+
+#. js-lingui-id: Smf5OQ
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Always show"
+msgstr "Показывать всегда"
 
 #. js-lingui-id: IVtOJv
 #: src/presentation/layers/LayersPanel.tsx
@@ -83,6 +93,11 @@ msgstr "Аэроснимки Bing"
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Bing aerial tiles for the current map view."
 msgstr "Аэроснимки Bing для видимой области карты."
+
+#. js-lingui-id: 4xXkhS
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Border zones"
+msgstr "Пограничные зоны"
 
 #. js-lingui-id: LMAtzm
 #: src/presentation/layers/LayersPanel.tsx
@@ -515,3 +530,8 @@ msgstr "Карта погоды"
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Weather temporarily hides terrain and restores this setting when disabled."
 msgstr "Погода временно скрывает рельеф и восстанавливает эту настройку после отключения."
+
+#. js-lingui-id: 2iJGtd
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Zones across the map from zoom 10, even without a nearby track."
+msgstr "Зоны по всей карте начиная с масштаба 10, даже без трека рядом."

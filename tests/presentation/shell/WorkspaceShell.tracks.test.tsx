@@ -201,6 +201,7 @@ describe('WorkspaceShell', () => {
     services.mapViewport.update({
       bounds: { west: 44.7, south: 41.6, east: 45.9, north: 41.8 },
       center: { longitude: 44.8, latitude: 41.7 },
+      zoom: 8,
     });
     const user = userEvent.setup();
     renderWorkspaceShell();
@@ -595,6 +596,7 @@ describe('WorkspaceShell', () => {
       services.mapViewport.update({
         bounds: { west: 44.7, south: 41.6, east: 45.9, north: 41.8 },
         center: { longitude: 44.8, latitude: 41.7 },
+        zoom: 8,
       });
     });
     await waitFor(() => {
@@ -605,6 +607,7 @@ describe('WorkspaceShell', () => {
       services.mapViewport.update({
         bounds: { west: 44.7, south: 41.6, east: 45.9, north: 41.8 },
         center: { longitude: 45.8, latitude: 41.7 },
+        zoom: 8,
       });
     });
     await waitFor(() => {

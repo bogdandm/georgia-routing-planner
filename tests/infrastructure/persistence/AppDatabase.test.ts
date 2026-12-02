@@ -5,6 +5,7 @@ import {
   defaultTrackRouteTiming,
   defaultTrackWeatherTimelineSettings,
 } from '@/application/weather/TrackWeatherForecast';
+import { builtInBorderZoneSettings } from '@/domain/borders/borderZones';
 import {
   DIN_HIKING_TIME_PRESET_ID,
   builtInHikingTimePresets,
@@ -399,6 +400,26 @@ describe('AppDatabase', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('loads the built-in border zone widths until saved and repairs invalid ones', async () => {
+    await expect(database.loadBorderZoneSettings()).resolves.toEqual(
+      builtInBorderZoneSettings,
+    );
+
+    const custom = { defaultKilometers: 2, countryKilometers: { GEO: 7 } };
+    await database.saveBorderZoneSettings(custom);
+    await expect(database.loadBorderZoneSettings()).resolves.toEqual(custom);
+
+    await database.settings.put({
+      key: 'map.border-zones',
+      value: { defaultKilometers: -1 },
+      updatedAt: '2026-08-08T10:00:00.000Z',
+    });
+    await expect(database.loadBorderZoneSettings()).resolves.toEqual(
+      builtInBorderZoneSettings,
+    );
+    await expect(database.settings.get('map.border-zones')).resolves.toBeUndefined();
+  });
+
   it('persists at most 21 unique recently used marker icons and repairs invalid data', async () => {
     await expect(database.loadRecentMarkerIconKeys()).resolves.toEqual([]);
 
@@ -611,6 +632,8 @@ describe('AppDatabase', () => {
       },
       naturalFeaturePatternsIn3d: true,
       trackTimeMarkers: false,
+      borderZones: false,
+      alwaysShowBorderZones: true,
       openStreetMapOpacity: 0.65,
       importedTrackOpacity: 0.7,
       weatherMapOpacity: 0.8,
@@ -714,6 +737,8 @@ describe('AppDatabase', () => {
       },
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: true,
+      borderZones: true,
+      alwaysShowBorderZones: false,
       importedTrackOpacity: 1,
       weatherMapOpacity: 1,
       satelliteRenderingMode: 'auto',

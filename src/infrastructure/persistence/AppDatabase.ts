@@ -25,6 +25,11 @@ import {
   type TrackWeatherPreferences,
 } from '@/application/weather/TrackWeatherForecast';
 import {
+  builtInBorderZoneSettings,
+  maximumBorderZoneKilometers,
+  type BorderZoneSettings,
+} from '@/domain/borders/borderZones';
+import {
   MAXIMUM_CUSTOM_HIKING_TIME_PRESETS,
   MAXIMUM_HIKING_ALTITUDE_BANDS,
   MAXIMUM_HIKING_PACE_KNOTS,
@@ -785,6 +790,17 @@ const mapSharePreferencesSchema: z.ZodType<MapSharePreferences> = z
   })
   .strict();
 
+const borderZoneSettingsKey = 'map.border-zones';
+const borderZoneSettingsSchema: z.ZodType<BorderZoneSettings> = z
+  .object({
+    defaultKilometers: z.number().min(0).max(maximumBorderZoneKilometers),
+    countryKilometers: z.record(
+      z.string().regex(/^[A-Z]{3}$/),
+      z.number().min(0).max(maximumBorderZoneKilometers),
+    ),
+  })
+  .strict();
+
 const mapCameraKey = 'map.camera';
 
 interface PersistedMapView {
@@ -849,6 +865,8 @@ const mapLayerPreferencesSchema = z
       .strict(),
     naturalFeaturePatternsIn3d: z.boolean().default(false),
     trackTimeMarkers: z.boolean().default(true),
+    borderZones: z.boolean().default(true),
+    alwaysShowBorderZones: z.boolean().default(false),
     openStreetMapOpacity: z.number().min(0).max(1).default(1),
     importedTrackOpacity: z.number().min(0).max(1).default(1),
     weatherMapOpacity: z.number().min(0).max(1).default(defaultWeatherMapOpacity),
@@ -941,6 +959,8 @@ const defaultMapLayerPreferences: PersistedMapLayerPreferences = {
   },
   naturalFeaturePatternsIn3d: false,
   trackTimeMarkers: true,
+  borderZones: true,
+  alwaysShowBorderZones: false,
   openStreetMapOpacity: 1,
   importedTrackOpacity: 1,
   weatherMapOpacity: defaultWeatherMapOpacity,
@@ -996,6 +1016,7 @@ const archivedSettingValidators = new Map<string, (value: unknown) => boolean>([
     hikingTimePresetsKey,
     (value) => hikingTimePresetSettingsSchema.safeParse(value).success,
   ],
+  [borderZoneSettingsKey, (value) => borderZoneSettingsSchema.safeParse(value).success],
 ]);
 
 /** Both records come from the same schema parse, so their key order matches. */
@@ -4649,6 +4670,30 @@ export class AppDatabase
     await this.settings.put({
       key: mapSharePreferencesKey,
       value: mapSharePreferencesSchema.parse(value),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  public async loadBorderZoneSettings(): Promise<BorderZoneSettings> {
+    const record = await this.settings.get(borderZoneSettingsKey);
+    if (record === undefined) return builtInBorderZoneSettings;
+
+    const parsed = borderZoneSettingsSchema.safeParse(record.value);
+    if (parsed.success) return parsed.data;
+
+    await this.settings.delete(borderZoneSettingsKey);
+    this.logger.log({
+      level: 'warn',
+      name: 'storage.settings.repaired',
+      data: { reason: 'schema-invalid' },
+    });
+    return builtInBorderZoneSettings;
+  }
+
+  public async saveBorderZoneSettings(value: BorderZoneSettings): Promise<void> {
+    await this.settings.put({
+      key: borderZoneSettingsKey,
+      value: borderZoneSettingsSchema.parse(value),
       updatedAt: new Date().toISOString(),
     });
   }

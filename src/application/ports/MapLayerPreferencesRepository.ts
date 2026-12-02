@@ -101,6 +101,10 @@ export interface PersistedMapLayerPreferences {
   readonly naturalFeaturePatternsIn3d: boolean;
   /** Clock times on timed track lines for every track without its own choice. */
   readonly trackTimeMarkers: boolean;
+  /** Border zones near the active track. */
+  readonly borderZones: boolean;
+  /** Border zones across the viewport from zoom 10, without a nearby track. */
+  readonly alwaysShowBorderZones: boolean;
   readonly openStreetMapOpacity: number;
   readonly importedTrackOpacity: number;
   readonly weatherMapOpacity: number;

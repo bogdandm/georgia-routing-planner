@@ -249,7 +249,13 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
     startRoutePlan,
     editActivePath,
     undoPathEdit,
+    borderZoneWarningReveals,
   } = useTracksWorkspace();
+  // A map border-zone triangle asks for the entry alert; on smartphones that also needs
+  // the collapsed details expanded, adjusted while rendering like the reset below.
+  const [seenBorderZoneWarningReveals, setSeenBorderZoneWarningReveals] = useState(
+    borderZoneWarningReveals,
+  );
   const { loadState: markersLoadState } = useMarkersWorkspace();
   const satelliteMode = useSatelliteMode();
   const { toggleMosaicMode } = useSatelliteMosaic();
@@ -397,6 +403,17 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
     reload();
     return unsubscribe;
   }, [database, logger, userData]);
+
+  useEffect(
+    () =>
+      useUiStore.subscribe((state, previous) => {
+        if (state.borderZoneSettings === previous.borderZoneSettings) return;
+        database.saveBorderZoneSettings(state.borderZoneSettings).catch(() => {
+          logger.log({ level: 'warn', name: 'storage.settings.save-failed' });
+        });
+      }),
+    [database, logger],
+  );
 
   const handleSectionChange = useCallback(
     (section: WorkspaceTab) => {
@@ -666,6 +683,10 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
     setMobileTrackDetailsExpanded(true);
     setMobileWorkspaceOpen(true);
   };
+  if (seenBorderZoneWarningReveals !== borderZoneWarningReveals) {
+    setSeenBorderZoneWarningReveals(borderZoneWarningReveals);
+    if (smartphoneViewport && activeTrack !== null) setMobileTrackDetailsExpanded(true);
+  }
   const auxiliaryOverlay = smartphoneViewport || auxiliaryOverlayViewport;
   const trackDetailsExist = multiTrackMode
     ? multiTrackSelections.length > 0

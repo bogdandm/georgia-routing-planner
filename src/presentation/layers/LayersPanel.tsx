@@ -423,6 +423,8 @@ export function LayersPanel() {
         openStreetMapOpacity: layerState.openStreetMapOpacity,
         importedTrackOpacity: layerState.importedTrackOpacity,
         trackTimeMarkers: layerState.trackTimeMarkers,
+        borderZones: layerState.borderZones,
+        alwaysShowBorderZones: layerState.alwaysShowBorderZones,
         layerProblem: layerState.layerProblem,
       };
     }),
@@ -907,6 +909,58 @@ export function LayersPanel() {
                     </Box>
                   );
                 })}
+                {group.id === 'openstreetmap' ? (
+                  <Box>
+                    <FormControlLabel
+                      sx={{ m: 0 }}
+                      slotProps={{ typography: { variant: 'body2' } }}
+                      disabled={mapLayers === null}
+                      control={
+                        <Checkbox
+                          size="small"
+                          sx={{ p: 0, mr: 1 }}
+                          checked={state.borderZones}
+                          onChange={(event) => {
+                            mapLayers?.setBorderZonesEnabled(event.target.checked);
+                          }}
+                        />
+                      }
+                      label={t`Border zones`}
+                    />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: 'block', pl: 3.5, mt: 0.5 }}
+                    >
+                      {t`A faint red tint with a dashed edge inside state borders near a planned, viewed, or imported track. Widths are in Settings.`}
+                    </Typography>
+                    <Box sx={{ pl: 3.5, mt: 1 }}>
+                      <FormControlLabel
+                        sx={{ m: 0 }}
+                        slotProps={{ typography: { variant: 'body2' } }}
+                        disabled={mapLayers === null || !state.borderZones}
+                        control={
+                          <Checkbox
+                            size="small"
+                            sx={{ p: 0, mr: 1 }}
+                            checked={state.alwaysShowBorderZones}
+                            onChange={(event) => {
+                              mapLayers?.setAlwaysShowBorderZones(event.target.checked);
+                            }}
+                          />
+                        }
+                        label={t`Always show`}
+                      />
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ display: 'block', pl: 3.5, mt: 0.5 }}
+                      >
+                        {t`Zones across the map from zoom 10, even without a nearby track.`}
+                      </Typography>
+                    </Box>
+                  </Box>
+                ) : null}
                 {group.id === 'imported-tracks' ? (
                   <Box>
                     <FormControlLabel

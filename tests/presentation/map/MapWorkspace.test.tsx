@@ -1112,6 +1112,7 @@ describe('MapWorkspace', () => {
       facade.viewportSnapshot = {
         bounds: { west: 44, south: 42, east: 45, north: 43 },
         center: { longitude: 44.5, latitude: 42.5 },
+        zoom: 8,
       };
       facade.setSnapshot({ lifecycle: 'ready' });
     });
@@ -2472,6 +2473,7 @@ describe('MapWorkspace', () => {
     facade.viewportSnapshot = {
       bounds: { west: 44.6, south: 41.6, east: 45, north: 41.8 },
       center: { longitude: 44.8, latitude: 41.7 },
+      zoom: 8,
     };
 
     renderWithI18n(
@@ -2539,6 +2541,7 @@ describe('MapWorkspace', () => {
     facade.viewportSnapshot = {
       bounds: { west: 41, south: 41, east: 46, north: 43 },
       center: { longitude: 43.5, latitude: 42 },
+      zoom: 8,
     };
     const cardNames = () =>
       screen
@@ -2560,11 +2563,13 @@ describe('MapWorkspace', () => {
     const tbilisiView = {
       bounds: { west: 44.6, south: 41.6, east: 45, north: 41.8 },
       center: { longitude: 44.8, latitude: 41.7 },
+      zoom: 8,
     };
     // A view over Batumi in the next world copy east, as MapLibre reports it.
     const wrappedBatumiView = {
       bounds: { west: 401.5, south: 41.55, east: 401.8, north: 41.75 },
       center: { longitude: 401.65, latitude: 41.65 },
+      zoom: 8,
     };
 
     // Margin summit is east of the view but within half its width.

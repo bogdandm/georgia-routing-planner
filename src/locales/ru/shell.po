@@ -39,6 +39,11 @@ msgstr "{expandedRadius} из {maximumRadius} километров"
 msgid "{loadedSourceCount, number} of {totalSourceCount, number} weather map sources rendered"
 msgstr "Отрисовано источников карты погоды: {loadedSourceCount, number} из {totalSourceCount, number}"
 
+#. js-lingui-id: LWq8k4
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "{name}, km"
+msgstr "{name}, км"
+
 #. js-lingui-id: jmJyIX
 #: src/presentation/shell/MapSearchPlaceholder.tsx
 msgid "{otherResultCount, plural, one {Show # other result} other {Show # other results}}"
@@ -123,6 +128,11 @@ msgstr "Действия для точки"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Add altitude band"
 msgstr "Добавить высотный диапазон"
+
+#. js-lingui-id: DP1W73
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Add country"
+msgstr "Добавить страну"
 
 #. js-lingui-id: mL5gr3
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
@@ -223,6 +233,16 @@ msgstr "Залив"
 #: src/presentation/shell/MapLegend.tsx
 msgid "Border checkpoint"
 msgstr "Пограничный пункт пропуска"
+
+#. js-lingui-id: Y8vVIb
+#: src/presentation/shell/SettingsDialog.tsx
+msgid "Border zone settings"
+msgstr "Настройки пограничных зон"
+
+#. js-lingui-id: 4xXkhS
+#: src/presentation/shell/SettingsDialog.tsx
+msgid "Border zones"
+msgstr "Пограничные зоны"
 
 #. js-lingui-id: IFenxZ
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
@@ -504,6 +524,11 @@ msgstr "Включить диагностику для разработчико�
 #: src/presentation/shell/SettingsDialog.tsx
 msgid "English"
 msgstr "English"
+
+#. js-lingui-id: -xIIYJ
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Enter 0–100 km."
+msgstr "Введите от 0 до 100 км."
 
 #. js-lingui-id: OSJlm5
 #: src/presentation/shell/MapSearchPlaceholder.tsx
@@ -1067,6 +1092,11 @@ msgstr "Квота хранилища сайта"
 msgid "Other attraction"
 msgstr "Прочая достопримечательность"
 
+#. js-lingui-id: NCA-a-
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Other countries, km"
+msgstr "Остальные страны, км"
+
 #. js-lingui-id: fnY81r
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Other origin storage"
@@ -1233,6 +1263,11 @@ msgstr "Обновить прогноз"
 msgid "Refresh marker weather"
 msgstr "Обновить погоду для меток"
 
+#. js-lingui-id: HLazKQ
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Remove {name}"
+msgstr "Удалить {name}"
+
 #. js-lingui-id: 3Bex_e
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Remove altitude band {row}"
@@ -1282,6 +1317,11 @@ msgstr "Водохранилище"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Reset"
 msgstr "Сбросить"
+
+#. js-lingui-id: Orw6F8
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Restore built-in values"
+msgstr "Вернуть встроенные значения"
 
 #. js-lingui-id: 6gRgw8
 #: src/presentation/shell/StorageUsagePanel.tsx
@@ -1927,6 +1967,11 @@ msgstr "Разделы рабочей области"
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "You can drop a GPX, FIT, or KML file anywhere on the page."
 msgstr "Файл GPX, FIT или KML можно перетащить в любое место страницы."
+
+#. js-lingui-id: uxdlYL
+#: src/presentation/shell/BorderZoneSettingsPanel.tsx
+msgid "Zone width inside each country from its state border. Near a planned, viewed, or imported track the map shows the zones, and the track warns when it enters one. 0 km means no zone."
+msgstr "Ширина зоны внутри каждой страны от её государственной границы. Рядом с планируемым, открытым или импортируемым треком карта показывает зоны, а трек предупреждает о заходе в зону. 0 км — зоны нет."
 
 #. js-lingui-id: liG8e7
 #: src/presentation/shell/HelpScreen.tsx

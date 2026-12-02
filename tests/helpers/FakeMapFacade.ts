@@ -94,6 +94,7 @@ export class FakeMapFacade implements MapFacade {
       longitude: defaultGeorgiaCamera.longitude,
       latitude: defaultGeorgiaCamera.latitude,
     },
+    zoom: 8,
   };
 
   public subscribe(listener: () => void): () => void {

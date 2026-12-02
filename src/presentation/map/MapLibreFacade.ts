@@ -546,6 +546,7 @@ export class MapLibreFacade implements MapFacade {
         north: bounds.getNorth(),
       },
       center: { longitude: center.lng, latitude: center.lat },
+      zoom: map.getZoom(),
     };
   }
 

@@ -397,6 +397,7 @@ describe('MapLibreFacade', () => {
         viewport: {
           bounds: { west: 44.2, south: 41.4, east: 45.4, north: 42.2 },
           center: { longitude: 44.8, latitude: 41.7 },
+          zoom: 8,
         },
       },
       { phase: 'moving' },
@@ -405,6 +406,7 @@ describe('MapLibreFacade', () => {
         viewport: {
           bounds: { west: 44.2, south: 41.4, east: 45.4, north: 42.2 },
           center: { longitude: 44.8, latitude: 41.7 },
+          zoom: 8,
         },
       },
     ]);
@@ -445,6 +447,7 @@ describe('MapLibreFacade', () => {
     expect(facade.getViewportSnapshot()).toEqual({
       bounds: { west: 44.2, south: 41.4, east: 45.4, north: 42.2 },
       center: { longitude: 44.8, latitude: 41.7 },
+      zoom: 8,
     });
 
     facade.destroy();

@@ -19,8 +19,10 @@ import {
   isSentinelDirectFallbackError,
   MapLibreLayerController,
 } from '@/presentation/map/MapLibreLayerController';
+import type { BorderZoneCollection } from '@/domain/borders/borderZones';
 import {
   basemapImageIds,
+  borderZoneLayerIds,
   importedTrackEndpointImageIds,
   importedTrackLayerIds,
   importedTrackTimeLabelImageId,
@@ -2414,6 +2416,76 @@ describe('MapLibreLayerController', () => {
     controller.setRouteSearchTrace(null);
     expect(map.sources.has(mapSourceIds.routeSearch)).toBe(false);
     expect(map.layers.has(routeSearchLayerIds.arcs)).toBe(false);
+  });
+
+  it('draws track and viewport border zones as one striped fill below borders and tracks', async () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    controller.setImportedTrackGeometry([
+      [
+        [
+          [44, 42],
+          [44.1, 42.1],
+        ],
+      ],
+    ]);
+    const zones = (country: string, count: number): BorderZoneCollection => ({
+      type: 'FeatureCollection',
+      features: Array.from({ length: count }, () => ({
+        type: 'Feature' as const,
+        properties: { country },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [
+            [
+              [44, 42],
+              [44.1, 42],
+              [44.1, 42.1],
+              [44, 42],
+            ],
+          ],
+        },
+      })),
+    });
+
+    controller.setBorderZones('track', zones('GEO', 2));
+    controller.setBorderZones('viewport', zones('ARM', 1));
+
+    expect(map.sources.get(mapSourceIds.borderZones)).toHaveProperty(
+      'data.features.length',
+      3,
+    );
+    expect(map.layers.get(borderZoneLayerIds.fill)).toMatchObject({
+      type: 'fill',
+      paint: { 'fill-pattern': basemapImageIds.borderZonePattern },
+    });
+    const layerOrder = map.getLayersOrder();
+    const zoneIndex = layerOrder.indexOf(borderZoneLayerIds.fill);
+    expect(zoneIndex).toBe(layerOrder.indexOf(mapLayerIds.boundaries) - 1);
+    const trackLayerIds = Object.values(importedTrackLayerIds).filter((id) =>
+      map.layers.has(id),
+    );
+    expect(trackLayerIds).not.toHaveLength(0);
+    for (const trackLayerId of trackLayerIds) {
+      expect(layerOrder.indexOf(trackLayerId)).toBeGreaterThan(zoneIndex);
+    }
+
+    controller.setBorderZones('track', null);
+    expect(map.sources.get(mapSourceIds.borderZones)).toHaveProperty(
+      'data.features.length',
+      1,
+    );
+    controller.setBorderZones('viewport', null);
+    expect(map.sources.has(mapSourceIds.borderZones)).toBe(false);
+    expect(map.layers.has(borderZoneLayerIds.fill)).toBe(false);
+
+    controller.setBorderZonesEnabled(false);
+    await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({
+      borderZones: false,
+    });
   });
 
   it('renders and gates a multicolor imported-track grade zebra', async () => {
@@ -4905,6 +4977,8 @@ describe('MapLibreLayerController', () => {
       },
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: false,
+      borderZones: false,
+      alwaysShowBorderZones: true,
       openStreetMapOpacity: 0.55,
       importedTrackOpacity: 0.6,
       weatherMapOpacity: 0.7,
@@ -4946,6 +5020,8 @@ describe('MapLibreLayerController', () => {
       },
       importedTrackOpacity: 0.6,
       trackTimeMarkers: false,
+      borderZones: false,
+      alwaysShowBorderZones: true,
       weatherMap: { opacity: 0.7 },
       appliedImagery: { status: 'empty' },
     });
@@ -4974,6 +5050,8 @@ describe('MapLibreLayerController', () => {
       },
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: true,
+      borderZones: true,
+      alwaysShowBorderZones: false,
       openStreetMapOpacity: mapLayerStore.getState().openStreetMapOpacity,
       importedTrackOpacity: mapLayerStore.getState().importedTrackOpacity,
       weatherMapOpacity: mapLayerStore.getState().weatherMap.opacity,
@@ -5012,6 +5090,8 @@ describe('MapLibreLayerController', () => {
       visibility: { ...mapLayerStore.getState().visibility, 'google-satellite': true },
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: true,
+      borderZones: true,
+      alwaysShowBorderZones: false,
       openStreetMapOpacity: mapLayerStore.getState().openStreetMapOpacity,
       importedTrackOpacity: mapLayerStore.getState().importedTrackOpacity,
       weatherMapOpacity: mapLayerStore.getState().weatherMap.opacity,
@@ -5045,6 +5125,8 @@ describe('MapLibreLayerController', () => {
       visibility: mapLayerStore.getState().visibility,
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: true,
+      borderZones: true,
+      alwaysShowBorderZones: false,
       openStreetMapOpacity: mapLayerStore.getState().openStreetMapOpacity,
       importedTrackOpacity: mapLayerStore.getState().importedTrackOpacity,
       weatherMapOpacity: mapLayerStore.getState().weatherMap.opacity,

@@ -168,6 +168,7 @@ describe('WorkspaceShell', () => {
       services.mapViewport.update({
         bounds: { west: 44.3, south: 42.3, east: 45.1, north: 43.1 },
         center: { longitude: 44.7, latitude: 42.7 },
+        zoom: 8,
       });
     });
 

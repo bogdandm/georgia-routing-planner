@@ -25,7 +25,8 @@ function viewportsEqual(
     left.bounds.east === right.bounds.east &&
     left.bounds.north === right.bounds.north &&
     left.center.longitude === right.center.longitude &&
-    left.center.latitude === right.center.latitude
+    left.center.latitude === right.center.latitude &&
+    left.zoom === right.zoom
   );
 }
 

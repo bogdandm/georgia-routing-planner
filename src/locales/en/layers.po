@@ -44,6 +44,11 @@ msgstr "{size} px"
 msgid "All weather fields use the same metadata-selected forecast frame."
 msgstr "All weather fields use the same metadata-selected forecast frame."
 
+#. js-lingui-id: Smf5OQ
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Always show"
+msgstr "Always show"
+
 #. js-lingui-id: IVtOJv
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Applies to relief and 3D. 256 px keeps 3D textures at 1024 px; 512 px loads fewer tiles with 2048 px textures."
@@ -83,6 +88,11 @@ msgstr "Bing aerial imagery"
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Bing aerial tiles for the current map view."
 msgstr "Bing aerial tiles for the current map view."
+
+#. js-lingui-id: 4xXkhS
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Border zones"
+msgstr "Border zones"
 
 #. js-lingui-id: LMAtzm
 #: src/presentation/layers/LayersPanel.tsx
@@ -311,6 +321,11 @@ msgstr "Protected areas"
 msgid "Red perimeters for provider-identified military land."
 msgstr "Red perimeters for provider-identified military land."
 
+#. js-lingui-id: FqgZoO
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Red stripes inside state borders near a planned, viewed, or imported track. Widths are in Settings."
+msgstr "Red stripes inside state borders near a planned, viewed, or imported track. Widths are in Settings."
+
 #. js-lingui-id: 5rAKFG
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Relief shading"
@@ -515,3 +530,8 @@ msgstr "Weather map visible"
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Weather temporarily hides terrain and restores this setting when disabled."
 msgstr "Weather temporarily hides terrain and restores this setting when disabled."
+
+#. js-lingui-id: 2iJGtd
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Zones across the map from zoom 10, even without a nearby track."
+msgstr "Zones across the map from zoom 10, even without a nearby track."

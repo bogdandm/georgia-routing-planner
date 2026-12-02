@@ -64,10 +64,13 @@ import {
   relativeOpticalAirMass,
 } from '@/domain/terrain/atmosphericSunlight';
 import { solarPosition } from '@/domain/terrain/solarPosition';
+import type { BorderZoneCollection } from '@/domain/borders/borderZones';
 import type { SavedMarker } from '@/domain/markers/savedMarker';
 import type { TrackMarker } from '@/domain/tracks/localTrack';
 import { createBasemapImage } from '@/presentation/map/basemapSymbols';
 import {
+  basemapImageIds,
+  borderZoneLayerIds,
   importedTrackEndpointImageIds,
   importedTrackLayerIds,
   importedTrackTimeLabelImageId,
@@ -1186,6 +1189,10 @@ export class MapLibreLayerController {
     measurement: emptyPlannedLine,
   };
   #routeSearchTrace: TrailRouteSearchTrace | null = null;
+  readonly #borderZones: {
+    track: BorderZoneCollection | null;
+    viewport: BorderZoneCollection | null;
+  } = { track: null, viewport: null };
   #trackPointSelection: TrackPointSelectionGeometry | null = null;
   /** Last value written per track layer paint property; a recreated layer is rewritten. */
   readonly #importedTrackPaint = new Map<
@@ -1361,6 +1368,7 @@ export class MapLibreLayerController {
       this.reconcileImportedTrackHighlight();
       this.reconcileImportedTrackTrace();
       this.reconcilePlannedLines();
+      this.reconcileBorderZones();
       this.reconcileTrackPointSelection();
       this.reconcileSavedMarkers();
       return;
@@ -1398,6 +1406,7 @@ export class MapLibreLayerController {
     this.reconcileImportedTrackHighlight();
     this.reconcileImportedTrackTrace();
     this.reconcilePlannedLines();
+    this.reconcileBorderZones();
     this.reconcileTrackPointSelection();
     this.reconcileSavedMarkers();
   }
@@ -2341,6 +2350,16 @@ export class MapLibreLayerController {
     this.persistStableState();
   }
 
+  public setBorderZonesEnabled(enabled: boolean): void {
+    mapLayerStore.setState({ borderZones: enabled });
+    this.persistStableState();
+  }
+
+  public setAlwaysShowBorderZones(enabled: boolean): void {
+    mapLayerStore.setState({ alwaysShowBorderZones: enabled });
+    this.persistStableState();
+  }
+
   /**
    * Renders tracks as one line source. Each track is a list of segments; its first and
    * last points receive the start and finish markers.
@@ -2575,6 +2594,16 @@ export class MapLibreLayerController {
     this.#routeSearchTrace = trace;
     this.#currentGeoJsonSources.delete(mapSourceIds.routeSearch);
     return this.reconcileRouteSearchTrace();
+  }
+
+  /** Zones near the active track and, separately, the always-on viewport zones; null clears one owner. */
+  public setBorderZones(
+    owner: 'track' | 'viewport',
+    zones: BorderZoneCollection | null,
+  ): void {
+    this.#borderZones[owner] = zones;
+    this.#currentGeoJsonSources.delete(mapSourceIds.borderZones);
+    this.reconcileBorderZones();
   }
 
   /**
@@ -2978,6 +3007,8 @@ export class MapLibreLayerController {
         openStreetMapOpacity: persisted.openStreetMapOpacity,
         importedTrackOpacity: persisted.importedTrackOpacity,
         trackTimeMarkers: persisted.trackTimeMarkers,
+        borderZones: persisted.borderZones,
+        alwaysShowBorderZones: persisted.alwaysShowBorderZones,
         weatherMap: {
           ...mapLayerStore.getState().weatherMap,
           opacity: persisted.weatherMapOpacity,
@@ -3926,8 +3957,14 @@ export class MapLibreLayerController {
             ...state.visibility,
             ...this.#weatherSuppressedTerrainVisibility,
           };
-    const { openStreetMapOpacity, importedTrackOpacity, trackTimeMarkers, weatherMap } =
-      state;
+    const {
+      openStreetMapOpacity,
+      importedTrackOpacity,
+      trackTimeMarkers,
+      borderZones,
+      alwaysShowBorderZones,
+      weatherMap,
+    } = state;
     const renderingTuning = { ...this.#renderingTuning };
     void this.preferences
       .saveMapLayerPreferences({
@@ -3937,6 +3974,8 @@ export class MapLibreLayerController {
         },
         naturalFeaturePatternsIn3d: this.#naturalFeaturePatternsByMode.terrain,
         trackTimeMarkers,
+        borderZones,
+        alwaysShowBorderZones,
         openStreetMapOpacity,
         importedTrackOpacity,
         weatherMapOpacity: weatherMap.opacity,
@@ -3965,6 +4004,7 @@ export class MapLibreLayerController {
     this.reconcileImportedTrackHighlight();
     this.reconcileImportedTrackTrace();
     this.reconcilePlannedLines();
+    this.reconcileBorderZones();
     this.reconcileTrackPointSelection();
     this.reconcileSavedMarkers();
   };
@@ -5154,6 +5194,55 @@ export class MapLibreLayerController {
       return { status: 'success' };
     } catch {
       return this.visibilityFailure({ code: 'planned-line-render-failed' });
+    }
+  }
+
+  private reconcileBorderZones(): void {
+    const map = this.#map;
+    if (map?.getLayer(mapLayerIds.background) === undefined) return;
+    const features = [
+      ...(this.#borderZones.track?.features ?? []),
+      ...(this.#borderZones.viewport?.features ?? []),
+    ];
+    try {
+      if (features.length === 0) {
+        if (map.getLayer(borderZoneLayerIds.fill) !== undefined) {
+          map.removeLayer(borderZoneLayerIds.fill);
+        }
+        if (map.getSource(mapSourceIds.borderZones) !== undefined) {
+          map.removeSource(mapSourceIds.borderZones);
+        }
+        this.#currentGeoJsonSources.delete(mapSourceIds.borderZones);
+        return;
+      }
+      if (
+        !this.syncGeoJsonSource(map, mapSourceIds.borderZones, () => ({
+          type: 'FeatureCollection',
+          features,
+        }))
+      ) {
+        throw new Error('The border zone source cannot update its data.');
+      }
+      if (map.getLayer(borderZoneLayerIds.fill) === undefined) {
+        // Layer opacity applies once per layer, so overlapping zone pieces do not darken.
+        map.addLayer(
+          {
+            id: borderZoneLayerIds.fill,
+            type: 'fill',
+            source: mapSourceIds.borderZones,
+            paint: {
+              'fill-pattern': basemapImageIds.borderZonePattern,
+              'fill-antialias': false,
+              'fill-layer-opacity': 0.5,
+            },
+          },
+          map.getLayer(mapInsertionPoints.borderZonesBeforeLayerId) === undefined
+            ? undefined
+            : mapInsertionPoints.borderZonesBeforeLayerId,
+        );
+      }
+    } catch {
+      this.logger.log({ level: 'warn', name: 'map.border-zones.render-failed' });
     }
   }
 

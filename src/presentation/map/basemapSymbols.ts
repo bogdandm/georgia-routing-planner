@@ -392,6 +392,20 @@ const patterns: Readonly<
     geometry: protectedAreaPattern(192, 128),
     color: mapVisualPalette.protectedArea.line,
   },
+  // 45° stripes on `x + y ≡ 0 (mod 12)`, seamless when tiled.
+  [basemapImageIds.borderZonePattern]: {
+    geometry: {
+      widthCss: 12,
+      heightCss: 12,
+      rectangles: [],
+      segments: [
+        [-2, 2, 2, -2, 2.5],
+        [-1, 13, 13, -1, 2.5],
+        [10, 14, 14, 10, 2.5],
+      ],
+    },
+    color: mapVisualPalette.borderZone.stripe,
+  },
 };
 
 /**

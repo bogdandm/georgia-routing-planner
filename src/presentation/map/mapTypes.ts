@@ -75,6 +75,7 @@ export interface MapPathPoint extends MapCoordinate {
 export interface MapViewportSnapshot {
   readonly bounds: MapViewportBounds;
   readonly center: MapCoordinate;
+  readonly zoom: number;
 }
 
 export interface NearbyPoi {

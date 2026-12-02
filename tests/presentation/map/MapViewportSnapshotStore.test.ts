@@ -5,6 +5,7 @@ import { MapViewportSnapshotStore } from '@/presentation/map/MapViewportSnapshot
 const viewport = {
   bounds: { west: 44, south: 42, east: 45, north: 43 },
   center: { longitude: 44.5, latitude: 42.5 },
+  zoom: 8,
 } as const;
 
 describe('MapViewportSnapshotStore movement state', () => {
@@ -48,6 +49,7 @@ describe('MapViewportSnapshotStore viewport', () => {
     store.update({
       bounds: { ...viewport.bounds },
       center: { ...viewport.center },
+      zoom: 8,
     });
     expect(listener).toHaveBeenCalledOnce();
     expect(store.getViewportSnapshot()).toBe(viewport);

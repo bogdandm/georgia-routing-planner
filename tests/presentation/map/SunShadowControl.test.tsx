@@ -19,6 +19,7 @@ function tbilisiViewport(): MapViewportSnapshotStore {
   viewport.update({
     bounds: { west: 44.6, south: 41.6, east: 45, north: 41.8 },
     center: { longitude: 44.79, latitude: 41.72 },
+    zoom: 8,
   });
   return viewport;
 }

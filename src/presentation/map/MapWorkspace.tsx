@@ -143,6 +143,7 @@ import {
   workspaceTabFromHash,
 } from '@/presentation/shell/workspaceTabLocation';
 import { mapLayerStore } from '@/presentation/map/mapLayerStore';
+import { useViewportBorderZones } from '@/presentation/map/useViewportBorderZones';
 import { ElevationGradeLegend } from '@/presentation/map/ElevationGradeLegend';
 import {
   MarkerWeatherSummaryButton,
@@ -400,6 +401,7 @@ export function MapWorkspace({
   } = useRuntimeServices();
   const satelliteMode = useSatelliteMode();
   const mosaicActive = satelliteMode === 'mosaic';
+  useViewportBorderZones();
   const sharedMapView = useMemo(() => parseSharedMapView(window.location.search), []);
   const sharedComparison = useMemo(
     () => parseSharedComparison(window.location.search),

@@ -109,6 +109,10 @@ export const mapVisualPalette = {
     /** De facto lines of disputed territories below country level. */
     disputed: '#D1002B',
   },
+  /** Permit zones inside state borders: diagonal stripes over the map. */
+  borderZone: {
+    stripe: '#D32F2F',
+  },
   poi: {
     water: '#0B6E99',
     hut: '#7A4A1E',

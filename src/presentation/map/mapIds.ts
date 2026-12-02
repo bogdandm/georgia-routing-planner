@@ -28,6 +28,7 @@ export const mapSourceIds = {
   measurement: 'measurement',
   trackPointSelection: 'track-point-selection',
   savedMarkers: 'saved-markers',
+  borderZones: 'border-zones',
 } as const;
 
 export const sentinelMosaicIdPrefixes = {
@@ -116,6 +117,9 @@ export const routePlanLayerIds = {
 export const routeSearchLayerIds = {
   casing: 'route-search-casing',
   arcs: 'route-search-arcs',
+} as const;
+export const borderZoneLayerIds = {
+  fill: 'border-zones-fill',
 } as const;
 export const measurementLayerIds = {
   routed: 'measurement-routed',
@@ -218,6 +222,7 @@ export const basemapImageIds = {
   cemeteryPattern: 'basemap-cemetery-pattern',
   protectedAreaPattern: 'basemap-protected-area-pattern',
   protectedAreaSparsePattern: 'basemap-protected-area-sparse-pattern',
+  borderZonePattern: 'basemap-border-zone-pattern',
 } as const;
 
 /**
@@ -230,6 +235,8 @@ export const mapInsertionPoints = {
   satelliteBeforeLayerId: mapLayerIds.landcover,
   // Relief needs to render over opaque land-cover and land-use fills.
   terrainOverlaysBeforeLayerId: mapLayerIds.boundaries,
+  // Border zones sit under borders, roads, paths, and user tracks, above imagery and relief.
+  borderZonesBeforeLayerId: mapLayerIds.boundaries,
   // Water polygons mask generated terrain contours while waterways remain visible.
   contoursBeforeLayerId: mapLayerIds.water,
   // Sun shadows sit directly above the water polygons, so lakes and contours are shaded.

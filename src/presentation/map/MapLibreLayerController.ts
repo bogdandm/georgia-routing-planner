@@ -1441,8 +1441,12 @@ export class MapLibreLayerController {
     if (enabledChanged && value.keepNotice !== true)
       this.#sunShadowNoticePending = false;
     // A chosen instant replaces the session start time; toggling the switch keeps it.
-    if (instantMs !== this.#sunShadowInstantMs) {
-      this.#sunShadowInstantIsSessionStart = false;
+    // Until a map resolves the session start, the instant is the reload's clock, so a
+    // new one (an open track's hike date) only picks the day the start time applies to.
+    if (
+      instantMs !== this.#sunShadowInstantMs &&
+      !this.#sunShadowInstantIsSessionStart
+    ) {
       this.#sunShadowInstantChosen = true;
     }
     this.#sunShadowInstantMs = instantMs;

@@ -2877,6 +2877,27 @@ describe('MapLibreLayerController', () => {
     controller.dispose();
   });
 
+  it('opens a hike date moved in before the map on that day’s start time', () => {
+    vi.useFakeTimers();
+    // A reload at 21:30 in Tbilisi (UTC+4) with a track whose hike date is three days on.
+    vi.setSystemTime(Date.UTC(2026, 11, 2, 17, 30));
+    const { controller } = createSunShadowController();
+    const hikeDayEveningMs = Date.UTC(2026, 11, 5, 17, 30);
+
+    controller.setSunShadow({ enabled: true, instantMs: hikeDayEveningMs });
+    controller.attach(new FakeLayerMap() as unknown as MapLibreMap);
+
+    const window = daylightWindow(
+      hikeDayEveningMs,
+      { latitude: 42.71, longitude: 43.14 },
+      'Asia/Tbilisi',
+    );
+    expect(mapLayerStore.getState().sunShadow.instantMs).toBe(
+      Math.floor(((window?.sunriseMs ?? 0) + 3 * 60 * 60_000) / 60_000) * 60_000,
+    );
+    controller.dispose();
+  });
+
   it('moves the shown instant to a new start time and opens later sessions there', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.UTC(2026, 6, 1, 10, 20));

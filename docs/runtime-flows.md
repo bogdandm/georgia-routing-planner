@@ -297,13 +297,14 @@ ms march interval, so turning the camera marches at most ten times a second. It 
 without 3D terrain and below −1° apparent elevation.
 
 On the first reconciliation with a map, the session instant moves to the persisted
-default time of today at the map center (`sessionStartInstant`: an offset from sunrise
+default time of its day at the map center (`sessionStartInstant`: an offset from sunrise
 or sunset, three hours after sunrise by default; 11:00 on a day without sunrise and
-sunset), so every page load opens on the same light regardless of the user's clock.
-Stored preferences that finish loading after that move it again unless the session
-already chose an instant. The panel's **Now** keeps the current time while the Sun is up
-and uses 11:00 of that day after dark. An instant chosen in the panel is never replaced,
-only clamped to the range.
+sunset), so every page load opens on the same light regardless of the user's clock. That
+day is today unless an instant arrived before the map, such as the hike date of a track
+reopened by the reload: such an instant only picks the day. Stored preferences that
+finish loading after that move it again unless the session already chose an instant. The
+panel's **Now** keeps the current time while the Sun is up and uses 11:00 of that day
+after dark. An instant chosen in the panel is never replaced, only clamped to the range.
 
 `MapLibreTerrainShadowTileProvider` registers the `terrain-shadow` protocol and creates
 the module worker on the first tile request. A newly encountered camera tile first asks

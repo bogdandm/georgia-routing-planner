@@ -45,7 +45,7 @@ generated on first use (`src/presentation/map/basemapSymbols.ts`).
 | Human land use                | `landuse`             | `class` (`military`, residential, and other uses)                                                                      |
 | Protected land                | `park`                | free-form `class` from `protection_title`; all but `conservation` drawn                                                |
 | Water                         | `water`, `waterway`   | geometry, `class` (width), `intermittent` (dashed), `brunnel = tunnel` (pale)                                          |
-| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`                                                                                  |
+| Boundaries                    | `boundary`            | `admin_level`, `disputed`, `maritime`; `adm0_l`/`adm0_r` for border zones                                              |
 | Overview paths and bridleways | `transportation`      | `class`, `subclass`, `brunnel`; overview paths stop at z13 tiles                                                       |
 | Fords and aerialways          | `transportation`      | `brunnel = ford` (icon), `class = aerialway` (crossbar line)                                                           |
 | Road/path labels              | `transportation_name` | names, `class`, `subclass`                                                                                             |
@@ -76,6 +76,20 @@ disputed-territory lines. The flag is the only signal: a de facto line published
 ordinary boundary is indistinguishable by its fields from other lines of its level and
 is not highlighted. Region lines (`admin_level = 4`) and sea borders stay grey and
 dashed.
+
+Border zones read the same `boundary` tiles outside the style
+(`src/infrastructure/map/BasemapBorderLineGateway.ts`): land lines with
+`admin_level = 2`, `disputed = 0`, and `maritime = 0`, whose `adm0_l` and `adm0_r` carry
+the ISO 3166-1 alpha-3 countries on each side from z5 to z14 (absent at z4). Following a
+line's vertices in longitude/latitude with north up, `adm0_l` lies on the left; tile
+pixel rows grow downward, so the rule applies only after conversion. Some undisputed
+lines lack one side, such as about 70 km of Armenia–Azerbaijan and 170 km of
+Uzbekistan–Tajikistan; that side gets the default width. Disputed lines carry no
+countries and get no zone. Against z14, line geometry differs by up to 12 m at z10 and
+56 m at z8, so the 15 km proximity test reads z8 tiles and zones and the entry warning
+read z10. MVT has no per-layer fetch: a z10 tile near a border is 14–100 KB and a z8
+tile 44–208 KB. Decoded tiles stay cached for the session, up to 256 of them, and one
+request may need at most 160 tiles.
 
 Lodging is limited to `alpine_hut` and `wilderness_hut`; hotels and guest houses are not
 drawn. OpenMapTiles puts hiking and historic POIs only in z14 tiles (its z12–13 `poi`

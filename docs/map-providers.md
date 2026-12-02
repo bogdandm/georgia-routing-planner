@@ -89,7 +89,9 @@ countries and get no zone. Against z14, line geometry differs by up to 12 m at z
 56 m at z8, so the 15 km proximity test reads z8 tiles and zones and the entry warning
 read z10. MVT has no per-layer fetch: a z10 tile near a border is 14–100 KB and a z8
 tile 44–208 KB. Decoded tiles stay cached for the session, up to 256 of them, and one
-request may need at most 160 tiles.
+request may need at most 160 tiles. Each tile clips a border at its edges; pieces whose
+ends meet within three tile pixels with matching sides are joined again, so a turn at a
+tile seam keeps its full zone instead of a notch.
 
 Lodging is limited to `alpine_hut` and `wilderness_hut`; hotels and guest houses are not
 drawn. OpenMapTiles puts hiking and historic POIs only in z14 tiles (its z12–13 `poi`

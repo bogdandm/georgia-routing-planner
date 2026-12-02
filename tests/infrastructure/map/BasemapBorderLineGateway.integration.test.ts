@@ -24,8 +24,14 @@ const tileCenter = {
 const tileEastLongitude = ((tile.x + 1) / 1_024) * 360 - 180;
 const stateBorder = { admin_level: 2, maritime: 0, disputed: 0 } as const;
 
-/** Serves `lines` in the fixture tile and empty tiles elsewhere; counts tile requests. */
-function serveBoundaries(lines: readonly BoundaryFixtureLine[]): Map<string, number> {
+/**
+ * Serves `lines` in the fixture tile, `eastLines` in the tile east of it, and empty tiles
+ * elsewhere; counts tile requests.
+ */
+function serveBoundaries(
+  lines: readonly BoundaryFixtureLine[],
+  eastLines: readonly BoundaryFixtureLine[] = [],
+): Map<string, number> {
   const requests = new Map<string, number>();
   mswServer.use(
     http.get(tileJsonUrl, () =>
@@ -38,7 +44,11 @@ function serveBoundaries(lines: readonly BoundaryFixtureLine[]): Map<string, num
       const key = `${String(params.z)}/${String(params.x)}/${String(params.y)}`;
       requests.set(key, (requests.get(key) ?? 0) + 1);
       const bytes = encodeBoundaryTile(
-        key === `10/${String(tile.x)}/${String(tile.y)}` ? lines : [],
+        key === `10/${String(tile.x)}/${String(tile.y)}`
+          ? lines
+          : key === `10/${String(tile.x + 1)}/${String(tile.y)}`
+            ? eastLines
+            : [],
       );
       return HttpResponse.arrayBuffer(bytes.slice().buffer);
     }),
@@ -163,6 +173,54 @@ describe('BasemapBorderLineGateway', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]?.coordinates).toHaveLength(4);
     expect(lines[0]).toMatchObject({ left: 'GEO', right: 'TUR' });
+  });
+
+  it('joins a border cut at a tile edge back into one line', async () => {
+    const properties = { ...stateBorder, adm0_l: 'GEO', adm0_r: 'RUS' };
+    // One border running east into the next tile and turning south there.
+    serveBoundaries(
+      [
+        {
+          pixels: [
+            [2_000, 2_000],
+            [boundaryTileExtent + 1_000, 2_000],
+          ],
+          properties,
+        },
+      ],
+      [
+        {
+          pixels: [
+            [2_000 - boundaryTileExtent, 2_000],
+            [1_000, 2_000],
+            [1_000, 3_500],
+          ],
+          properties,
+        },
+      ],
+    );
+    const eastTileCenter = ((tile.x + 1.5) / 1_024) * 360 - 180;
+
+    const lines = await createGateway().linesInBounds(
+      {
+        west: tileCenter.longitude,
+        south: tileCenter.latitude,
+        east: eastTileCenter,
+        north: tileCenter.latitude,
+      },
+      0,
+      10,
+      new AbortController().signal,
+    );
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      left: 'GEO',
+      right: 'RUS',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    });
+    expect(lines[0]?.coordinates).toHaveLength(4);
   });
 
   it('fetches each tile once per session', async () => {

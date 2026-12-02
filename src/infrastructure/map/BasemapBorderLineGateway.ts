@@ -22,6 +22,8 @@ const sampleSpacingMeters = 1_000;
 const maximumTilesPerRequest = 160;
 const maximumCachedTiles = 256;
 const countryCodePattern = /^[A-Z]{3}$/;
+/** OpenMapTiles vector tiles use the standard MVT extent. */
+const tileExtent = 4_096;
 
 interface TileAddress {
   readonly zoom: BorderLineZoom;
@@ -41,7 +43,7 @@ interface PixelPoint {
   readonly y: number;
 }
 
-/** A border piece in tile pixels before merging and conversion. */
+/** A border piece in tile pixels before conversion and the cross-tile join. */
 interface PixelRun {
   readonly points: readonly PixelPoint[];
   readonly left: string | null;
@@ -191,59 +193,102 @@ function clipPart(
   return runs;
 }
 
-function samePixel(
-  first: PixelPoint | undefined,
-  second: PixelPoint | undefined,
-): boolean {
-  return first !== undefined && first.x === second?.x && first.y === second.y;
+interface LineChain {
+  coordinates: TrackCoordinate[];
+  readonly left: string | null;
+  readonly right: string | null;
+  startIsLineEnd: boolean;
+  endIsLineEnd: boolean;
 }
 
-/** Joins runs that continue one another, reversing one when its sides are swapped. */
-function mergeRuns(input: readonly PixelRun[]): readonly PixelRun[] {
-  const runs = [...input];
-  let merged = true;
-  while (merged) {
-    merged = false;
-    search: for (let first = 0; first < runs.length; first += 1) {
-      for (let second = 0; second < runs.length; second += 1) {
-        const head = runs[first];
-        const tail = runs[second];
-        if (first === second || head === undefined || tail === undefined) continue;
-        let continuation: PixelRun | null = null;
-        if (
-          samePixel(head.points.at(-1), tail.points[0]) &&
-          head.left === tail.left &&
-          head.right === tail.right
-        ) {
-          continuation = tail;
-        } else if (
-          samePixel(head.points.at(-1), tail.points.at(-1)) &&
-          head.left === tail.right &&
-          head.right === tail.left
-        ) {
-          continuation = {
-            points: [...tail.points].reverse(),
-            left: tail.right,
-            right: tail.left,
-            startIsLineEnd: tail.endIsLineEnd,
-            endIsLineEnd: tail.startIsLineEnd,
-          };
-        }
-        if (continuation === null) continue;
-        runs[first] = {
-          points: [...head.points, ...continuation.points.slice(1)],
-          left: head.left,
-          right: head.right,
-          startIsLineEnd: head.startIsLineEnd,
-          endIsLineEnd: continuation.endIsLineEnd,
-        };
-        runs.splice(second, 1);
-        merged = true;
-        break search;
+/**
+ * Joins pieces whose ends meet with matching sides, reversing a piece whose sides are
+ * swapped. Tiles cut a border at every tile edge; joined, a seam becomes an ordinary
+ * vertex, so the zone gets its wedge on the outer side of a turn there instead of a notch.
+ * Each tile clips the shared geometry on its own, so seam ends match within
+ * `toleranceDegrees` rather than exactly.
+ */
+function joinLines(
+  lines: readonly BorderLine[],
+  toleranceDegrees: number,
+): readonly BorderLine[] {
+  const cellOf = (value: number) => Math.round(value / toleranceDegrees);
+  const ends = new Map<string, number[]>();
+  lines.forEach((line, index) => {
+    for (const coordinate of [line.coordinates[0], line.coordinates.at(-1)]) {
+      if (coordinate === undefined) continue;
+      const key = `${String(cellOf(coordinate[0]))}/${String(cellOf(coordinate[1]))}`;
+      const cell = ends.get(key);
+      if (cell === undefined) ends.set(key, [index]);
+      else if (cell.at(-1) !== index) cell.push(index);
+    }
+  });
+  const meets = (first: TrackCoordinate | undefined, second: TrackCoordinate) =>
+    first !== undefined &&
+    Math.abs(first[0] - second[0]) <= toleranceDegrees &&
+    Math.abs(first[1] - second[1]) <= toleranceDegrees;
+  const linesNear = function* (coordinate: TrackCoordinate) {
+    const column = cellOf(coordinate[0]);
+    const row = cellOf(coordinate[1]);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        yield* ends.get(`${String(column + dx)}/${String(row + dy)}`) ?? [];
       }
     }
-  }
-  return runs;
+  };
+  const used = new Array<boolean>(lines.length).fill(false);
+  const joined: BorderLine[] = [];
+  lines.forEach((line, index) => {
+    if (used[index] === true) return;
+    used[index] = true;
+    const chain: LineChain = { ...line, coordinates: [...line.coordinates] };
+    const extend = (atEnd: boolean): boolean => {
+      const tip = atEnd ? chain.coordinates.at(-1) : chain.coordinates[0];
+      if (tip === undefined) return false;
+      for (const candidateIndex of linesNear(tip)) {
+        const candidate = lines[candidateIndex];
+        if (used[candidateIndex] === true || candidate === undefined) continue;
+        const sameSides =
+          candidate.left === chain.left && candidate.right === chain.right;
+        const swappedSides =
+          candidate.left === chain.right && candidate.right === chain.left;
+        // Oriented like the chain: its start continues the chain's end and vice versa.
+        let oriented: BorderLine | null = null;
+        const forwardEnd = atEnd
+          ? candidate.coordinates[0]
+          : candidate.coordinates.at(-1);
+        const backwardEnd = atEnd
+          ? candidate.coordinates.at(-1)
+          : candidate.coordinates[0];
+        if (sameSides && meets(forwardEnd, tip)) {
+          oriented = candidate;
+        } else if (swappedSides && meets(backwardEnd, tip)) {
+          oriented = {
+            coordinates: [...candidate.coordinates].reverse(),
+            left: candidate.right,
+            right: candidate.left,
+            startIsLineEnd: candidate.endIsLineEnd,
+            endIsLineEnd: candidate.startIsLineEnd,
+          };
+        }
+        if (oriented === null) continue;
+        used[candidateIndex] = true;
+        if (atEnd) {
+          chain.coordinates.push(...oriented.coordinates.slice(1));
+          chain.endIsLineEnd = oriented.endIsLineEnd;
+        } else {
+          chain.coordinates.unshift(...oriented.coordinates.slice(0, -1));
+          chain.startIsLineEnd = oriented.startIsLineEnd;
+        }
+        return true;
+      }
+      return false;
+    };
+    while (extend(true));
+    while (extend(false));
+    joined.push(chain);
+  });
+  return joined;
 }
 
 function decodeBorderLines(
@@ -278,7 +323,7 @@ function decodeBorderLines(
       Math.PI * (1 - (2 * (tile.y + point.y / layer.extent)) / tileCount);
     return [longitude, (Math.atan(Math.sinh(mercatorY)) * 180) / Math.PI];
   };
-  return mergeRuns(runs).map((run) => ({
+  return runs.map((run) => ({
     coordinates: run.points.map(coordinate),
     left: run.left,
     right: run.right,
@@ -321,7 +366,7 @@ export class BasemapBorderLineGateway {
         tiles,
       );
     }
-    return this.linesInTiles(tiles, signal);
+    return this.linesInTiles(tiles, zoom, signal);
   }
 
   public linesInBounds(
@@ -332,11 +377,12 @@ export class BasemapBorderLineGateway {
   ): Promise<readonly BorderLine[]> {
     const tiles = new Map<string, TileAddress>();
     addCoveringTiles(expandedBox(bounds, marginMeters), zoom, tiles);
-    return this.linesInTiles(tiles, signal);
+    return this.linesInTiles(tiles, zoom, signal);
   }
 
   private async linesInTiles(
     tiles: ReadonlyMap<string, TileAddress>,
+    zoom: BorderLineZoom,
     signal: AbortSignal,
   ): Promise<readonly BorderLine[]> {
     if (tiles.size > maximumTilesPerRequest) {
@@ -347,7 +393,8 @@ export class BasemapBorderLineGateway {
       [...tiles].map(([key, tile]) => this.tileLines(template, key, tile)),
     );
     signal.throwIfAborted();
-    return perTile.flat();
+    // Three tile pixels at this zoom: seam ends of one border agree to about a pixel.
+    return joinLines(perTile.flat(), (3 * 360) / (2 ** zoom * tileExtent));
   }
 
   /** Shared between callers, so the fetch never takes one caller's abort signal. */

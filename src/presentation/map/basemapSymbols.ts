@@ -392,16 +392,17 @@ const patterns: Readonly<
     geometry: protectedAreaPattern(192, 128),
     color: mapVisualPalette.protectedArea.line,
   },
-  // 45° stripes on `x + y ≡ 0 (mod 12)`, seamless when tiled.
+  // Thin 45° stripes on `x + y ≡ 0 (mod 16)`, seamless when tiled; sparse enough that
+  // relief, labels, and tracks stay readable inside a zone.
   [basemapImageIds.borderZonePattern]: {
     geometry: {
-      widthCss: 12,
-      heightCss: 12,
+      widthCss: 16,
+      heightCss: 16,
       rectangles: [],
       segments: [
-        [-2, 2, 2, -2, 2.5],
-        [-1, 13, 13, -1, 2.5],
-        [10, 14, 14, 10, 2.5],
+        [-2, 2, 2, -2, 1.5],
+        [-1, 17, 17, -1, 1.5],
+        [14, 18, 18, 14, 1.5],
       ],
     },
     color: mapVisualPalette.borderZone.stripe,

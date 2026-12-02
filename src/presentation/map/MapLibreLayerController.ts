@@ -5233,7 +5233,7 @@ export class MapLibreLayerController {
             paint: {
               'fill-pattern': basemapImageIds.borderZonePattern,
               'fill-antialias': false,
-              'fill-layer-opacity': 0.5,
+              'fill-layer-opacity': 0.4,
             },
           },
           map.getLayer(mapInsertionPoints.borderZonesBeforeLayerId) === undefined

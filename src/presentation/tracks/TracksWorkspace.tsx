@@ -6409,7 +6409,7 @@ function KomootElevationQuestion({
   );
 }
 
-/** Orange text while the active track enters a border zone; no live region. */
+/** A red alert while the active track enters a border zone. */
 function BorderZoneWarning({ check }: { readonly check: TrackBorderZoneCheck }) {
   const { t, i18n } = useLingui();
   if (check.status === 'failed') {
@@ -6425,11 +6425,11 @@ function BorderZoneWarning({ check }: { readonly check: TrackBorderZoneCheck }) 
     .map((country) => countryName(country, i18n.locale));
   const list = new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(names);
   return (
-    <Typography variant="body2" color="warning.dark" sx={{ fontWeight: 600 }}>
+    <Alert severity="error">
       {names.length > 0
         ? t`The track enters a border zone: ${list}`
         : t`The track enters a border zone.`}
-    </Typography>
+    </Alert>
   );
 }
 

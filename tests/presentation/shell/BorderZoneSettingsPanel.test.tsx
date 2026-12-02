@@ -85,15 +85,21 @@ describe('BorderZoneSettingsPanel', () => {
     expect(countryWidths()).not.toHaveProperty('AZE');
   });
 
-  it('restores the built-in widths', async () => {
+  it('restores the built-in widths and clears invalid text', async () => {
     const user = await openBorderZoneSettings();
 
     const georgia = screen.getByRole('spinbutton', { name: 'Georgia, km' });
     await user.clear(georgia);
     await user.type(georgia, '9');
+    await user.clear(screen.getByRole('spinbutton', { name: 'Other countries, km' }));
+    expect(screen.getByText('Enter 0–100 km.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Restore built-in values' }));
 
     expect(countryWidths().GEO).toBe(5);
     expect(screen.getByRole('spinbutton', { name: 'Georgia, km' })).toHaveValue(5);
+    expect(screen.getByRole('spinbutton', { name: 'Other countries, km' })).toHaveValue(
+      3,
+    );
+    expect(screen.queryByText('Enter 0–100 km.')).toBeNull();
   });
 });

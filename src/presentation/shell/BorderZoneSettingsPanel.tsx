@@ -27,7 +27,7 @@ function parseKilometers(text: string): number | null {
 }
 
 interface KilometersFieldProps {
-  readonly value: number;
+  readonly initialKilometers: number;
   readonly label?: string;
   readonly ariaLabel?: string;
   readonly onChange: (kilometers: number) => void;
@@ -35,17 +35,17 @@ interface KilometersFieldProps {
 
 /**
  * Keeps the typed text locally so intermediate input such as an empty field stays
- * editable; only a valid width reaches the store. A width changed elsewhere (restore)
- * replaces the text unless the text already means that width.
+ * editable; only a valid width reaches the store. The panel remounts its fields when it
+ * replaces every width at once.
  */
-function KilometersField({ value, label, ariaLabel, onChange }: KilometersFieldProps) {
+function KilometersField({
+  initialKilometers,
+  label,
+  ariaLabel,
+  onChange,
+}: KilometersFieldProps) {
   const { t } = useLingui();
-  const [text, setText] = useState(String(value));
-  const [syncedValue, setSyncedValue] = useState(value);
-  if (value !== syncedValue) {
-    setSyncedValue(value);
-    if (parseKilometers(text) !== value) setText(String(value));
-  }
+  const [text, setText] = useState(String(initialKilometers));
   const invalid = parseKilometers(text) === null;
   return (
     <TextField
@@ -78,6 +78,8 @@ export function BorderZoneSettingsPanel() {
   const settings = useUiStore((state) => state.borderZoneSettings);
   const setSettings = useUiStore((state) => state.setBorderZoneSettings);
   const [countryQuery, setCountryQuery] = useState('');
+  // Restoring the built-in widths remounts every field, dropping typed text.
+  const [restoreCount, setRestoreCount] = useState(0);
   const locale = i18n.locale;
   const byName = (left: string, right: string) =>
     countryName(left, locale).localeCompare(countryName(right, locale), locale);
@@ -96,7 +98,8 @@ export function BorderZoneSettingsPanel() {
         </Trans>
       </Typography>
       <KilometersField
-        value={settings.defaultKilometers}
+        key={restoreCount}
+        initialKilometers={settings.defaultKilometers}
         label={t`Other countries, km`}
         onChange={(defaultKilometers) => {
           setSettings({ ...settings, defaultKilometers });
@@ -106,12 +109,19 @@ export function BorderZoneSettingsPanel() {
         {listed.map((code) => {
           const name = countryName(code, locale);
           return (
-            <Stack key={code} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Stack
+              key={`${code}:${String(restoreCount)}`}
+              direction="row"
+              spacing={1}
+              sx={{ alignItems: 'center' }}
+            >
               <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
                 {name}
               </Typography>
               <KilometersField
-                value={settings.countryKilometers[code] ?? settings.defaultKilometers}
+                initialKilometers={
+                  settings.countryKilometers[code] ?? settings.defaultKilometers
+                }
                 ariaLabel={t`${name}, km`}
                 onChange={(kilometers) => {
                   setSettings({
@@ -165,6 +175,7 @@ export function BorderZoneSettingsPanel() {
           size="small"
           onClick={() => {
             setSettings(builtInBorderZoneSettings);
+            setRestoreCount((count) => count + 1);
           }}
         >
           <Trans>Restore built-in values</Trans>

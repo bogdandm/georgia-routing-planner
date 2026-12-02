@@ -96,13 +96,18 @@ export function densifyTrack(
     const end = points[index];
     if (start === undefined || end === undefined) continue;
     const steps = Math.ceil(geodesicDistanceMeters(start, end) / spacingMeters);
+    // Across the antimeridian the short way runs through ±180°, not around the globe.
+    const rawLongitudeDelta = end[0] - start[0];
+    const longitudeDelta =
+      rawLongitudeDelta - 360 * Math.round(rawLongitudeDelta / 360);
     for (let step = 1; step <= steps; step += 1) {
       const fraction = step / steps;
+      const longitude = start[0] + longitudeDelta * fraction;
       samples.push(
         step === steps
           ? end
           : [
-              start[0] + (end[0] - start[0]) * fraction,
+              longitude - 360 * Math.round(longitude / 360),
               start[1] + (end[1] - start[1]) * fraction,
             ],
       );

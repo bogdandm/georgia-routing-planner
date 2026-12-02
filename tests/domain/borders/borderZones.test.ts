@@ -140,6 +140,22 @@ describe('border zones', () => {
       expect(geodesicDistanceMeters(previous, current)).toBeLessThanOrEqual(50);
     }
   });
+
+  it('densifies across the antimeridian the short way', () => {
+    const samples = densifyTrack(
+      [
+        [
+          [179.99, 60],
+          [-179.99, 60],
+        ],
+      ],
+      50,
+    );
+    expect(samples.length).toBeLessThan(40);
+    for (const [longitude] of samples) {
+      expect(Math.abs(longitude)).toBeGreaterThanOrEqual(179.99);
+    }
+  });
 });
 
 describe('country names', () => {

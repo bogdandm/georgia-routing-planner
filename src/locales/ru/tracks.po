@@ -319,6 +319,11 @@ msgstr "Назад к трекам"
 msgid "Blue hour"
 msgstr "Голубой час"
 
+#. js-lingui-id: WAOjBI
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "Border zones could not be checked."
+msgstr "Не удалось проверить пограничные зоны."
+
 #. js-lingui-id: 9n2Yyv
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Breaks"
@@ -1811,6 +1816,16 @@ msgstr "Не удалось переименовать трек."
 #: src/presentation/tracks/TracksWorkspace.tsx
 msgid "The track could not be saved."
 msgstr "Не удалось сохранить трек."
+
+#. js-lingui-id: RAsjvK
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "The track enters a border zone: {list}"
+msgstr "Трек заходит в пограничную зону: {list}"
+
+#. js-lingui-id: 8y4boB
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "The track enters a border zone."
+msgstr "Трек заходит в пограничную зону."
 
 #. js-lingui-id: eA1dfv
 #: src/presentation/tracks/TracksWorkspace.tsx

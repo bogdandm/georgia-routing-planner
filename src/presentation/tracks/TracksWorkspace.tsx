@@ -208,6 +208,11 @@ import {
   type TrackLightingView,
 } from '@/presentation/tracks/useTrackLighting';
 import {
+  useTrackBorderZones,
+  type TrackBorderZoneCheck,
+} from '@/presentation/tracks/useTrackBorderZones';
+import { countryName } from '@/domain/borders/countryCodes';
+import {
   adjustedTrackRouteTiming,
   createTrackTimingRoute,
   defaultTrackWeatherDate,
@@ -588,6 +593,8 @@ interface TracksWorkspaceValue {
   readonly activePresetEstimates: ReadonlyMap<string, number>;
   /** Sun and terrain light of the active track's hike; null without a timed route. */
   readonly activeTrackLighting: TrackLightingView | null;
+  /** Border zones the active track enters; `off` in multi-track mode or without a track. */
+  readonly activeBorderZones: TrackBorderZoneCheck;
   readonly updateActiveTrackWeatherTimeline: (
     settings: TrackWeatherTimelineSettings,
   ) => void;
@@ -3902,6 +3909,32 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       (trackWeatherPreferences ?? defaultTrackWeatherPreferences).weekday,
     ),
   });
+  // The route plan and an edited track check their live path, pending straight legs
+  // included; previews check their drawn source points.
+  const borderZonePath =
+    !multiTrackMode && activePath !== null ? activePath.path : null;
+  const borderZoneContent =
+    !multiTrackMode && activePath === null && active?.kind === 'saved'
+      ? active.content
+      : null;
+  const borderZonePreviewSegments =
+    !multiTrackMode && (active?.kind === 'preview' || active?.kind === 'shared')
+      ? active.preparationStatus === 'ready'
+        ? active.sourceSegments
+        : active.parsed.segments
+      : null;
+  const borderZoneSegments = useMemo(() => {
+    if (borderZonePath !== null) {
+      return trackPathMapSections(borderZonePath).map((section) => section.coordinates);
+    }
+    if (borderZoneContent !== null) return localTrackSegments(borderZoneContent);
+    return (
+      borderZonePreviewSegments?.map((segment) =>
+        segment.points.map((point) => point.coordinate),
+      ) ?? null
+    );
+  }, [borderZoneContent, borderZonePath, borderZonePreviewSegments]);
+  const activeBorderZones = useTrackBorderZones(borderZoneSegments);
   // A single track can take its light colors once its terrain light is ready; until then,
   // and in multi-track mode, the map shows grade colors.
   const activeLightSamples =
@@ -4086,6 +4119,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       activeTimingRoute,
       activePresetEstimates,
       activeTrackLighting,
+      activeBorderZones,
       updateActiveTrackWeatherTimeline,
       createFolder,
       updateFolder,
@@ -4174,6 +4208,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
       activeTimingRoute,
       activePresetEstimates,
       activeTrackLighting,
+      activeBorderZones,
       updateActiveTrackWeatherTimeline,
       importErrorMessage,
       importFiles,
@@ -6374,6 +6409,30 @@ function KomootElevationQuestion({
   );
 }
 
+/** Orange text while the active track enters a border zone; no live region. */
+function BorderZoneWarning({ check }: { readonly check: TrackBorderZoneCheck }) {
+  const { t, i18n } = useLingui();
+  if (check.status === 'failed') {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {t`Border zones could not be checked.`}
+      </Typography>
+    );
+  }
+  if (check.status !== 'near' || check.entered.length === 0) return null;
+  const names = check.entered
+    .filter((country) => country !== null)
+    .map((country) => countryName(country, i18n.locale));
+  const list = new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(names);
+  return (
+    <Typography variant="body2" color="warning.dark" sx={{ fontWeight: 600 }}>
+      {names.length > 0
+        ? t`The track enters a border zone: ${list}`
+        : t`The track enters a border zone.`}
+    </Typography>
+  );
+}
+
 export function TrackDetailsPane({
   mode,
   onCollapse,
@@ -6388,6 +6447,7 @@ export function TrackDetailsPane({
     activeTimingRoute,
     activePresetEstimates,
     activeTrackLighting,
+    activeBorderZones,
     routePlanNaming,
     closeActive,
     clearRoutePlan,
@@ -7019,6 +7079,7 @@ export function TrackDetailsPane({
       </Stack>
       <Box sx={{ minHeight: 0, flex: 1, overflowY: 'auto', p: 2 }}>
         <Stack spacing={2} sx={{ minHeight: '100%' }}>
+          <BorderZoneWarning check={activeBorderZones} />
           {active.kind === 'route-plan' ? (
             <RoutePlanControls
               draft={active}

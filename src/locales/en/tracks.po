@@ -319,6 +319,11 @@ msgstr "Back to tracks"
 msgid "Blue hour"
 msgstr "Blue hour"
 
+#. js-lingui-id: WAOjBI
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "Border zones could not be checked."
+msgstr "Border zones could not be checked."
+
 #. js-lingui-id: 9n2Yyv
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Breaks"
@@ -1811,6 +1816,16 @@ msgstr "The track could not be renamed."
 #: src/presentation/tracks/TracksWorkspace.tsx
 msgid "The track could not be saved."
 msgstr "The track could not be saved."
+
+#. js-lingui-id: RAsjvK
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "The track enters a border zone: {list}"
+msgstr "The track enters a border zone: {list}"
+
+#. js-lingui-id: 8y4boB
+#: src/presentation/tracks/TracksWorkspace.tsx
+msgid "The track enters a border zone."
+msgstr "The track enters a border zone."
 
 #. js-lingui-id: eA1dfv
 #: src/presentation/tracks/TracksWorkspace.tsx

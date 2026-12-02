@@ -932,7 +932,7 @@ export function LayersPanel() {
                       color="text.secondary"
                       sx={{ display: 'block', pl: 3.5, mt: 0.5 }}
                     >
-                      {t`Red stripes inside state borders near a planned, viewed, or imported track. Widths are in Settings.`}
+                      {t`A faint red tint with a dashed edge inside state borders near a planned, viewed, or imported track. Widths are in Settings.`}
                     </Typography>
                     <Box sx={{ pl: 3.5, mt: 1 }}>
                       <FormControlLabel

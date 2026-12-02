@@ -543,10 +543,10 @@ The route plan (pending straight legs included), a track being edited, a saved t
 and an import or shared-track preview are checked against state border zones; in
 multi-track view nothing is checked. A track that comes within 15 km of a land state
 border, or within the wider zone of a country beside it, gets the zones on both sides of
-that border drawn on the map as semi-transparent red diagonal stripes while Layers ›
-**Border zones** is on. When the track enters a zone, the top of the detail pane says
-**The track enters a border zone:** followed by the countries in the order the track
-enters them, in orange text, whatever the Layers choice. A border side without a country
+that border drawn on the map as a faint red tint with a dashed outer edge while Layers ›
+**Border zones** is on. When the track enters a zone, a red alert at the top of the
+detail pane says **The track enters a border zone:** followed by the countries in the
+order the track enters them, whatever the Layers choice. A border side without a country
 in the map data uses the default width and is not named. A failed check says **Border
 zones could not be checked.** Disputed and occupation lines are not state borders and
 get no zone. Where a border meanders within a zone width of itself, a zone can reach

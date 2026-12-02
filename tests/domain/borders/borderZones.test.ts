@@ -100,6 +100,37 @@ describe('border zones', () => {
     expect(entered([[44.1256, 41.9809]], [turningLeft])).toEqual(['GEO']);
   });
 
+  it('outlines the merged zone and drops edge parts that other pieces cover', () => {
+    const turningLeft: BorderLine = {
+      coordinates: [
+        [44, 42],
+        [44.1, 42],
+        [44.1, 42.1],
+      ],
+      left: 'ARM',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    const edgeVertices = buildBorderZones([turningLeft], settings).features.flatMap(
+      ({ geometry }) =>
+        geometry.type === 'LineString'
+          ? geometry.coordinates.map(
+              ([longitude = 0, latitude = 0]) => [longitude, latitude] as const,
+            )
+          : [],
+    );
+    const nearestEdgeMeters = (point: TrackCoordinate) =>
+      Math.min(...edgeVertices.map((vertex) => geodesicDistanceMeters(point, vertex)));
+
+    // Georgia's 5 km edge south of the first segment.
+    expect(nearestEdgeMeters([44.05, 41.955])).toBeLessThan(100);
+    // Armenia's 1 km edge north of the first segment, before the inner corner.
+    expect(nearestEdgeMeters([44.05, 42.009])).toBeLessThan(100);
+    // Past the inner corner that edge runs inside the second segment's piece.
+    expect(nearestEdgeMeters([44.095, 42.009])).toBeGreaterThan(300);
+  });
+
   it('rounds only real line ends, not tile cuts', () => {
     expect(entered([[44.53, 42.02]])).toEqual(['GEO']);
     expect(

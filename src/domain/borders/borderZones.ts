@@ -1,5 +1,11 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
-import type { Feature, FeatureCollection, Polygon, Position } from 'geojson';
+import type {
+  Feature,
+  FeatureCollection,
+  LineString,
+  Polygon,
+  Position,
+} from 'geojson';
 
 import type { TrackCoordinate } from '@/domain/tracks/gpx';
 import {
@@ -55,11 +61,22 @@ export interface BorderZoneProperties {
   readonly country: string | null;
 }
 
-export type BorderZoneCollection = FeatureCollection<Polygon, BorderZoneProperties>;
+/**
+ * Polygons are the overlapping zone pieces; line strings are the zone's outer edge,
+ * drawn where no other piece covers it.
+ */
+export type BorderZoneCollection = FeatureCollection<
+  Polygon | LineString,
+  BorderZoneProperties
+>;
 
 const radiansPerDegree = Math.PI / 180;
 const simplificationToleranceMeters = 10;
 const maximumArcStepRadians = 15 * radiansPerDegree;
+/** Edge parts this long are kept or dropped as a whole. */
+const edgePartMeters = 150;
+/** Grid cell of the piece index, in degrees. */
+const pieceIndexCellDegrees = 0.1;
 
 /** A direction or offset in metres in a local east/north frame. */
 interface Vector {
@@ -274,27 +291,152 @@ function lineSegments(coordinates: readonly TrackCoordinate[]): readonly LineSeg
   return segments;
 }
 
-function zoneFeature(
+interface ZonePiece {
+  readonly area: Feature<Polygon, BorderZoneProperties>;
+  /** The piece's side away from the border: a quad's far edge or a sector's arc. */
+  readonly outerEdge: readonly Position[];
+  readonly box: LongitudeLatitudeBox;
+}
+
+function zonePiece(
   ring: Position[],
+  outerEdge: readonly Position[],
   country: string | null,
-): Feature<Polygon, BorderZoneProperties> {
+): ZonePiece {
   return {
-    type: 'Feature',
-    geometry: { type: 'Polygon', coordinates: [ring] },
-    properties: { country },
+    area: {
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [ring] },
+      properties: { country },
+    },
+    outerEdge,
+    box: boxOf(ring),
+  };
+}
+
+function sectorPiece(
+  center: TrackCoordinate,
+  from: Vector,
+  to: Vector,
+  radiusMeters: number,
+  country: string | null,
+): ZonePiece {
+  const ring = sectorRing(center, from, to, radiusMeters);
+  return zonePiece(ring, ring.slice(1, -1), country);
+}
+
+/**
+ * Whether a piece other than `own` strictly contains `point`, boundaries excluded.
+ * Pieces are bucketed by the grid cells their boxes touch.
+ */
+function coveredByOtherPiece(
+  pieces: readonly ZonePiece[],
+): (point: TrackCoordinate, own: number) => boolean {
+  const cellKey = (column: number, row: number) => `${String(column)}/${String(row)}`;
+  const cells = new Map<string, number[]>();
+  pieces.forEach(({ box }, index) => {
+    for (
+      let column = Math.floor(box.west / pieceIndexCellDegrees);
+      column <= Math.floor(box.east / pieceIndexCellDegrees);
+      column += 1
+    ) {
+      for (
+        let row = Math.floor(box.south / pieceIndexCellDegrees);
+        row <= Math.floor(box.north / pieceIndexCellDegrees);
+        row += 1
+      ) {
+        const cell = cells.get(cellKey(column, row));
+        if (cell === undefined) cells.set(cellKey(column, row), [index]);
+        else cell.push(index);
+      }
+    }
+  });
+  return (point, own) => {
+    const candidates =
+      cells.get(
+        cellKey(
+          Math.floor(point[0] / pieceIndexCellDegrees),
+          Math.floor(point[1] / pieceIndexCellDegrees),
+        ),
+      ) ?? [];
+    return candidates.some((index) => {
+      const piece = pieces[index];
+      return (
+        index !== own &&
+        piece !== undefined &&
+        boxContains(piece.box, point) &&
+        booleanPointInPolygon([point[0], point[1]], piece.area, {
+          ignoreBoundary: true,
+        })
+      );
+    });
   };
 }
 
 /**
+ * The parts of every piece's outer edge that no other piece covers: the outline of the
+ * merged zone away from the border. Merging the polygons themselves ran out of memory on
+ * real mountain borders, so the edge is cut into ~150 m parts tested one by one.
+ */
+function zoneEdges(
+  pieces: readonly ZonePiece[],
+): Feature<LineString, BorderZoneProperties>[] {
+  const isCovered = coveredByOtherPiece(pieces);
+  const edges: Feature<LineString, BorderZoneProperties>[] = [];
+  pieces.forEach((piece, pieceIndex) => {
+    let run: Position[] = [];
+    const flush = () => {
+      if (run.length >= 2) {
+        edges.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: run },
+          properties: piece.area.properties,
+        });
+      }
+      run = [];
+    };
+    for (let vertex = 1; vertex < piece.outerEdge.length; vertex += 1) {
+      const [startLongitude = 0, startLatitude = 0] = piece.outerEdge[vertex - 1] ?? [];
+      const [endLongitude = 0, endLatitude = 0] = piece.outerEdge[vertex] ?? [];
+      const parts = Math.max(
+        1,
+        Math.ceil(
+          geodesicDistanceMeters(
+            [startLongitude, startLatitude],
+            [endLongitude, endLatitude],
+          ) / edgePartMeters,
+        ),
+      );
+      const at = (fraction: number): Position => [
+        startLongitude + (endLongitude - startLongitude) * fraction,
+        startLatitude + (endLatitude - startLatitude) * fraction,
+      ];
+      for (let part = 0; part < parts; part += 1) {
+        const [middleLongitude = 0, middleLatitude = 0] = at((part + 0.5) / parts);
+        if (isCovered([middleLongitude, middleLatitude], pieceIndex)) {
+          flush();
+          continue;
+        }
+        if (run.length === 0) run.push(at(part / parts));
+        run.push(at((part + 1) / parts));
+      }
+    }
+    flush();
+  });
+  return edges;
+}
+
+/**
  * Each side's zone as a buffer on that side only: one quad per segment, a wedge at every
- * convex vertex, and a quarter-disc at each real line end. Pieces overlap; the map layer
- * applies its opacity once per layer, so overlaps do not darken.
+ * convex vertex, and a quarter-disc at each real line end, plus the merged zone's outer
+ * edge. Pieces overlap; the map layer applies its opacity once per layer, so overlaps do
+ * not darken.
  */
 export function buildBorderZones(
   lines: readonly BorderLine[],
   settings: BorderZoneSettings,
 ): BorderZoneCollection {
-  const features: Feature<Polygon, BorderZoneProperties>[] = [];
+  const pieces: ZonePiece[] = [];
   for (const line of lines) {
     const segments = lineSegments(simplifyLine(line.coordinates));
     const firstSegment = segments[0];
@@ -312,23 +454,26 @@ export function buildBorderZones(
       });
       for (const segment of segments) {
         const offset = normal(segment.tangent);
-        features.push(
-          zoneFeature(
+        const outerStart = offsetCoordinate(
+          segment.start,
+          offset.east * radiusMeters,
+          offset.north * radiusMeters,
+        );
+        const outerEnd = offsetCoordinate(
+          segment.end,
+          offset.east * radiusMeters,
+          offset.north * radiusMeters,
+        );
+        pieces.push(
+          zonePiece(
             [
               [segment.start[0], segment.start[1]],
               [segment.end[0], segment.end[1]],
-              offsetCoordinate(
-                segment.end,
-                offset.east * radiusMeters,
-                offset.north * radiusMeters,
-              ),
-              offsetCoordinate(
-                segment.start,
-                offset.east * radiusMeters,
-                offset.north * radiusMeters,
-              ),
+              outerEnd,
+              outerStart,
               [segment.start[0], segment.start[1]],
             ],
+            [outerStart, outerEnd],
             country,
           ),
         );
@@ -340,14 +485,12 @@ export function buildBorderZones(
         const turn = cross(previous.tangent, next.tangent);
         const convex = side === 'left' ? turn < 0 : turn > 0;
         if (!convex) continue;
-        features.push(
-          zoneFeature(
-            sectorRing(
-              previous.end,
-              normal(previous.tangent),
-              normal(next.tangent),
-              radiusMeters,
-            ),
+        pieces.push(
+          sectorPiece(
+            previous.end,
+            normal(previous.tangent),
+            normal(next.tangent),
+            radiusMeters,
             country,
           ),
         );
@@ -357,34 +500,33 @@ export function buildBorderZones(
           east: -firstSegment.tangent.east,
           north: -firstSegment.tangent.north,
         };
-        features.push(
-          zoneFeature(
-            sectorRing(
-              firstSegment.start,
-              normal(firstSegment.tangent),
-              outward,
-              radiusMeters,
-            ),
+        pieces.push(
+          sectorPiece(
+            firstSegment.start,
+            normal(firstSegment.tangent),
+            outward,
+            radiusMeters,
             country,
           ),
         );
       }
       if (line.endIsLineEnd) {
-        features.push(
-          zoneFeature(
-            sectorRing(
-              lastSegment.end,
-              normal(lastSegment.tangent),
-              lastSegment.tangent,
-              radiusMeters,
-            ),
+        pieces.push(
+          sectorPiece(
+            lastSegment.end,
+            normal(lastSegment.tangent),
+            lastSegment.tangent,
+            radiusMeters,
             country,
           ),
         );
       }
     }
   }
-  return { type: 'FeatureCollection', features };
+  return {
+    type: 'FeatureCollection',
+    features: [...pieces.map((piece) => piece.area), ...zoneEdges(pieces)],
+  };
 }
 
 interface LongitudeLatitudeBox {
@@ -469,18 +611,22 @@ export function borderZoneCountriesEntered(
   samples: readonly TrackCoordinate[],
   zones: BorderZoneCollection,
 ): readonly (string | null)[] {
-  const candidates = zones.features.map((feature) => ({
-    feature,
-    box: boxOf(feature.geometry.coordinates[0] ?? []),
-  }));
+  const candidates = zones.features.flatMap(({ geometry, properties }) =>
+    geometry.type === 'Polygon'
+      ? [
+          {
+            geometry,
+            country: properties.country,
+            box: boxOf(geometry.coordinates[0] ?? []),
+          },
+        ]
+      : [],
+  );
   const entered = new Set<string | null>();
   for (const sample of samples) {
-    for (const { feature, box } of candidates) {
-      if (entered.has(feature.properties.country) || !boxContains(box, sample))
-        continue;
-      if (booleanPointInPolygon([sample[0], sample[1]], feature)) {
-        entered.add(feature.properties.country);
-      }
+    for (const { geometry, country, box } of candidates) {
+      if (entered.has(country) || !boxContains(box, sample)) continue;
+      if (booleanPointInPolygon([sample[0], sample[1]], geometry)) entered.add(country);
     }
   }
   return [...entered];

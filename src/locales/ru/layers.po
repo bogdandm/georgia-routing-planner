@@ -39,6 +39,11 @@ msgstr "{offsetLabel} от заката"
 msgid "{size} px"
 msgstr "{size} пикс."
 
+#. js-lingui-id: Kvq0io
+#: src/presentation/layers/LayersPanel.tsx
+msgid "A faint red tint with a dashed edge inside state borders near a planned, viewed, or imported track. Widths are in Settings."
+msgstr "Бледно-красная заливка с пунктирной границей у государственных границ рядом с планируемым, открытым или импортируемым треком. Ширина задаётся в настройках."
+
 #. js-lingui-id: bXom1Q
 #: src/presentation/layers/LayersPanel.tsx
 msgid "All weather fields use the same metadata-selected forecast frame."
@@ -320,11 +325,6 @@ msgstr "Охраняемые территории"
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Red perimeters for provider-identified military land."
 msgstr "Военные территории по данным поставщика, обведённые красным."
-
-#. js-lingui-id: FqgZoO
-#: src/presentation/layers/LayersPanel.tsx
-msgid "Red stripes inside state borders near a planned, viewed, or imported track. Widths are in Settings."
-msgstr "Красная штриховка у государственных границ рядом с планируемым, открытым или импортируемым треком. Ширина задаётся в настройках."
 
 #. js-lingui-id: 5rAKFG
 #: src/presentation/layers/LayersPanel.tsx

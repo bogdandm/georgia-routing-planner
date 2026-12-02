@@ -2418,7 +2418,7 @@ describe('MapLibreLayerController', () => {
     expect(map.layers.has(routeSearchLayerIds.arcs)).toBe(false);
   });
 
-  it('draws track and viewport border zones as one striped fill below borders and tracks', async () => {
+  it('draws track and viewport border zones as a tint with a dashed edge below borders and tracks', async () => {
     const services = createTestServices();
     const controller = services.mapLayers;
     if (controller === null) return;
@@ -2460,11 +2460,19 @@ describe('MapLibreLayerController', () => {
     );
     expect(map.layers.get(borderZoneLayerIds.fill)).toMatchObject({
       type: 'fill',
-      paint: { 'fill-pattern': basemapImageIds.borderZonePattern },
+      paint: { 'fill-color': mapVisualPalette.borderZone.color },
+    });
+    expect(map.layers.get(borderZoneLayerIds.edge)).toMatchObject({
+      type: 'line',
+      paint: { 'line-dasharray': [4, 3] },
     });
     const layerOrder = map.getLayersOrder();
     const zoneIndex = layerOrder.indexOf(borderZoneLayerIds.fill);
-    expect(zoneIndex).toBe(layerOrder.indexOf(mapLayerIds.boundaries) - 1);
+    expect(layerOrder.slice(zoneIndex, zoneIndex + 3)).toEqual([
+      borderZoneLayerIds.fill,
+      borderZoneLayerIds.edge,
+      mapLayerIds.boundaries,
+    ]);
     const trackLayerIds = Object.values(importedTrackLayerIds).filter((id) =>
       map.layers.has(id),
     );
@@ -2481,6 +2489,7 @@ describe('MapLibreLayerController', () => {
     controller.setBorderZones('viewport', null);
     expect(map.sources.has(mapSourceIds.borderZones)).toBe(false);
     expect(map.layers.has(borderZoneLayerIds.fill)).toBe(false);
+    expect(map.layers.has(borderZoneLayerIds.edge)).toBe(false);
 
     controller.setBorderZonesEnabled(false);
     await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({

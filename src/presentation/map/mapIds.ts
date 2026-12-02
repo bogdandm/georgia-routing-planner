@@ -120,6 +120,7 @@ export const routeSearchLayerIds = {
 } as const;
 export const borderZoneLayerIds = {
   fill: 'border-zones-fill',
+  edge: 'border-zones-edge',
 } as const;
 export const measurementLayerIds = {
   routed: 'measurement-routed',
@@ -222,7 +223,6 @@ export const basemapImageIds = {
   cemeteryPattern: 'basemap-cemetery-pattern',
   protectedAreaPattern: 'basemap-protected-area-pattern',
   protectedAreaSparsePattern: 'basemap-protected-area-sparse-pattern',
-  borderZonePattern: 'basemap-border-zone-pattern',
 } as const;
 
 /**

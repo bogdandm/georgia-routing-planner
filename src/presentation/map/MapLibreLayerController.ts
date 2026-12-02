@@ -69,7 +69,6 @@ import type { SavedMarker } from '@/domain/markers/savedMarker';
 import type { TrackMarker } from '@/domain/tracks/localTrack';
 import { createBasemapImage } from '@/presentation/map/basemapSymbols';
 import {
-  basemapImageIds,
   borderZoneLayerIds,
   importedTrackEndpointImageIds,
   importedTrackLayerIds,
@@ -5206,8 +5205,8 @@ export class MapLibreLayerController {
     ];
     try {
       if (features.length === 0) {
-        if (map.getLayer(borderZoneLayerIds.fill) !== undefined) {
-          map.removeLayer(borderZoneLayerIds.fill);
+        for (const layerId of [borderZoneLayerIds.edge, borderZoneLayerIds.fill]) {
+          if (map.getLayer(layerId) !== undefined) map.removeLayer(layerId);
         }
         if (map.getSource(mapSourceIds.borderZones) !== undefined) {
           map.removeSource(mapSourceIds.borderZones);
@@ -5223,22 +5222,42 @@ export class MapLibreLayerController {
       ) {
         throw new Error('The border zone source cannot update its data.');
       }
+      const beforeLayerId =
+        map.getLayer(mapInsertionPoints.borderZonesBeforeLayerId) === undefined
+          ? undefined
+          : mapInsertionPoints.borderZonesBeforeLayerId;
+      // Layer opacity applies once per layer, so overlapping zone pieces and duplicate
+      // edges from both owners do not darken, and shared piece edges stay invisible.
       if (map.getLayer(borderZoneLayerIds.fill) === undefined) {
-        // Layer opacity applies once per layer, so overlapping zone pieces do not darken.
         map.addLayer(
           {
             id: borderZoneLayerIds.fill,
             type: 'fill',
             source: mapSourceIds.borderZones,
+            filter: ['==', ['geometry-type'], 'Polygon'],
             paint: {
-              'fill-pattern': basemapImageIds.borderZonePattern,
-              'fill-antialias': false,
-              'fill-layer-opacity': 0.4,
+              'fill-color': mapVisualPalette.borderZone.color,
+              'fill-layer-opacity': 0.08,
             },
           },
-          map.getLayer(mapInsertionPoints.borderZonesBeforeLayerId) === undefined
-            ? undefined
-            : mapInsertionPoints.borderZonesBeforeLayerId,
+          beforeLayerId,
+        );
+      }
+      if (map.getLayer(borderZoneLayerIds.edge) === undefined) {
+        map.addLayer(
+          {
+            id: borderZoneLayerIds.edge,
+            type: 'line',
+            source: mapSourceIds.borderZones,
+            filter: ['==', ['geometry-type'], 'LineString'],
+            paint: {
+              'line-color': mapVisualPalette.borderZone.color,
+              'line-width': 1.5,
+              'line-dasharray': [4, 3],
+              'line-layer-opacity': 0.2,
+            },
+          },
+          beforeLayerId,
         );
       }
     } catch {

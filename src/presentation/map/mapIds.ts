@@ -120,6 +120,8 @@ export const routeSearchLayerIds = {
 } as const;
 export const borderZoneLayerIds = {
   fill: 'border-zones-fill',
+  /** Continuous white halo under the dashed edge, so it reads over satellite imagery. */
+  edgeHalo: 'border-zones-edge-halo',
   edge: 'border-zones-edge',
   /** Warning triangles where the active track enters a zone; clicking one reveals the alert. */
   entries: 'border-zones-entries',

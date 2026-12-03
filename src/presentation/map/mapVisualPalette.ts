@@ -110,11 +110,13 @@ export const mapVisualPalette = {
     disputed: '#D1002B',
   },
   /**
-   * Permit zones inside state borders: a faint flat tint and a dashed outer edge.
-   * Hatching shimmered against relief and contours.
+   * Permit zones inside state borders: a faint flat tint and a dashed red outer edge on a
+   * white halo. Hatching shimmered against relief and contours; the halo keeps the edge
+   * visible over dark satellite imagery.
    */
   borderZone: {
     color: '#D32F2F',
+    halo: '#FFFFFF',
   },
   poi: {
     water: '#0B6E99',

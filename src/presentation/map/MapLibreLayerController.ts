@@ -5248,6 +5248,22 @@ export class MapLibreLayerController {
           beforeLayerId,
         );
       }
+      if (map.getLayer(borderZoneLayerIds.edgeHalo) === undefined) {
+        map.addLayer(
+          {
+            id: borderZoneLayerIds.edgeHalo,
+            type: 'line',
+            source: mapSourceIds.borderZones,
+            filter: ['==', ['geometry-type'], 'LineString'],
+            paint: {
+              'line-color': mapVisualPalette.borderZone.halo,
+              'line-width': 4,
+              'line-layer-opacity': 0.6,
+            },
+          },
+          beforeLayerId,
+        );
+      }
       if (map.getLayer(borderZoneLayerIds.edge) === undefined) {
         map.addLayer(
           {
@@ -5257,9 +5273,9 @@ export class MapLibreLayerController {
             filter: ['==', ['geometry-type'], 'LineString'],
             paint: {
               'line-color': mapVisualPalette.borderZone.color,
-              'line-width': 1.5,
-              'line-dasharray': [4, 3],
-              'line-layer-opacity': 0.5,
+              'line-width': 2,
+              'line-dasharray': [3, 2],
+              'line-layer-opacity': 0.9,
             },
           },
           beforeLayerId,

@@ -2462,14 +2462,19 @@ describe('MapLibreLayerController', () => {
       type: 'fill',
       paint: { 'fill-color': mapVisualPalette.borderZone.color },
     });
-    expect(map.layers.get(borderZoneLayerIds.edge)).toMatchObject({
+    const edge = map.layers.get(borderZoneLayerIds.edge);
+    expect(edge?.type).toBe('line');
+    expect(edge?.paint).toHaveProperty('line-dasharray');
+    expect(map.layers.get(borderZoneLayerIds.edgeHalo)).toMatchObject({
       type: 'line',
-      paint: { 'line-dasharray': [4, 3] },
+      paint: { 'line-color': mapVisualPalette.borderZone.halo },
     });
     const layerOrder = map.getLayersOrder();
     const zoneIndex = layerOrder.indexOf(borderZoneLayerIds.fill);
-    expect(layerOrder.slice(zoneIndex, zoneIndex + 3)).toEqual([
+    // The continuous halo sits under the dashed edge, both below the basemap borders.
+    expect(layerOrder.slice(zoneIndex, zoneIndex + 4)).toEqual([
       borderZoneLayerIds.fill,
+      borderZoneLayerIds.edgeHalo,
       borderZoneLayerIds.edge,
       mapLayerIds.boundaries,
     ]);
@@ -2488,8 +2493,10 @@ describe('MapLibreLayerController', () => {
     );
     controller.setBorderZones('viewport', null);
     expect(map.sources.has(mapSourceIds.borderZones)).toBe(false);
-    expect(map.layers.has(borderZoneLayerIds.fill)).toBe(false);
-    expect(map.layers.has(borderZoneLayerIds.edge)).toBe(false);
+
+    for (const layerId of Object.values(borderZoneLayerIds)) {
+      expect(map.layers.has(layerId)).toBe(false);
+    }
 
     controller.setBorderZonesEnabled(false);
     await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({

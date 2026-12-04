@@ -75,8 +75,8 @@ describe('BorderZoneSettingsPanel', () => {
     await user.type(screen.getByRole('combobox', { name: 'Add country' }), 'Azerb');
     await user.click(screen.getByRole('option', { name: 'Azerbaijan' }));
 
-    expect(screen.getByRole('spinbutton', { name: 'Azerbaijan, km' })).toHaveValue(3);
-    expect(countryWidths().AZE).toBe(3);
+    expect(screen.getByRole('spinbutton', { name: 'Azerbaijan, km' })).toHaveValue(5);
+    expect(countryWidths().AZE).toBe(5);
     expect(screen.getByRole('combobox', { name: 'Add country' })).toHaveValue('');
 
     await user.click(screen.getByRole('button', { name: 'Remove Azerbaijan' }));
@@ -98,7 +98,7 @@ describe('BorderZoneSettingsPanel', () => {
     expect(countryWidths().GEO).toBe(5);
     expect(screen.getByRole('spinbutton', { name: 'Georgia, km' })).toHaveValue(5);
     expect(screen.getByRole('spinbutton', { name: 'Other countries, km' })).toHaveValue(
-      3,
+      5,
     );
     expect(screen.queryByText('Enter 0–100 km.')).toBeNull();
   });

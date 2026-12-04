@@ -91,10 +91,11 @@ panel.
   country with its width and a remove button, an **Add country** search that adds a
   country at the current default, and **Restore built-in values**. Widths run from 0 to
   100 km, 0 meaning no zone; invalid text shows an error and changes nothing. Built-ins
-  are Georgia 5, Armenia 5, Kazakhstan 25, Kyrgyzstan 50, Tajikistan 25, and Pakistan 16
-  km, with 3 km for every other country; the legal sources are cited beside them in
-  `src/domain/borders/borderZones.ts`. Widths stay in this browser and travel in data
-  archives; they are not synchronized.
+  are Georgia 5, Armenia 1, Kazakhstan 25, Kyrgyzstan 50, and Tajikistan 25 km, with 5
+  km for every other country; the sources are cited beside them in
+  `src/domain/borders/borderZones.ts`. Saved widths are kept as entered, so new
+  built-ins reach them only through **Restore built-in values**. Widths stay in this
+  browser and travel in data archives; they are not synchronized.
 - Storage shows only browser-supplied measurements: origin usage and quota, IndexedDB,
   Cache Storage, localStorage, residual origin data, and Chromium's optional JavaScript
   heap estimate. Browser HTTP and MapLibre tile caches are not measurable, so no size or

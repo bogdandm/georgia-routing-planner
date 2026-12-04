@@ -34,6 +34,11 @@ test seam, not architectural symmetry.
   `tests/helpers/`. Prefer the existing `@test` alias over deep relative imports.
 - Do not create a broad internal test framework merely to reduce repetition. Test
   helpers must improve clarity rather than hide behavior behind abstraction.
+- CI shards Vitest by file: each shard gets an equal number of files ordered by path
+  hash, and one worker runs a whole file. A slow file therefore sets its shard's minimum
+  duration. Keep each file under about a minute of CI test time; split a growing
+  `WorkspaceShell.<behavior>.test.tsx` by behavior and keep its shared setup in
+  `tests/helpers/workspaceShellTestSupport.tsx`.
 - Report test LOC and test-file changes separately from production measurements.
 
 ## Test tools and boundaries

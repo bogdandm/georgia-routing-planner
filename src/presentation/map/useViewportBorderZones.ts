@@ -49,7 +49,11 @@ export function useViewportBorderZones(): void {
           controller.signal,
         )
         .then((lines) => {
-          mapLayers?.setBorderZones('viewport', buildBorderZones(lines, settings));
+          // Lines come from the margin around the view; only zones reaching it are built.
+          mapLayers?.setBorderZones(
+            'viewport',
+            buildBorderZones(lines, settings, viewport.bounds),
+          );
         })
         .catch(() => {
           if (controller.signal.aborted) return;

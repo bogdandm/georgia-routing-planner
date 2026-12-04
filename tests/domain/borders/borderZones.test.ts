@@ -123,6 +123,71 @@ describe('border zones', () => {
       endIsLineEnd: true,
     };
     expect(entered([[44.1256, 41.9809]], [turningLeft])).toEqual(['GEO']);
+
+    // Diagonal segments: the corner's own segments must not end its wedge.
+    const valley: BorderLine = {
+      coordinates: [
+        [44, 42.05],
+        [44.1, 42],
+        [44.2, 42.05],
+      ],
+      left: 'ARM',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    expect(entered([[44.1, 41.973]], [valley])).toEqual(['GEO']);
+  });
+
+  it('stops a zone at a meander of its own border', () => {
+    // A Georgian peninsula about 1.7 km wide and 2.2 km deep pokes north into Armenia.
+    const peninsula: BorderLine = {
+      coordinates: [
+        [44, 42],
+        [44.1, 42],
+        [44.1, 42.02],
+        [44.12, 42.02],
+        [44.12, 42],
+        [44.2, 42],
+      ],
+      left: 'ARM',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    expect(entered([[44.11, 42.01]], [peninsula])).toEqual(['GEO']);
+    // In Armenia east of the peninsula: past Armenia's 1 km, within 5 km of Georgia.
+    expect(entered([[44.15, 42.015]], [peninsula])).toEqual([]);
+  });
+
+  it('keeps a line end from reaching past another border leaving the same point', () => {
+    const georgiaArmenia: BorderLine = {
+      coordinates: [
+        [44, 42],
+        [44.1, 42],
+      ],
+      left: 'ARM',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    // Southward from the tripoint, with Azerbaijan to the east.
+    const georgiaAzerbaijan: BorderLine = {
+      coordinates: [
+        [44.1, 42],
+        [44.1, 41.9],
+      ],
+      left: 'AZE',
+      right: 'GEO',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    expect(
+      entered([[44.12, 41.98]], [georgiaArmenia, georgiaAzerbaijan], {
+        defaultKilometers: 0,
+        countryKilometers: { GEO: 5 },
+      }),
+    ).toEqual([]);
   });
 
   it('outlines the merged zone and drops edge parts that other pieces cover', () => {
@@ -228,6 +293,42 @@ describe('border zones', () => {
     for (const [longitude] of samples) {
       expect(Math.abs(longitude)).toBeGreaterThanOrEqual(179.99);
     }
+  });
+
+  it('builds only the zones reaching an area, also past the antimeridian', () => {
+    const area = { west: 44.24, south: 41.99, east: 44.26, north: 42.01 };
+    const zones = buildBorderZones([eastwardLine], settings, area);
+    expect(borderZoneCrossings([[44.25, 42.04]], zones).entered).toEqual(['GEO']);
+    // Georgia's zone near the far end of the line cannot reach the area.
+    expect(borderZoneCrossings([[44.45, 42.04]], zones).entered).toEqual([]);
+    // A map panned once around the world reports the same area 360° east.
+    const panned = buildBorderZones([eastwardLine], settings, {
+      ...area,
+      west: area.west + 360,
+      east: area.east + 360,
+    });
+    expect(borderZoneCrossings([[44.25, 42.04]], panned).entered).toEqual(['GEO']);
+  });
+
+  it('keeps the full width along a long segment', () => {
+    // 50 km north; Kyrgyzstan's 50 km zone lies to the west.
+    const northward: BorderLine = {
+      coordinates: [
+        [74, 42],
+        [74, 42.45],
+      ],
+      left: 'KGZ',
+      right: 'KAZ',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    const westOfFarEnd = (kilometers: number): TrackCoordinate => [
+      74 - kilometers / (111.195 * Math.cos((42.44 * Math.PI) / 180)),
+      42.44,
+    ];
+    const kyrgyzstan = { defaultKilometers: 0, countryKilometers: { KGZ: 50 } };
+    expect(entered([westOfFarEnd(49.9)], [northward], kyrgyzstan)).toEqual(['KGZ']);
+    expect(entered([westOfFarEnd(50.1)], [northward], kyrgyzstan)).toEqual([]);
   });
 
   it('takes the widest of the default and every country as the lookup margin', () => {

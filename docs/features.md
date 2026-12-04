@@ -553,8 +553,9 @@ the order the track enters them, whatever the Layers choice. Clicking a triangle
 the track's details, scrolls to that alert, and makes it flash. A border side without a
 country in the map data uses the default width and is not named. A failed check says
 **Border zones could not be checked.** Disputed and occupation lines are not state
-borders and get no zone. Where a border meanders within a zone width of itself, a zone
-can reach slightly across the line; the drawing and the warning agree there.
+borders and get no zone. A zone stops at the first state border line it meets, so where
+a border meanders, or at a point where three countries meet, it never reaches into the
+neighbouring country; the drawing and the warning agree there.
 
 #### Track points
 

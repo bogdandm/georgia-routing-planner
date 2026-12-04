@@ -76,8 +76,18 @@ const maximumArcStepRadians = 15 * radiansPerDegree;
 const edgePartMeters = 150;
 /** Six halvings of a ~150 m part place a coverage change within about 2.5 m. */
 const edgeTransitionBisections = 6;
-/** Grid cell of the piece index, in degrees. */
-const pieceIndexCellDegrees = 0.1;
+/**
+ * Grid cells of the zone piece and border segment indexes, in degrees. Pieces are queried
+ * by point many times per edge, so their cells are small; segments are queried by a
+ * piece's whole reach, up to the widest zone, so theirs are coarse.
+ */
+const pieceIndexCellDegrees = 0.02;
+const segmentIndexCellDegrees = 0.1;
+/**
+ * Longer border segments are split so each strip's local frame stays within metres of
+ * true distances; frames drift with distance from their origin's latitude.
+ */
+const maximumFanSegmentMeters = 2_000;
 
 /** A direction or offset in metres in a local east/north frame. */
 interface Vector {
@@ -170,6 +180,30 @@ function fromLocal(origin: TrackCoordinate, offset: Vector): Position {
         radiansPerDegree,
     origin[1] + offset.north / EARTH_RADIUS_METERS / radiansPerDegree,
   ];
+}
+
+/**
+ * The point `radiusMeters` along `direction` from `rayOrigin`, both in `frame`'s local
+ * metres. The offset is taken at the ray's own origin over its mean latitude, so the full
+ * width holds however far the ray starts or ends from `frame`.
+ */
+function fullReach(
+  frame: TrackCoordinate,
+  rayOrigin: Vector,
+  direction: Vector,
+  radiusMeters: number,
+): Vector {
+  const [longitude = 0, latitude = 0] = fromLocal(frame, rayOrigin);
+  const reachedLatitude =
+    latitude +
+    (direction.north * radiusMeters) / EARTH_RADIUS_METERS / radiansPerDegree;
+  const reachedLongitude =
+    longitude +
+    (direction.east * radiusMeters) /
+      (EARTH_RADIUS_METERS *
+        Math.cos(((latitude + reachedLatitude) / 2) * radiansPerDegree)) /
+      radiansPerDegree;
+  return localOffset(frame, [reachedLongitude, reachedLatitude]);
 }
 
 /** Metres east and north of `origin`, measured at `origin`'s latitude. */
@@ -395,8 +429,12 @@ function reachedFarSide(fan: RayFan, obstacles: readonly LocalSegment[]): FarSid
   return { points, openRuns };
 }
 
-/** Rays along a segment `length` metres long from the origin, all along `normal`. */
+/**
+ * Rays along a segment `length` metres long from `frame`, the segment's start, all along
+ * `normal`.
+ */
 function segmentFan(
+  frame: TrackCoordinate,
   length: number,
   tangent: Vector,
   normal: Vector,
@@ -439,7 +477,10 @@ function segmentFan(
           (dot(end, tangent) - startAlong) * (startBeyond / (startBeyond - endBeyond)),
       ];
     },
-    reach: (from, to) => [at(from, radiusMeters), at(to, radiusMeters)],
+    reach: (from, to) => [
+      fullReach(frame, at(from, 0), normal, radiusMeters),
+      fullReach(frame, at(to, 0), normal, radiusMeters),
+    ],
   };
 }
 
@@ -448,8 +489,12 @@ function turnAngle(from: Vector, turn: 1 | -1, point: Vector): number {
   return Math.atan2(turn * cross(from, point), dot(from, point));
 }
 
-/** Rays from the origin, turning from `from` by up to `sweep` radians toward `turn`. */
+/**
+ * Rays from `frame`, the fan's center, turning from `from` by up to `sweep` radians toward
+ * `turn`.
+ */
 function pointFan(
+  frame: TrackCoordinate,
   from: Vector,
   sweep: number,
   turn: 1 | -1,
@@ -497,10 +542,14 @@ function pointFan(
     },
     reach: (from, to) => {
       const steps = Math.max(1, Math.ceil((to - from) / maximumArcStepRadians));
-      return Array.from({ length: steps + 1 }, (_, step) => {
-        const ray = direction(from + ((to - from) * step) / steps);
-        return { east: ray.east * radiusMeters, north: ray.north * radiusMeters };
-      });
+      return Array.from({ length: steps + 1 }, (_, step) =>
+        fullReach(
+          frame,
+          origin,
+          direction(from + ((to - from) * step) / steps),
+          radiusMeters,
+        ),
+      );
     },
   };
 }
@@ -512,6 +561,7 @@ interface LineSegment {
   readonly tangent: Vector;
 }
 
+/** Border segments, each split into equal parts no longer than `maximumFanSegmentMeters`. */
 function lineSegments(coordinates: readonly TrackCoordinate[]): readonly LineSegment[] {
   const segments: LineSegment[] = [];
   for (let index = 1; index < coordinates.length; index += 1) {
@@ -519,7 +569,23 @@ function lineSegments(coordinates: readonly TrackCoordinate[]): readonly LineSeg
     const end = coordinates[index];
     if (start === undefined || end === undefined) continue;
     const tangent = unitVector(segmentTangent(start, end));
-    if (tangent !== null) segments.push({ start, end, tangent });
+    if (tangent === null) continue;
+    const parts = Math.ceil(
+      geodesicDistanceMeters(start, end) / maximumFanSegmentMeters,
+    );
+    let partStart = start;
+    for (let part = 1; part <= parts; part += 1) {
+      const fraction = part / parts;
+      const partEnd: TrackCoordinate =
+        part === parts
+          ? end
+          : [
+              start[0] + (end[0] - start[0]) * fraction,
+              start[1] + (end[1] - start[1]) * fraction,
+            ];
+      segments.push({ start: partStart, end: partEnd, tangent });
+      partStart = partEnd;
+    }
   }
   return segments;
 }
@@ -575,7 +641,7 @@ function sectorPiece(
   const blocking: LocalSegment[] = [];
   for (const segment of obstaclesWithin([
     origin,
-    ...pointFan(from, sweep, turn, radiusMeters).reach(0, sweep),
+    ...pointFan(center, from, sweep, turn, radiusMeters).reach(0, sweep),
   ])) {
     const startDistance = Math.hypot(segment.start.east, segment.start.north);
     const endDistance = Math.hypot(segment.end.east, segment.end.north);
@@ -591,31 +657,36 @@ function sectorPiece(
     if (angle > -Math.PI / 2 && angle < sweep) sweep = Math.max(0, angle);
   }
   if (sweep === 0) return null;
-  const farSide = reachedFarSide(pointFan(from, sweep, turn, radiusMeters), blocking);
+  const farSide = reachedFarSide(
+    pointFan(center, from, sweep, turn, radiusMeters),
+    blocking,
+  );
   return zonePiece(center, [origin, ...farSide.points, origin], farSide, country);
 }
 
 /** Indexes of the boxes sharing a grid cell with `query`; boxes are bucketed by cells. */
 function boxIndex(
   boxes: readonly LongitudeLatitudeBox[],
+  cellDegrees: number,
 ): (query: LongitudeLatitudeBox) => readonly number[] {
-  const cellKey = (column: number, row: number) => `${String(column)}/${String(row)}`;
-  const forEachCell = (box: LongitudeLatitudeBox, visit: (key: string) => void) => {
+  // Rows stay within ±2^15 cells for cells of 0.003° and up, so keys never collide.
+  const cellKey = (column: number, row: number) => column * 65_536 + row + 32_768;
+  const forEachCell = (box: LongitudeLatitudeBox, visit: (key: number) => void) => {
     for (
-      let column = Math.floor(box.west / pieceIndexCellDegrees);
-      column <= Math.floor(box.east / pieceIndexCellDegrees);
+      let column = Math.floor(box.west / cellDegrees);
+      column <= Math.floor(box.east / cellDegrees);
       column += 1
     ) {
       for (
-        let row = Math.floor(box.south / pieceIndexCellDegrees);
-        row <= Math.floor(box.north / pieceIndexCellDegrees);
+        let row = Math.floor(box.south / cellDegrees);
+        row <= Math.floor(box.north / cellDegrees);
         row += 1
       ) {
         visit(cellKey(column, row));
       }
     }
   };
-  const cells = new Map<string, number[]>();
+  const cells = new Map<number, number[]>();
   boxes.forEach((box, index) => {
     forEachCell(box, (key) => {
       const cell = cells.get(key);
@@ -627,12 +698,12 @@ function boxIndex(
   const lastQuery = new Uint32Array(boxes.length);
   let query = 0;
   return (queryBox) => {
-    const column = Math.floor(queryBox.west / pieceIndexCellDegrees);
-    const row = Math.floor(queryBox.south / pieceIndexCellDegrees);
+    const column = Math.floor(queryBox.west / cellDegrees);
+    const row = Math.floor(queryBox.south / cellDegrees);
     // Points, the most frequent queries, touch one cell and need no deduplication.
     if (
-      column === Math.floor(queryBox.east / pieceIndexCellDegrees) &&
-      row === Math.floor(queryBox.north / pieceIndexCellDegrees)
+      column === Math.floor(queryBox.east / cellDegrees) &&
+      row === Math.floor(queryBox.north / cellDegrees)
     ) {
       return cells.get(cellKey(column, row)) ?? [];
     }
@@ -653,7 +724,10 @@ function boxIndex(
 function coveredByOtherPiece(
   pieces: readonly ZonePiece[],
 ): (point: TrackCoordinate, own: number) => boolean {
-  const candidatesAt = boxIndex(pieces.map((piece) => piece.box));
+  const candidatesAt = boxIndex(
+    pieces.map((piece) => piece.box),
+    pieceIndexCellDegrees,
+  );
   return (point, own) =>
     candidatesAt(pointBox(point)).some((index) => {
       const piece = pieces[index];
@@ -766,6 +840,13 @@ export function buildBorderZones(
   settings: BorderZoneSettings,
   area?: LongitudeLatitudeBox,
 ): BorderZoneCollection {
+  // A map panned across the antimeridian reports longitudes past ±180°; lines never do.
+  const shift =
+    area === undefined ? 0 : 360 * Math.round((area.west + area.east) / 720);
+  const within =
+    area === undefined
+      ? undefined
+      : { ...area, west: area.west - shift, east: area.east - shift };
   const segmentsByLine = lines.map((line) =>
     lineSegments(simplifyLine(line.coordinates)),
   );
@@ -773,7 +854,7 @@ export function buildBorderZones(
   const segmentBoxes = allSegments.map((segment) =>
     boxOf([segment.start, segment.end]),
   );
-  const segmentsTouching = boxIndex(segmentBoxes);
+  const segmentsTouching = boxIndex(segmentBoxes, segmentIndexCellDegrees);
   /**
    * Border segments near the unclipped `outline` of a piece, in `origin`'s local frame;
    * the margin covers the arc bulging past its chords.
@@ -829,8 +910,8 @@ export function buildBorderZones(
         own: readonly LineSegment[],
       ) => {
         if (
-          area !== undefined &&
-          !boxesOverlap(expandedBox(pointBox(center), radiusMeters), area)
+          within !== undefined &&
+          !boxesOverlap(expandedBox(pointBox(center), radiusMeters), within)
         ) {
           return;
         }
@@ -841,10 +922,10 @@ export function buildBorderZones(
       };
       for (const segment of segments) {
         if (
-          area !== undefined &&
+          within !== undefined &&
           !boxesOverlap(
             expandedBox(boxOf([segment.start, segment.end]), radiusMeters),
-            area,
+            within,
           )
         ) {
           continue;
@@ -858,7 +939,7 @@ export function buildBorderZones(
           north: offset.north * radiusMeters,
         };
         const farSide = reachedFarSide(
-          segmentFan(length, tangent, offset, radiusMeters),
+          segmentFan(segment.start, length, tangent, offset, radiusMeters),
           obstacles(
             segment.start,
             [
@@ -1039,7 +1120,10 @@ export function borderZoneCrossings(
         ]
       : [],
   );
-  const candidatesAt = boxIndex(areas.map((area) => area.box));
+  const candidatesAt = boxIndex(
+    areas.map((area) => area.box),
+    pieceIndexCellDegrees,
+  );
   const entered = new Set<string | null>();
   const entries: TrackCoordinate[] = [];
   let wasInside = false;

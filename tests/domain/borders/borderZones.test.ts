@@ -295,6 +295,42 @@ describe('border zones', () => {
     }
   });
 
+  it('builds only the zones reaching an area, also past the antimeridian', () => {
+    const area = { west: 44.24, south: 41.99, east: 44.26, north: 42.01 };
+    const zones = buildBorderZones([eastwardLine], settings, area);
+    expect(borderZoneCrossings([[44.25, 42.04]], zones).entered).toEqual(['GEO']);
+    // Georgia's zone near the far end of the line cannot reach the area.
+    expect(borderZoneCrossings([[44.45, 42.04]], zones).entered).toEqual([]);
+    // A map panned once around the world reports the same area 360° east.
+    const panned = buildBorderZones([eastwardLine], settings, {
+      ...area,
+      west: area.west + 360,
+      east: area.east + 360,
+    });
+    expect(borderZoneCrossings([[44.25, 42.04]], panned).entered).toEqual(['GEO']);
+  });
+
+  it('keeps the full width along a long segment', () => {
+    // 50 km north; Kyrgyzstan's 50 km zone lies to the west.
+    const northward: BorderLine = {
+      coordinates: [
+        [74, 42],
+        [74, 42.45],
+      ],
+      left: 'KGZ',
+      right: 'KAZ',
+      startIsLineEnd: true,
+      endIsLineEnd: true,
+    };
+    const westOfFarEnd = (kilometers: number): TrackCoordinate => [
+      74 - kilometers / (111.195 * Math.cos((42.44 * Math.PI) / 180)),
+      42.44,
+    ];
+    const kyrgyzstan = { defaultKilometers: 0, countryKilometers: { KGZ: 50 } };
+    expect(entered([westOfFarEnd(49.9)], [northward], kyrgyzstan)).toEqual(['KGZ']);
+    expect(entered([westOfFarEnd(50.1)], [northward], kyrgyzstan)).toEqual([]);
+  });
+
   it('takes the widest of the default and every country as the lookup margin', () => {
     expect(largestBorderZoneKilometers(settings)).toBe(5);
     expect(

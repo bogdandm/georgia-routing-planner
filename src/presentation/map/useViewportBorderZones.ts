@@ -49,10 +49,20 @@ export function useViewportBorderZones(): void {
           controller.signal,
         )
         .then((lines) => {
-          // Lines come from the margin around the view; only zones reaching it are built.
+          // Lines come from the margin around the view. Zones are built only where they
+          // reach the view grown by half its size, so a pan shows no missing zone pieces
+          // before the next rebuild.
+          const { west, south, east, north } = viewport.bounds;
+          const halfWidth = (east - west) / 2;
+          const halfHeight = (north - south) / 2;
           mapLayers?.setBorderZones(
             'viewport',
-            buildBorderZones(lines, settings, viewport.bounds),
+            buildBorderZones(lines, settings, {
+              west: west - halfWidth,
+              south: south - halfHeight,
+              east: east + halfWidth,
+              north: north + halfHeight,
+            }),
           );
         })
         .catch(() => {

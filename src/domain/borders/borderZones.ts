@@ -30,22 +30,20 @@ export const borderZoneProximityMeters = 15_000;
  * Built-in permit-zone widths:
  * - GEO 5 km: Law of Georgia on the State Border, border area up to 5 km —
  *   https://matsne.gov.ge/en/document/view/31966
- * - ARM 5 km: Law ЗР-265 (2001) on the State Border, border zone up to 5 km —
- *   https://www.arlis.am/hy/acts/65131
+ * - ARM 1 km: Law ЗР-265 (2001) on the State Border caps the border zone at 5 km;
+ *   the built-in uses 1 km — https://www.arlis.am/hy/acts/65131
  * - KAZ 25 km: Government Decree No. 356 of 16.04.2014 as amended 09.02.2021, item 1 —
  *   https://adilet.kz/ru/laws/doc-78917
  * - KGZ 50 km: Government Decree No. 172 of 04.04.2016, items 2–3 —
  *   https://cis-legislation.com/document.fwx?rgn=84427
  * - TJK 25 km: Law No. 481 of 01.08.1997 "On the State Border", art. 17 —
  *   https://base.spinform.ru/show_doc.fwx?rgn=2118
- * - PAK 16 km: 10-mile foreigner restriction near the China/Afghanistan borders (UK FCDO) —
- *   https://www.gov.uk/foreign-travel-advice/pakistan/regional-risks
- * Every other country, including RUS, AZE, TUR, IRN, UZB, TKM, CHN, and AFG, whose laws
- * give no width in km, uses the 3 km default.
+ * Every other country, including RUS, AZE, TUR, IRN, UZB, TKM, CHN, AFG, and PAK, uses
+ * the 5 km default.
  */
 export const builtInBorderZoneSettings: BorderZoneSettings = {
-  defaultKilometers: 3,
-  countryKilometers: { GEO: 5, ARM: 5, KAZ: 25, KGZ: 50, TJK: 25, PAK: 16 },
+  defaultKilometers: 5,
+  countryKilometers: { GEO: 5, ARM: 1, KAZ: 25, KGZ: 50, TJK: 25 },
 };
 
 /** A land state border piece; `left`/`right` follow the vertex order with north up. */

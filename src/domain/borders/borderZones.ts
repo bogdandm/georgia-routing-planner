@@ -88,6 +88,11 @@ const segmentIndexCellDegrees = 0.1;
  * true distances; frames drift with distance from their origin's latitude.
  */
 const maximumFanSegmentMeters = 2_000;
+/**
+ * Neighbouring parts of a split segment have normals about 1e-4 rad apart, so each part's
+ * strip runs this fraction of the zone width into the next and leaves no crack between.
+ */
+const splitPartOverlapFraction = 1e-3;
 
 /** A direction or offset in metres in a local east/north frame. */
 interface Vector {
@@ -559,6 +564,8 @@ interface LineSegment {
   readonly end: TrackCoordinate;
   /** Unit direction from `start` to `end`. */
   readonly tangent: Vector;
+  /** The next segment is another part of the same straight segment. */
+  readonly continuesStraight: boolean;
 }
 
 /** Border segments, each split into equal parts no longer than `maximumFanSegmentMeters`. */
@@ -583,7 +590,12 @@ function lineSegments(coordinates: readonly TrackCoordinate[]): readonly LineSeg
               start[0] + (end[0] - start[0]) * fraction,
               start[1] + (end[1] - start[1]) * fraction,
             ];
-      segments.push({ start: partStart, end: partEnd, tangent });
+      segments.push({
+        start: partStart,
+        end: partEnd,
+        tangent,
+        continuesStraight: part < parts,
+      });
       partStart = partEnd;
     }
   }
@@ -920,7 +932,7 @@ export function buildBorderZones(
         );
         if (piece !== null) pieces.push(piece);
       };
-      for (const segment of segments) {
+      for (const [index, segment] of segments.entries()) {
         if (
           within !== undefined &&
           !boxesOverlap(
@@ -933,30 +945,38 @@ export function buildBorderZones(
         const end = localOffset(segment.start, segment.end);
         const length = Math.hypot(end.east, end.north);
         const tangent = { east: end.east / length, north: end.north / length };
+        const span =
+          length +
+          (segment.continuesStraight ? radiusMeters * splitPartOverlapFraction : 0);
+        const spanEnd = { east: tangent.east * span, north: tangent.north * span };
         const offset = normal(tangent);
         const reach = {
           east: offset.east * radiusMeters,
           north: offset.north * radiusMeters,
         };
         const farSide = reachedFarSide(
-          segmentFan(segment.start, length, tangent, offset, radiusMeters),
+          segmentFan(segment.start, span, tangent, offset, radiusMeters),
           obstacles(
             segment.start,
             [
               { east: 0, north: 0 },
-              end,
-              { east: end.east + reach.east, north: end.north + reach.north },
+              spanEnd,
+              { east: spanEnd.east + reach.east, north: spanEnd.north + reach.north },
               reach,
             ],
             radiusMeters,
-            [segment],
+            // The strip runs on into the next part of a split segment, which lies on its
+            // own line and must not stop it.
+            segment.continuesStraight
+              ? [segment, ...segments.slice(index + 1, index + 2)]
+              : [segment],
           ),
         );
         const origin = { east: 0, north: 0 };
         pieces.push(
           zonePiece(
             segment.start,
-            [origin, end, ...farSide.points.toReversed(), origin],
+            [origin, spanEnd, ...farSide.points.toReversed(), origin],
             farSide,
             country,
           ),

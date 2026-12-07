@@ -14,6 +14,7 @@ import type { TrackMarker } from '@/domain/tracks/localTrack';
 import type { SatelliteScene } from '@/domain/satellite/SatelliteScene';
 import { maximumSatelliteMosaicSceneCount } from '@/domain/satellite/selectSatelliteMosaicScenes';
 import type { TerrainComputeQueueState } from '@/infrastructure/elevation/TerrainComputeBackend';
+import { googleStreetViewCoverageTileUrl } from '@/infrastructure/streetView/googleStreetView';
 import { terrainShadowPlaybackTileLimit } from '@/infrastructure/terrainShadow/TerrainShadowProtocol';
 import {
   isSentinelDirectFallbackError,
@@ -39,6 +40,7 @@ import {
   routeSearchLayerIds,
   sentinelMapLayerIds,
   sentinelMosaicIdPrefixes,
+  streetViewLayerIds,
   terrainOverlayLayerIds,
   trackPointSelectionLayerIds,
   weatherMapLayerIds,
@@ -2502,6 +2504,43 @@ describe('MapLibreLayerController', () => {
     await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({
       borderZones: false,
     });
+  });
+
+  it('draws Street View coverage directly below user tracks and restores it after a style reload', () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    controller.setImportedTrackGeometry([
+      [
+        [
+          [44, 42],
+          [44.1, 42.1],
+        ],
+      ],
+    ]);
+
+    controller.setStreetViewCoverageVisible(true);
+
+    expect(map.sources.get(mapSourceIds.streetViewCoverage)).toMatchObject({
+      type: 'raster',
+      tiles: [googleStreetViewCoverageTileUrl],
+      maxzoom: 19,
+    });
+    const layerOrder = map.getLayersOrder();
+    expect(layerOrder[layerOrder.indexOf(streetViewLayerIds.coverage) + 1]).toBe(
+      importedTrackLayerIds.casing,
+    );
+
+    map.layers.delete(streetViewLayerIds.coverage);
+    map.sources.delete(mapSourceIds.streetViewCoverage);
+    map.fire('styledata', {});
+    expect(map.layers.has(streetViewLayerIds.coverage)).toBe(true);
+
+    controller.setStreetViewCoverageVisible(false);
+    expect(map.layers.has(streetViewLayerIds.coverage)).toBe(false);
+    expect(map.sources.has(mapSourceIds.streetViewCoverage)).toBe(false);
   });
 
   it('renders and gates a multicolor imported-track grade zebra', async () => {

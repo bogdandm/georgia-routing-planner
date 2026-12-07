@@ -51,6 +51,7 @@ import { AppDatabase } from '@/infrastructure/persistence/AppDatabase';
 import { BrowserStorageUsageReader } from '@/infrastructure/runtime/BrowserStorageUsageReader';
 import { WebCryptoTrackContentHasher } from '@/infrastructure/runtime/WebCryptoTrackContentHasher';
 import { EarthSearchSatelliteCatalogGateway } from '@/infrastructure/stac/EarthSearchSatelliteCatalogGateway';
+import { findGoogleStreetViewEmbedUrl } from '@/infrastructure/streetView/googleStreetView';
 import { OpenMeteoWeatherForecastGateway } from '@/infrastructure/weather/OpenMeteoWeatherForecastGateway';
 import { loadOpenMeteoSpatialMetadata } from '@/infrastructure/weather/loadOpenMeteoSpatialMetadata';
 import { MapViewportSnapshotStore } from '@/presentation/map/MapViewportSnapshotStore';
@@ -77,6 +78,11 @@ export interface RuntimeServices {
   readonly idGenerator: IdGenerator;
   readonly logger: DiagnosticLogger;
   readonly elevationProvider: ElevationProvider | null;
+  /** Keyless embed URL of the nearest Google panorama; null when none is in range. */
+  readonly findStreetViewEmbedUrl: (
+    coordinate: { readonly longitude: number; readonly latitude: number },
+    signal: AbortSignal,
+  ) => Promise<string | null>;
   /** The same DEM as `elevationProvider`, loaded for CPU sunlight marches. */
   readonly terrainSampler: TerrainSamplerSource | null;
   readonly pointWeatherForecast: GetPointWeatherForecast;
@@ -388,6 +394,8 @@ export function createRuntimeServices(): RuntimeServices {
     idGenerator,
     logger,
     elevationProvider,
+    findStreetViewEmbedUrl: (coordinate, signal) =>
+      findGoogleStreetViewEmbedUrl(httpClient, coordinate, signal),
     terrainSampler: elevationProvider,
     pointWeatherForecast,
     geocodingProviderConfiguration: geocodingConfiguration,

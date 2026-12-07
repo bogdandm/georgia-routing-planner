@@ -129,6 +129,7 @@ msgstr "Не удалось получить доступ к буферу обм
 
 #. js-lingui-id: yz7wBu
 #: src/presentation/map/MapShareDialog.tsx
+#: src/presentation/map/StreetViewDialog.tsx
 msgid "Close"
 msgstr "Закрыть"
 
@@ -285,6 +286,11 @@ msgstr "Плоская карта"
 msgid "Google Satellite"
 msgstr "Снимки Google"
 
+#. js-lingui-id: WNQ-Rk
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Google Street View panorama"
+msgstr "Панорама Google Просмотра улиц"
+
 #. js-lingui-id: 76gPWk
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Got it"
@@ -433,6 +439,11 @@ msgstr "На карте не показан спутниковый слой."
 msgid "No Sentinel-2 image is shown on the map."
 msgstr "На карте не показан снимок Sentinel-2."
 
+#. js-lingui-id: lH04iD
+#: src/presentation/map/MapWorkspace.tsx
+msgid "No Street View panorama within {streetViewSearchRadiusMeters} m of this point."
+msgstr "В радиусе {streetViewSearchRadiusMeters} м от этой точки нет панорам Просмотра улиц."
+
 #. js-lingui-id: cH5kXP
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Now"
@@ -568,6 +579,11 @@ msgstr "Показать карту с 3D-рельефом"
 msgid "Show flat 2D map"
 msgstr "Показать плоскую 2D-карту"
 
+#. js-lingui-id: fTTvvr
+#: src/presentation/map/MapViewControls.tsx
+msgid "Show Google Street View coverage; click the map to open the nearest panorama"
+msgstr "Показать покрытие Google Просмотра улиц; щелчок по карте открывает ближайшую панораму"
+
 #. js-lingui-id: 17Ty1m
 #: src/presentation/map/MapPointInspectorContent.tsx
 msgid "Show weather forecast"
@@ -588,6 +604,17 @@ msgstr "Топокарта СССР"
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Stop"
 msgstr "Остановить"
+
+#. js-lingui-id: d2CqLc
+#: src/presentation/map/MapViewControls.tsx
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Street View"
+msgstr "Просмотр улиц"
+
+#. js-lingui-id: WHRxm_
+#: src/presentation/map/MapWorkspace.tsx
+msgid "Street View could not be loaded. Try again."
+msgstr "Не удалось загрузить Просмотр улиц. Попробуйте ещё раз."
 
 #. js-lingui-id: 6TGtTn
 #: src/presentation/map/SunShadowControl.tsx

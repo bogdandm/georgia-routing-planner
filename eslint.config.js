@@ -148,6 +148,7 @@ export default tseslint.config(
       'src/presentation/map/SunShadowControl.tsx',
       'src/presentation/map/MapCaptureControl.tsx',
       'src/presentation/map/MapShareDialog.tsx',
+      'src/presentation/map/StreetViewDialog.tsx',
       'src/presentation/map/ElevationGradeLegend.tsx',
       'src/presentation/map/MapLibrePointInspector.ts',
       'src/presentation/map/MapPointInspectorContent.tsx',

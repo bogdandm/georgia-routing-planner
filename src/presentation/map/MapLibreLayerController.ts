@@ -46,6 +46,11 @@ import type { SentinelQueryDiagnostics } from '@/application/ports/SentinelQuery
 import { SentinelQueryOperation } from '@/application/satellite/SentinelQueryOperation';
 import type { MapProviderConfiguration } from '@/bootstrap/configuration/MapProviderConfiguration';
 import type { OpenMeteoSpatialMetadata } from '@/infrastructure/weather/loadOpenMeteoSpatialMetadata';
+import {
+  googleStreetViewAttribution,
+  googleStreetViewCoverageMaxZoom,
+  googleStreetViewCoverageTileUrl,
+} from '@/infrastructure/streetView/googleStreetView';
 import type { TerrainComputeQueueState } from '@/infrastructure/elevation/TerrainComputeBackend';
 import type { SatelliteSearchViewport } from '@/domain/satellite/SatelliteSearchCriteria';
 import {
@@ -87,6 +92,7 @@ import {
   measurementLayerIds,
   routePlanLayerIds,
   routeSearchLayerIds,
+  streetViewLayerIds,
   trackPointSelectionLayerIds,
   sentinelMosaicIdPrefixes,
   sentinelMapLayerIds,
@@ -1193,6 +1199,7 @@ export class MapLibreLayerController {
     track: BorderZoneCollection | null;
     viewport: BorderZoneCollection | null;
   } = { track: null, viewport: null };
+  #streetViewCoverageVisible = false;
   #trackPointSelection: TrackPointSelectionGeometry | null = null;
   /** Last value written per track layer paint property; a recreated layer is rewritten. */
   readonly #importedTrackPaint = new Map<
@@ -1369,6 +1376,7 @@ export class MapLibreLayerController {
       this.reconcileImportedTrackTrace();
       this.reconcilePlannedLines();
       this.reconcileBorderZones();
+      this.reconcileStreetViewCoverage();
       this.reconcileTrackPointSelection();
       this.reconcileSavedMarkers();
       return;
@@ -1407,6 +1415,7 @@ export class MapLibreLayerController {
     this.reconcileImportedTrackTrace();
     this.reconcilePlannedLines();
     this.reconcileBorderZones();
+    this.reconcileStreetViewCoverage();
     this.reconcileTrackPointSelection();
     this.reconcileSavedMarkers();
   }
@@ -2608,6 +2617,12 @@ export class MapLibreLayerController {
     this.#borderZones[owner] = zones;
     this.#currentGeoJsonSources.delete(mapSourceIds.borderZones);
     this.reconcileBorderZones();
+  }
+
+  /** Session-only Google coverage owned by the Street View mode; never persisted. */
+  public setStreetViewCoverageVisible(visible: boolean): void {
+    this.#streetViewCoverageVisible = visible;
+    this.reconcileStreetViewCoverage();
   }
 
   /**
@@ -4009,6 +4024,7 @@ export class MapLibreLayerController {
     this.reconcileImportedTrackTrace();
     this.reconcilePlannedLines();
     this.reconcileBorderZones();
+    this.reconcileStreetViewCoverage();
     this.reconcileTrackPointSelection();
     this.reconcileSavedMarkers();
   };
@@ -5297,6 +5313,53 @@ export class MapLibreLayerController {
       }
     } catch {
       this.logger.log({ level: 'warn', name: 'map.border-zones.render-failed' });
+    }
+  }
+
+  private reconcileStreetViewCoverage(): void {
+    const map = this.#map;
+    if (map?.getLayer(mapLayerIds.background) === undefined) return;
+    try {
+      if (!this.#streetViewCoverageVisible) {
+        if (map.getLayer(streetViewLayerIds.coverage) !== undefined) {
+          map.removeLayer(streetViewLayerIds.coverage);
+        }
+        if (map.getSource(mapSourceIds.streetViewCoverage) !== undefined) {
+          map.removeSource(mapSourceIds.streetViewCoverage);
+        }
+        return;
+      }
+      if (map.getSource(mapSourceIds.streetViewCoverage) === undefined) {
+        map.addSource(mapSourceIds.streetViewCoverage, {
+          type: 'raster',
+          tiles: [googleStreetViewCoverageTileUrl],
+          tileSize: 256,
+          maxzoom: googleStreetViewCoverageMaxZoom,
+          attribution: googleStreetViewAttribution,
+        });
+      }
+      if (map.getLayer(streetViewLayerIds.coverage) === undefined) {
+        // Coverage follows roads and paths, so it draws above them but under user tracks.
+        const beforeLayerId =
+          map.getLayer(importedTrackLayerIds.casing) !== undefined
+            ? importedTrackLayerIds.casing
+            : map.getLayer(mapLayerIds.fords) !== undefined
+              ? mapLayerIds.fords
+              : undefined;
+        map.addLayer(
+          {
+            id: streetViewLayerIds.coverage,
+            type: 'raster',
+            source: mapSourceIds.streetViewCoverage,
+          },
+          beforeLayerId,
+        );
+      }
+    } catch {
+      this.logger.log({
+        level: 'warn',
+        name: 'map.street-view-coverage.render-failed',
+      });
     }
   }
 

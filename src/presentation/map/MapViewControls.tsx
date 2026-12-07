@@ -7,6 +7,7 @@ import CompareOutlinedIcon from '@mui/icons-material/CompareOutlined';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import StraightenIcon from '@mui/icons-material/Straighten';
+import StreetviewOutlinedIcon from '@mui/icons-material/StreetviewOutlined';
 import {
   Box,
   CircularProgress,
@@ -62,6 +63,7 @@ interface MapViewControlsProps {
   readonly weatherMapEnabled: boolean;
   readonly weatherMapDisabled: boolean;
   readonly measurementActive: boolean;
+  readonly streetViewActive: boolean;
   readonly onTerrainModeChange: (mode: TerrainMode) => void;
   /** Returns `navigated` when the choice opened a workspace panel instead of the map. */
   readonly onLayerPresetChange: (preset: MapLayerPreset) => 'map' | 'navigated';
@@ -71,6 +73,7 @@ interface MapViewControlsProps {
   /** Opens the satellite image comparison; null hides the button where it is unavailable. */
   readonly onOpenComparison: (() => void) | null;
   readonly onMeasurementActiveChange: (active: boolean) => void;
+  readonly onStreetViewActiveChange: (active: boolean) => void;
   /** Null hides the sun-shadow button where no layer controller exists. */
   readonly sunShadow: SunShadowControlProps | null;
   /** Null hides the capture button where no map can be captured. */
@@ -120,6 +123,7 @@ export function MapViewControls({
   weatherMapEnabled,
   weatherMapDisabled,
   measurementActive,
+  streetViewActive,
   onTerrainModeChange,
   onLayerPresetChange,
   onHybridOverlayChange,
@@ -127,6 +131,7 @@ export function MapViewControls({
   onOpenLayersTab,
   onOpenComparison,
   onMeasurementActiveChange,
+  onStreetViewActiveChange,
   sunShadow,
   mapCapture,
 }: MapViewControlsProps) {
@@ -350,6 +355,24 @@ export function MapViewControls({
             value="measurement"
           >
             <StraightenIcon fontSize="small" />
+          </ToggleButton>
+        </Tooltip>
+        <Tooltip
+          describeChild
+          disableInteractive
+          placement="left"
+          title={t`Show Google Street View coverage; click the map to open the nearest panorama`}
+        >
+          <ToggleButton
+            aria-label={t`Street View`}
+            onChange={() => {
+              onStreetViewActiveChange(!streetViewActive);
+            }}
+            selected={streetViewActive}
+            sx={{ borderRadius: 0, mt: '-1px', width: 40, height: 36, p: 0 }}
+            value="street-view"
+          >
+            <StreetviewOutlinedIcon fontSize="small" />
           </ToggleButton>
         </Tooltip>
       </Paper>

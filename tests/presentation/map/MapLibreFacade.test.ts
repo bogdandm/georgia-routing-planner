@@ -1997,6 +1997,37 @@ describe('MapLibreFacade', () => {
     facade.destroy();
   });
 
+  it('publishes only primary clicks in Street View mode and never opens point inspection', () => {
+    const nativeMap = new FakeNativeMap();
+    const facade = new MapLibreFacade(createTestServices().logger);
+    facade.attach(nativeMap as unknown as MapLibreMap);
+    const streetViewListener = vi.fn();
+    const planningListener = vi.fn();
+    facade.subscribeStreetViewClicks(streetViewListener);
+    facade.subscribePlanningClicks(planningListener);
+    facade.setInteractionMode('street-view');
+    expect(nativeMap.getCanvas().style.cursor).toBe('crosshair');
+
+    nativeMap.fire('click', {
+      lngLat: { lng: 44.64, lat: 42.66 },
+      point: { x: 100, y: 100 },
+      originalEvent: { button: 1, shiftKey: false },
+    });
+    expect(streetViewListener).not.toHaveBeenCalled();
+    nativeMap.fire('click', {
+      lngLat: { lng: 44.64, lat: 42.66 },
+      point: { x: 100, y: 100 },
+      originalEvent: { button: 0, shiftKey: false },
+    });
+    expect(streetViewListener).toHaveBeenCalledExactlyOnceWith({
+      longitude: 44.64,
+      latitude: 42.66,
+    });
+    expect(planningListener).not.toHaveBeenCalled();
+    expect(facade.getPointInspection().status).toBe('closed');
+    facade.destroy();
+  });
+
   it.each(['track-editing', 'route-planning'] as const)(
     'lets a press on a border-zone entry triangle reveal the alert while %s',
     (mode) => {

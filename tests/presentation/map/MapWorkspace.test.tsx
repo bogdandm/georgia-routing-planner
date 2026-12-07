@@ -2239,6 +2239,79 @@ describe('MapWorkspace', () => {
     });
   });
 
+  it('opens the nearest Street View panorama per click until the ruler takes over', async () => {
+    const user = userEvent.setup();
+    const facade = new FakeMapFacade();
+    const embedUrl =
+      'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78';
+    const findStreetViewEmbedUrl = vi
+      .fn<
+        (coordinate: { longitude: number; latitude: number }) => Promise<string | null>
+      >()
+      .mockResolvedValueOnce(embedUrl)
+      .mockResolvedValueOnce(null);
+    const services = createTestServices({ findStreetViewEmbedUrl });
+    const mapLayers = services.mapLayers;
+    if (mapLayers === null) throw new Error('Expected map layer services.');
+    const setCoverageVisible = vi.spyOn(mapLayers, 'setStreetViewCoverageVisible');
+    renderWithI18n(
+      <RuntimeServicesProvider services={services}>
+        <MapWorkspace facade={facade} mapCanvas={<div>Street View map</div>} />
+      </RuntimeServicesProvider>,
+    );
+    await screen.findByText('Street View map');
+
+    await user.click(screen.getByRole('button', { name: 'Street View' }));
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('street-view');
+    });
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(true);
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });
+    });
+    expect(findStreetViewEmbedUrl).toHaveBeenCalledWith(
+      { longitude: 44.643, latitude: 42.657 },
+      expect.any(AbortSignal),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Street View' });
+    expect(within(dialog).getByTitle('Google Street View panorama')).toHaveAttribute(
+      'src',
+      embedUrl,
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(facade.interactionModes.at(-1)).toBe('street-view');
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.5, latitude: 42.5 });
+    });
+    expect(
+      await screen.findByText('No Street View panorama within 250 m of this point.'),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Measure distance' }));
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(false);
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('measurement');
+    });
+  });
+
   it('uses the one-shot Weather point mode while the forecast map is disabled', async () => {
     const facade = new FakeMapFacade();
     facade.setSnapshot({ lifecycle: 'ready' });

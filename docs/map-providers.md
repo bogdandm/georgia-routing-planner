@@ -412,6 +412,28 @@ make each resource owner's metadata and access conditions authoritative. The app
 performs ordinary interactive viewing only: no download service, bulk retrieval, proxy,
 retry, or offline archive. Attribution credits NAPR/NSDI and links to the catalog layer.
 
+## Google Street View
+
+The session-only Street View mode (`src/infrastructure/streetView/googleStreetView.ts`)
+uses three keyless endpoints of Google's own web clients. They are undocumented, are not
+the Maps Platform Street View API, have no SLA, and can change without notice, so they
+are code constants rather than configuration entries. The application sends no key and
+must not claim Google Maps Platform compliance. Evidence below was observed on
+2026-12-07.
+
+| Purpose          | Endpoint                                                                                                                                    | Evidence                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coverage tiles   | `https://www.google.com/maps/vt?pb=…!2ssvv…` (full template in the module)                                                                  | 256 px PNG with CORS `*`; content at z5–z19 and empty from z20, so the source stops at z19. Shortened `pb` variants return empty tiles; the `mts1…lyrs=svv` variant lacks photospheres. |
+| Nearest panorama | `POST https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch`, `application/json+protobuf` | Works without a key; the preflight allows `content-type` and the response reflects the request origin. Status 5 means no panorama within the radius.                                    |
+| Viewer           | `https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1s<typedId>!2m2!1d<lat>!2d<lng>!3f<heading>!4f<pitch>!5f0.78`                            | No `X-Frame-Options`; renders car panoramas and photospheres. `typedId` is the base64url protobuf `{1: frameType, 2: panoId}`; a bare photosphere id renders black.                     |
+
+Coverage tiles load only while the mode is on and credit `© Google`. A coordinate
+reaches Google only after a primary map click in the mode: the lookup searches 250 m
+around it with a 10 s timeout and no retry, and sends no cookies. The embed loads in a
+credentialless iframe, so it gets no Google cookies either; Google's embed sends no
+`Cross-Origin-Resource-Policy` header, and the cross-origin isolated development and
+preview servers block it in an ordinary iframe.
+
 ## Rejected defaults
 
 - Public `tile.openstreetmap.org` raster tiles: the application uses vector OSM data.
@@ -532,3 +554,5 @@ release:
 3. Confirm desktop attribution stays visible and keyboard reachable in 2D and 3D.
 4. Simulate vector and DEM failure separately and confirm the documented behavior.
 5. Recheck provider policy, schema version, source-layer list, and attribution text.
+6. Turn on Street View and confirm coverage lines and dots appear and a click on a line
+   opens its panorama.

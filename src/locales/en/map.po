@@ -129,6 +129,7 @@ msgstr "Clipboard access failed. Try again or use the Share dialog."
 
 #. js-lingui-id: yz7wBu
 #: src/presentation/map/MapShareDialog.tsx
+#: src/presentation/map/StreetViewDialog.tsx
 msgid "Close"
 msgstr "Close"
 
@@ -285,6 +286,11 @@ msgstr "Flat map"
 msgid "Google Satellite"
 msgstr "Google Satellite"
 
+#. js-lingui-id: WNQ-Rk
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Google Street View panorama"
+msgstr "Google Street View panorama"
+
 #. js-lingui-id: 76gPWk
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Got it"
@@ -433,6 +439,11 @@ msgstr "No satellite layer is shown on the map."
 msgid "No Sentinel-2 image is shown on the map."
 msgstr "No Sentinel-2 image is shown on the map."
 
+#. js-lingui-id: lH04iD
+#: src/presentation/map/MapWorkspace.tsx
+msgid "No Street View panorama within {streetViewSearchRadiusMeters} m of this point."
+msgstr "No Street View panorama within {streetViewSearchRadiusMeters} m of this point."
+
 #. js-lingui-id: cH5kXP
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Now"
@@ -568,6 +579,11 @@ msgstr "Show 3D terrain map"
 msgid "Show flat 2D map"
 msgstr "Show flat 2D map"
 
+#. js-lingui-id: fTTvvr
+#: src/presentation/map/MapViewControls.tsx
+msgid "Show Google Street View coverage; click the map to open the nearest panorama"
+msgstr "Show Google Street View coverage; click the map to open the nearest panorama"
+
 #. js-lingui-id: 17Ty1m
 #: src/presentation/map/MapPointInspectorContent.tsx
 msgid "Show weather forecast"
@@ -588,6 +604,17 @@ msgstr "Soviet Topographic"
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Stop"
 msgstr "Stop"
+
+#. js-lingui-id: d2CqLc
+#: src/presentation/map/MapViewControls.tsx
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Street View"
+msgstr "Street View"
+
+#. js-lingui-id: WHRxm_
+#: src/presentation/map/MapWorkspace.tsx
+msgid "Street View could not be loaded. Try again."
+msgstr "Street View could not be loaded. Try again."
 
 #. js-lingui-id: 6TGtTn
 #: src/presentation/map/SunShadowControl.tsx

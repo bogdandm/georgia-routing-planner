@@ -124,18 +124,20 @@ export function keepScreenOn(): () => void {
 /** About one display frame: how often waiting animation frames are checked on. */
 const frameCheckMs = 16;
 
+interface FrameScheduler {
+  readonly requestAnimationFrame: (callback: FrameRequestCallback) => number;
+  readonly cancelAnimationFrame: (id: number) => void;
+}
+
 /**
- * Keeps MapLibre's animation frames coming while the browser holds them back, until the
- * returned stop is called. A minimized, covered, or background window gets few or no
- * frames, and MapLibre waits for one not only to draw but also to finish loading a
- * source whose tiles changed, such as each new sun-shadow minute, so a recording would
- * stall until the window shows again. MapLibre asks the map's owner window for frames,
- * so the map gets an owner whose frame requests also wait on a worker's timer, which the
- * browser does not throttle like the page's own: a request still waiting one check later
- * runs then. While the browser gives frames, its frames come first.
+ * Frames from `browser`, or from a worker's timer, which the browser does not throttle
+ * like the page's own, for a request still waiting one check later. A minimized,
+ * covered, or background window gets few or no browser frames; while it gets them,
+ * they come first.
  */
-export function keepDrawingInBackground(map: MapLibreMap): () => void {
-  const owner = map._ownerWindow;
+function backgroundFrameScheduler(
+  browser: FrameScheduler,
+): FrameScheduler & { readonly stop: () => void } {
   let nextId = 0;
   const waiting = new Map<
     number,
@@ -151,21 +153,6 @@ export function keepDrawingInBackground(map: MapLibreMap): () => void {
     waiting.delete(id);
     frame.callback(time);
   };
-  const requestAnimationFrame = (callback: FrameRequestCallback): number => {
-    nextId += 1;
-    const id = nextId;
-    const browserId = owner.requestAnimationFrame((time) => {
-      run(id, time);
-    });
-    waiting.set(id, { callback, browserId, checked: false });
-    return id;
-  };
-  const cancelAnimationFrame = (id: number): void => {
-    const frame = waiting.get(id);
-    if (frame === undefined) return;
-    waiting.delete(id);
-    owner.cancelAnimationFrame(frame.browserId);
-  };
   const source = `setInterval(() => postMessage(0), ${String(frameCheckMs)});`;
   const worker = new Worker(`data:text/javascript,${encodeURIComponent(source)}`);
   worker.onmessage = () => {
@@ -175,14 +162,53 @@ export function keepDrawingInBackground(map: MapLibreMap): () => void {
         frame.checked = true;
         continue;
       }
-      owner.cancelAnimationFrame(frame.browserId);
+      browser.cancelAnimationFrame(frame.browserId);
       run(id, performance.now());
     }
   };
+  return {
+    requestAnimationFrame: (callback) => {
+      nextId += 1;
+      const id = nextId;
+      const browserId = browser.requestAnimationFrame((time) => {
+        run(id, time);
+      });
+      waiting.set(id, { callback, browserId, checked: false });
+      return id;
+    },
+    cancelAnimationFrame: (id) => {
+      const frame = waiting.get(id);
+      if (frame === undefined) return;
+      waiting.delete(id);
+      browser.cancelAnimationFrame(frame.browserId);
+    },
+    // Frames still waiting keep their browser request and run with the browser's frame.
+    stop: () => {
+      worker.terminate();
+    },
+  };
+}
+
+/**
+ * Keeps MapLibre's animation frames coming while the browser holds them back, until the
+ * returned stop is called. MapLibre waits for a frame not only to draw but also to finish
+ * loading a source whose tiles changed, such as each new sun-shadow minute, so a
+ * recording in a minimized or covered window would stall until it shows again. MapLibre
+ * asks the map's owner window for frames, so the map gets an owner whose frames come from
+ * `backgroundFrameScheduler`.
+ */
+export function keepDrawingInBackground(map: MapLibreMap): () => void {
+  const owner = map._ownerWindow;
+  const frames = backgroundFrameScheduler({
+    requestAnimationFrame: (callback) => owner.requestAnimationFrame(callback),
+    cancelAnimationFrame: (id) => {
+      owner.cancelAnimationFrame(id);
+    },
+  });
   const frameOwner = new Proxy(owner, {
     get(target, property) {
-      if (property === 'requestAnimationFrame') return requestAnimationFrame;
-      if (property === 'cancelAnimationFrame') return cancelAnimationFrame;
+      if (property === 'requestAnimationFrame') return frames.requestAnimationFrame;
+      if (property === 'cancelAnimationFrame') return frames.cancelAnimationFrame;
       const value: unknown = Reflect.get(target, property, target);
       if (typeof value !== 'function') return value;
       // Window methods must run on the real window.
@@ -193,9 +219,29 @@ export function keepDrawingInBackground(map: MapLibreMap): () => void {
   // `_ownerWindow` is a prototype getter; the instance's own value shadows it.
   Object.defineProperty(map, '_ownerWindow', { configurable: true, value: frameOwner });
   return () => {
-    worker.terminate();
+    frames.stop();
     Reflect.deleteProperty(map, '_ownerWindow');
-    // Frames still waiting keep their browser request and run with the browser's frame.
+  };
+}
+
+/**
+ * Gives the whole page `backgroundFrameScheduler` frames until the returned stop is
+ * called. The recorder window uses it from its start, since MapLibre asks for frames
+ * while it creates the map, before `keepDrawingInBackground` could take over.
+ */
+export function keepPageDrawingInBackground(page: Window): () => void {
+  const browserFrames: FrameScheduler = {
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  };
+  const frames = backgroundFrameScheduler(browserFrames);
+  page.requestAnimationFrame = frames.requestAnimationFrame;
+  page.cancelAnimationFrame = frames.cancelAnimationFrame;
+  return () => {
+    frames.stop();
+    // `window` holds these methods itself, so they are put back, not deleted.
+    page.requestAnimationFrame = browserFrames.requestAnimationFrame;
+    page.cancelAnimationFrame = browserFrames.cancelAnimationFrame;
   };
 }
 

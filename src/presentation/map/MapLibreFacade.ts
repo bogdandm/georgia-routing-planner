@@ -173,6 +173,12 @@ export function mapProviderOptions(
   };
 }
 
+/**
+ * Waits before each new attempt after a failed switch to 3D: one missed DEM tile fails
+ * the switch, and most failures are brief network errors.
+ */
+export const terrainRetryDelaysMs: readonly number[] = [1_000, 3_000];
+
 interface FailureBucket {
   readonly failure: MapSourceFailure;
   readonly lastLoggedAtMs: number;

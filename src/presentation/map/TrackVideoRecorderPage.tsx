@@ -9,11 +9,16 @@ import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import { synchronizeMapAttributionDisclosure } from '@/presentation/map/mapAttributionControl';
 import { downloadFile } from '@/presentation/downloadFile';
 import {
+  keepPageDrawingInBackground,
   keepScreenOn,
   MapVideoEncoderUnsupportedError,
   videoRemainingMs,
 } from '@/presentation/map/mapCapture';
-import { MapLibreFacade, mapProviderOptions } from '@/presentation/map/MapLibreFacade';
+import {
+  MapLibreFacade,
+  mapProviderOptions,
+  terrainRetryDelaysMs,
+} from '@/presentation/map/MapLibreFacade';
 import { createHikingMapStyle } from '@/presentation/map/mapStyleFactory';
 import { trackVideoLabels } from '@/presentation/map/trackVideo';
 import {
@@ -171,6 +176,9 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
     if (attachedMap === null) return;
     return synchronizeMapAttributionDisclosure(attachedMap);
   }, [attachedMap]);
+  // A minimized recorder window must still load its style, 3D terrain, and tiles; MapLibre
+  // asks for frames as soon as it creates the map, so the whole page gets them.
+  useEffect(() => keepPageDrawingInBackground(window), []);
 
   useEffect(() => {
     if (job === null || mapLayers === null || attachedMap === null) return;
@@ -178,7 +186,14 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
     const record = async (): Promise<Uint8Array> => {
       await mapStarted(facade, controller.signal);
       if (job.terrainMode === 'terrain') {
-        const result = await facade.setTerrainMode('terrain');
+        // Retried like the workspace's 3D switch, which this view copies.
+        let result = await facade.setTerrainMode('terrain');
+        for (const delayMs of terrainRetryDelaysMs) {
+          if (result.status === 'success') break;
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          controller.signal.throwIfAborted();
+          result = await facade.setTerrainMode('terrain');
+        }
         if (result.status === 'failed') throw new Error(result.reason);
         controller.signal.throwIfAborted();
       }

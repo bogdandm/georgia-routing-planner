@@ -673,11 +673,16 @@ name, and the cloneable route) and closes its channel. The page restores the sto
 layer choices before mounting the map, so the map's first draw consumes the sun-shadow
 session start before the job's minute is set. The map is created non-interactive with
 its pixel ratio and without resize tracking, because `resize` and `setPixelRatio` fire
-an untagged `movestart` that would stop the recording. The page then enters 3D when
-asked, sets the sun minute, draws the route's segments, and calls the same
-`recordTrackVideo` with the frame's `overlayBottomShare`, the share of the frame height
-`MapVideoRecorder` keeps clear under the plate (14 % for 9:16). It downloads the MP4,
-shows that briefly, and closes itself; a failure stays on screen.
+an untagged `movestart` that would stop the recording. The whole page takes its frames
+from `keepPageDrawingInBackground` from the start, the same scheduler with its own
+`requestAnimationFrame`, because MapLibre already waits for a frame while it creates the
+map and loads its style, before the recording loop could take over; a window minimized
+early therefore still starts. The page then enters 3D when asked, retrying a failed
+switch after `terrainRetryDelaysMs` like the workspace's 3D control, sets the sun
+minute, draws the route's segments, and calls the same `recordTrackVideo` with the
+frame's `overlayBottomShare`, the share of the frame height `MapVideoRecorder` keeps
+clear under the plate (14 % for 9:16). It downloads the MP4, shows that briefly, and
+closes itself; a failure stays on screen.
 
 After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
 from the hiker over ±40° with points a squared share of the 300 m reach apart, and the

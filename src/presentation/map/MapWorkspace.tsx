@@ -55,7 +55,11 @@ import type {
   PlanningPreview,
 } from '@/presentation/map/MapFacade';
 import { synchronizeMapAttributionDisclosure } from '@/presentation/map/mapAttributionControl';
-import { MapLibreFacade, mapProviderOptions } from '@/presentation/map/MapLibreFacade';
+import {
+  MapLibreFacade,
+  mapProviderOptions,
+  terrainRetryDelaysMs,
+} from '@/presentation/map/MapLibreFacade';
 import { MapLibreControlTooltip } from '@/presentation/map/MapLibreControlTooltip';
 import { SettledCameraPersistence } from '@/presentation/map/SettledCameraPersistence';
 import {
@@ -182,7 +186,6 @@ const unavailableMapStyle: StyleSpecification = {
 };
 
 const cameraRestoreTimeoutMs = 2_000;
-const terrainRetryDelaysMs = [1_000, 3_000] as const;
 /** How long the sun panel stays after the last key release once the time keys showed it. */
 const sunShadowPeekHideDelayMs = 1_000;
 /**

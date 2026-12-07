@@ -146,6 +146,7 @@ import {
 import type { ContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import { FlashlightLayer } from '@/presentation/map/flashlightLayer';
 import {
+  keepDrawingInBackground,
   MapVideoRecorder,
   readWhenMapIdle,
   type VideoOverlay,
@@ -1820,6 +1821,8 @@ export class MapLibreLayerController {
     };
     signal.addEventListener('abort', abort, { once: true });
     const canvas = map.getCanvas();
+    // A minimized or covered window would otherwise stall until it shows again.
+    const stopBackgroundDrawing = keepDrawingInBackground(map);
     let recorder: MapVideoRecorder | null = null;
     let video: Uint8Array;
     try {
@@ -1846,6 +1849,7 @@ export class MapLibreLayerController {
       await recorder?.cancel();
       throw error;
     } finally {
+      stopBackgroundDrawing();
       signal.removeEventListener('abort', abort);
       if (this.#sunShadowPlaybackAbort === controller)
         this.#sunShadowPlaybackAbort = null;

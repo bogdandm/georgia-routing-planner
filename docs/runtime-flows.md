@@ -562,7 +562,14 @@ encoder. However a recording ends, it reapplies the minute shown before it unles
 after a camera move does not count. While either video records, the panel holds a Screen
 Wake Lock, since a dimmed phone screen hides the page and stops map frames; the browser
 drops the lock while the page is hidden, so the panel requests it again when the page
-shows, and a refused lock leaves the recording unchanged.
+shows, and a refused lock leaves the recording unchanged. A minimized, covered, or
+background window gets few or no animation frames, and MapLibre waits for one both to
+draw and to finish loading a raster source whose tiles changed (`loadTileJson` awaits
+`browser.frameAsync`), which every new sun-shadow minute does. The frame loop therefore
+starts `keepDrawingInBackground`: it shadows the map's `_ownerWindow`, where MapLibre
+asks for frames, with a proxy whose `requestAnimationFrame` also waits on a worker's 16
+ms timer, which the browser does not throttle like the page's timers. A frame still
+waiting one check later runs from the timer; otherwise the browser's frame runs it.
 
 A track video (`MapLibreFacade.recordTrackVideo`) takes the active route, its elapsed
 seconds from `routeElapsedSeconds`, and `TrackLightingView.startMs`, the same timing as

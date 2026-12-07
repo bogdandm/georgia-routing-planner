@@ -74,6 +74,7 @@ const videoCapture = vi.hoisted(() => ({
 }));
 vi.mock('@/presentation/map/mapCapture', () => ({
   videoFrameRate: 30,
+  keepDrawingInBackground: () => () => undefined,
   MapVideoRecorder: class {
     public static start(): Promise<object> {
       return Promise.resolve(new this());

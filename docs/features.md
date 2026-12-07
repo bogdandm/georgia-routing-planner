@@ -1025,73 +1025,74 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   error text. Unless a time was chosen in the sun panel, the map returns to the minute
   shown before the recording, however it ended. Closing the panel keeps the recording
   running, and the screen stays on until the recording ends where the browser allows it.
-  **Record a track video**, available while sun shadows are on and a single track with
-  route timing is open, downloads `<track name>-<hike date>-<start time>.mp4` (for
-  example `Sakhizare-2026-07-11-08-00.mp4`, the start in the route's time zone,
-  characters a file name cannot hold replaced as in a GPX download) in the same format:
-  a 25-second time-lapse of the hike from the start to the finish of
-  [Route timing](#tracks) (date, start hour, pace, recorded or estimated time). The icon
-  toggle to the right of that button, **Change the lighting**, is on by default; turned
-  off, the shadows stay at the minute shown in the sun panel for the whole video while
-  the clock still runs, which records far faster. An orange point on the track marks
-  where the hiker is at each moment, shown even while imported tracks are hidden. The
-  camera keeps the map's current zoom, limited to 12–16, and its tilt, limited to 60°,
-  and follows the hiker's path averaged over a second (never more than 120 px off), so
-  it glides over the track's kinks while the point stays near the middle. It faces the
-  course of the elevation profile's climb, descent, or flat stretch the point is in,
-  measured over 7 % of the route (0.4–1.2 km) each side within that stretch and smoothed
-  over about a second and a half, so switchbacks do not swing it; it starts turning
-  toward the next stretch before the point gets there and is more than halfway round
-  when it arrives. In 3D, tilted 15° or more, it also turns aside wherever sight lines
-  over the route's bare-earth terrain, loaded as for the route lighting, show relief
-  hiding the point or the next 500 m of the route, and wherever the slope under the next
-  300 m faces away from it, as a descent seen down its fall line, whose switchbacks fold
-  onto each other: then it looks at the slope from the side. It turns up to 45° on
-  climbs and flat stretches and 120° on descents, never more than 150° from the view a
-  descent started with, so it never spins round to look back up the slope, and no faster
-  than 50° a second. The point may drop behind small bumps for about a third of a second
-  at most; if the terrain cannot be loaded, the camera keeps to the course. The point is
-  already moving in the first frame, eases in over two seconds and out before the
-  finish, and the finish is held for the last second. It travels the route at an even
-  speed, nudged by the hike's pace: a stretch walked faster plays somewhat faster, but
-  never more than 1.35 times the average, and a slower one never below 0.75 times it. In
-  recorded time, a stop (staying within 25 m for at least 3 minutes, or a recorder
-  paused for a minute or more) shows the point resting for up to 0.6 seconds while the
-  clock and the light run on; stops together take at most a quarter of the video, and
-  waiting before the start or after the finish is left out. The last frame is the real
-  finish. Sun shadows show the moment's minute; like the sun panel they draw only from
-  two hours before sunrise to two hours after sunset, so night hours keep that edge's
-  night look. Where **Route timing** counts the hike as **After dark** (the Sun more
-  than 6° below the horizon), the hiker carries a headlamp, shown on the map while the
-  video records: it eases in over the next degree of the Sun's descent and out the same
-  way before dawn, following the hike's own clock at the point, so it also shines with
-  **Change the lighting** off. The lamp hangs 1.7 m above the ground, faces along the
-  trail 30 m ahead, and tilts toward the highest point of the trail within its 300 m
-  reach as seen from it, so it looks up a climb and down a descent: a bright core about
-  12° wide, fading by 22°, inside a dim spill out to 40° in every direction, also a
-  little above and below. It lights the bare-earth terrain the sun shadows use like a
-  real lamp, drawn under the tracks: slopes facing it brighter, level ground fading with
-  distance, and ground behind a rise dimming the deeper the rise hides it; the brightest
-  ground is about four times as bright as unlit. A plate in the lower-left corner shows
-  the local date and time in the route's time zone above the distance and climb so far
-  (the climb ends at the track's ascent), with a wide, low elevation profile beside them
-  filled up to the hiker; at 1080p it is about 640 × 82 px. Moving the map stops the
-  recording and keeps the new view; otherwise the camera returns to where it was. The
-  two recordings never run at once. Clicking **Record a track video** opens a menu of
-  frame shapes, and choosing one starts the recording: **As on screen** records the map
-  in place as described above; **16:9**, **1:1**, **4:5**, and **9:16** (marked with the
-  Instagram icon, captioned **Instagram Stories**) open a separate window of that shape,
-  centered on the app, that records 1920 × 1080, 1080 × 1080, 1080 × 1350, or 1080 ×
-  1920 video on its own. That window shows only the map with the stored layer choices,
-  the current camera, 2D or 3D mode, sun minute, lighting choice, and the track's line,
-  without markers, time labels, highlights, Sentinel scenes, mosaics, the weather map,
-  or border zones. A bar across its bottom shows the progress, the blinking recording
-  light with **Recording the track video. Do not close this window until it finishes.**,
-  and the percent done with the time left; the window downloads the video itself and
-  closes, or keeps a failure on screen. The app's panel is not involved once the window
-  opens; a blocked pop-up is reported there. In 9:16 the stats plate sits above the
-  bottom 14 % of the frame, where Instagram Stories draw their own controls. The
-  recording window neither signs in nor syncs, and never saves layer choices.
+  A minimized or covered window keeps recording. **Record a track video**, available
+  while sun shadows are on and a single track with route timing is open, downloads
+  `<track name>-<hike date>-<start time>.mp4` (for example
+  `Sakhizare-2026-07-11-08-00.mp4`, the start in the route's time zone, characters a
+  file name cannot hold replaced as in a GPX download) in the same format: a 25-second
+  time-lapse of the hike from the start to the finish of [Route timing](#tracks) (date,
+  start hour, pace, recorded or estimated time). The icon toggle to the right of that
+  button, **Change the lighting**, is on by default; turned off, the shadows stay at the
+  minute shown in the sun panel for the whole video while the clock still runs, which
+  records far faster. An orange point on the track marks where the hiker is at each
+  moment, shown even while imported tracks are hidden. The camera keeps the map's
+  current zoom, limited to 12–16, and its tilt, limited to 60°, and follows the hiker's
+  path averaged over a second (never more than 120 px off), so it glides over the
+  track's kinks while the point stays near the middle. It faces the course of the
+  elevation profile's climb, descent, or flat stretch the point is in, measured over 7 %
+  of the route (0.4–1.2 km) each side within that stretch and smoothed over about a
+  second and a half, so switchbacks do not swing it; it starts turning toward the next
+  stretch before the point gets there and is more than halfway round when it arrives. In
+  3D, tilted 15° or more, it also turns aside wherever sight lines over the route's
+  bare-earth terrain, loaded as for the route lighting, show relief hiding the point or
+  the next 500 m of the route, and wherever the slope under the next 300 m faces away
+  from it, as a descent seen down its fall line, whose switchbacks fold onto each other:
+  then it looks at the slope from the side. It turns up to 45° on climbs and flat
+  stretches and 120° on descents, never more than 150° from the view a descent started
+  with, so it never spins round to look back up the slope, and no faster than 50° a
+  second. The point may drop behind small bumps for about a third of a second at most;
+  if the terrain cannot be loaded, the camera keeps to the course. The point is already
+  moving in the first frame, eases in over two seconds and out before the finish, and
+  the finish is held for the last second. It travels the route at an even speed, nudged
+  by the hike's pace: a stretch walked faster plays somewhat faster, but never more than
+  1.35 times the average, and a slower one never below 0.75 times it. In recorded time,
+  a stop (staying within 25 m for at least 3 minutes, or a recorder paused for a minute
+  or more) shows the point resting for up to 0.6 seconds while the clock and the light
+  run on; stops together take at most a quarter of the video, and waiting before the
+  start or after the finish is left out. The last frame is the real finish. Sun shadows
+  show the moment's minute; like the sun panel they draw only from two hours before
+  sunrise to two hours after sunset, so night hours keep that edge's night look. Where
+  **Route timing** counts the hike as **After dark** (the Sun more than 6° below the
+  horizon), the hiker carries a headlamp, shown on the map while the video records: it
+  eases in over the next degree of the Sun's descent and out the same way before dawn,
+  following the hike's own clock at the point, so it also shines with **Change the
+  lighting** off. The lamp hangs 1.7 m above the ground, faces along the trail 30 m
+  ahead, and tilts toward the highest point of the trail within its 300 m reach as seen
+  from it, so it looks up a climb and down a descent: a bright core about 12° wide,
+  fading by 22°, inside a dim spill out to 40° in every direction, also a little above
+  and below. It lights the bare-earth terrain the sun shadows use like a real lamp,
+  drawn under the tracks: slopes facing it brighter, level ground fading with distance,
+  and ground behind a rise dimming the deeper the rise hides it; the brightest ground is
+  about four times as bright as unlit. A plate in the lower-left corner shows the local
+  date and time in the route's time zone above the distance and climb so far (the climb
+  ends at the track's ascent), with a wide, low elevation profile beside them filled up
+  to the hiker; at 1080p it is about 640 × 82 px. Moving the map stops the recording and
+  keeps the new view; otherwise the camera returns to where it was. The two recordings
+  never run at once. Clicking **Record a track video** opens a menu of frame shapes, and
+  choosing one starts the recording: **As on screen** records the map in place as
+  described above; **16:9**, **1:1**, **4:5**, and **9:16** (marked with the Instagram
+  icon, captioned **Instagram Stories**) open a separate window of that shape, centered
+  on the app, that records 1920 × 1080, 1080 × 1080, 1080 × 1350, or 1080 × 1920 video
+  on its own. That window shows only the map with the stored layer choices, the current
+  camera, 2D or 3D mode, sun minute, lighting choice, and the track's line, without
+  markers, time labels, highlights, Sentinel scenes, mosaics, the weather map, or border
+  zones. A bar across its bottom shows the progress, the blinking recording light with
+  **Recording the track video. Do not close this window until it finishes.**, and the
+  percent done with the time left; the window downloads the video itself and closes, or
+  keeps a failure on screen. The app's panel is not involved once the window opens; a
+  blocked pop-up is reported there. In 9:16 the stats plate sits above the bottom 14 %
+  of the frame, where Instagram Stories draw their own controls. The recording window
+  neither signs in nor syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

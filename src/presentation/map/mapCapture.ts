@@ -121,6 +121,84 @@ export function keepScreenOn(): () => void {
   };
 }
 
+/** About one display frame: how often waiting animation frames are checked on. */
+const frameCheckMs = 16;
+
+/**
+ * Keeps MapLibre's animation frames coming while the browser holds them back, until the
+ * returned stop is called. A minimized, covered, or background window gets few or no
+ * frames, and MapLibre waits for one not only to draw but also to finish loading a
+ * source whose tiles changed, such as each new sun-shadow minute, so a recording would
+ * stall until the window shows again. MapLibre asks the map's owner window for frames,
+ * so the map gets an owner whose frame requests also wait on a worker's timer, which the
+ * browser does not throttle like the page's own: a request still waiting one check later
+ * runs then. While the browser gives frames, its frames come first.
+ */
+export function keepDrawingInBackground(map: MapLibreMap): () => void {
+  const owner = map._ownerWindow;
+  let nextId = 0;
+  const waiting = new Map<
+    number,
+    {
+      readonly callback: FrameRequestCallback;
+      readonly browserId: number;
+      checked: boolean;
+    }
+  >();
+  const run = (id: number, time: number) => {
+    const frame = waiting.get(id);
+    if (frame === undefined) return;
+    waiting.delete(id);
+    frame.callback(time);
+  };
+  const requestAnimationFrame = (callback: FrameRequestCallback): number => {
+    nextId += 1;
+    const id = nextId;
+    const browserId = owner.requestAnimationFrame((time) => {
+      run(id, time);
+    });
+    waiting.set(id, { callback, browserId, checked: false });
+    return id;
+  };
+  const cancelAnimationFrame = (id: number): void => {
+    const frame = waiting.get(id);
+    if (frame === undefined) return;
+    waiting.delete(id);
+    owner.cancelAnimationFrame(frame.browserId);
+  };
+  const source = `setInterval(() => postMessage(0), ${String(frameCheckMs)});`;
+  const worker = new Worker(`data:text/javascript,${encodeURIComponent(source)}`);
+  worker.onmessage = () => {
+    // A copy: frames run here may ask for the next ones, which wait for a later check.
+    for (const [id, frame] of [...waiting]) {
+      if (!frame.checked) {
+        frame.checked = true;
+        continue;
+      }
+      owner.cancelAnimationFrame(frame.browserId);
+      run(id, performance.now());
+    }
+  };
+  const frameOwner = new Proxy(owner, {
+    get(target, property) {
+      if (property === 'requestAnimationFrame') return requestAnimationFrame;
+      if (property === 'cancelAnimationFrame') return cancelAnimationFrame;
+      const value: unknown = Reflect.get(target, property, target);
+      if (typeof value !== 'function') return value;
+      // Window methods must run on the real window.
+      const bound: unknown = value.bind(target);
+      return bound;
+    },
+  });
+  // `_ownerWindow` is a prototype getter; the instance's own value shadows it.
+  Object.defineProperty(map, '_ownerWindow', { configurable: true, value: frameOwner });
+  return () => {
+    worker.terminate();
+    Reflect.deleteProperty(map, '_ownerWindow');
+    // Frames still waiting keep their browser request and run with the browser's frame.
+  };
+}
+
 /** The remaining time is estimated once this much of the recording lies behind it. */
 const minimumEstimateMs = 3_000;
 

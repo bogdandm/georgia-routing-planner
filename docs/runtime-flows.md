@@ -569,7 +569,10 @@ draw and to finish loading a raster source whose tiles changed (`loadTileJson` a
 starts `keepDrawingInBackground`: it shadows the map's `_ownerWindow`, where MapLibre
 asks for frames, with a proxy whose `requestAnimationFrame` also waits on a worker's 16
 ms timer, which the browser does not throttle like the page's timers. A frame still
-waiting one check later runs from the timer; otherwise the browser's frame runs it.
+waiting one check later runs from the timer; otherwise the browser's frame runs it. The
+loop also sets the map's `_fadeDuration` to 0 until it ends: a frame is captured only
+once MapLibre is idle, and fading labels kept it busy for about 300 ms per frame without
+changing what was captured.
 
 A track video (`MapLibreFacade.recordTrackVideo`) takes the active route, its elapsed
 seconds from `routeElapsedSeconds`, and `TrackLightingView.startMs`, the same timing as

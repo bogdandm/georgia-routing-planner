@@ -1823,6 +1823,10 @@ export class MapLibreLayerController {
     const canvas = map.getCanvas();
     // A minimized or covered window would otherwise stall until it shows again.
     const stopBackgroundDrawing = keepDrawingInBackground(map);
+    // Each frame is captured only once the map settles, so labels fading in would only
+    // delay every capture by the fade, about 300 ms, without changing the frame.
+    const fadeDuration = map._fadeDuration;
+    map._fadeDuration = 0;
     let recorder: MapVideoRecorder | null = null;
     let video: Uint8Array;
     try {
@@ -1850,6 +1854,7 @@ export class MapLibreLayerController {
       throw error;
     } finally {
       stopBackgroundDrawing();
+      map._fadeDuration = fadeDuration;
       signal.removeEventListener('abort', abort);
       if (this.#sunShadowPlaybackAbort === controller)
         this.#sunShadowPlaybackAbort = null;

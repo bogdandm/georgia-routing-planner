@@ -318,10 +318,10 @@ created mid-move), so DEM downloads and cached masks never wait for a move to en
 bounded 1024-coordinate history prevents another draft on refresh or a minute
 replacement. It also suppresses drafts wherever an already computed parent or child
 relief tile overlaps: zoom changes retain MapLibre's existing detail transition, never
-replacing relief with a flat preview. Play and video URLs carry `quality=full`, so even
-cache misses never show draft frames. Aborted requests cancel their worker job. The
-worker answers with an `ImageBitmap`, which MapLibre accepts directly, so no image is
-encoded.
+replacing relief with a flat preview. Play URLs carry `quality=full` and video URLs
+`quality=recording`, so even cache misses never show draft frames. Aborted requests
+cancel their worker job. The worker answers with an `ImageBitmap`, which MapLibre
+accepts directly, so no image is encoded.
 
 For an output tile at zoom z, the worker builds 3×3 DEM mosaics at z, z−2, and z−4
 (clamped to the DEM zoom range) around the tile, so occluders up to the 100 km cap are
@@ -464,12 +464,21 @@ keep every binary16 bit. Day playback prefetches round away three more mantissa 
 staying below one 8-bit display step over most of the range, because per-pixel DEM
 normal noise keeps full binary16 poorly compressible; `terrainShadowPlaybackTileLimit`
 is sized so worst measured playback masks fit the byte budget. A cached mask of either
-precision is reused as is, so playback frames are shown without recomputation. A night
-tile (its four corners see the Sun more than 1° below the night elevation, −6°, also
-below the sea-level horizon of Everest's summit, about −3.1°) whose request carries
-neither night-sky nor night top light is answered with a shared full-shade night mask
-without DEM fetches, GPU work, or a cache entry. A lost WebGL context drops every cache,
-and the next request creates a fresh context.
+precision is reused as is, so playback frames are shown without recomputation. Video
+recordings request `quality=recording` tiles instead: their masks are `transient`
+(`maskCache` in the tile request), kept uncompressed in a separate LRU of 48 masks and
+never compressed, since a recorded minute shows only briefly and compressing older masks
+cost each recorded tile about 32 ms. While a recording waits for a frame, the layer
+controller prefetches the tiles in view (`sunShadowReliefTiles`) for the next two
+distinct minutes the video shows, after the same daylight clamp as the shown minute, as
+`transient` masks. The worker also colors those prefetched masks at once and keeps each
+bitmap for the first render of its tile with the same colors, so a frame's tiles arrive
+without waiting for the GPU or the CPU coloring. A night tile (its four corners see the
+Sun more than 1° below the night elevation, −6°, also below the sea-level horizon of
+Everest's summit, about −3.1°) whose request carries neither night-sky nor night top
+light is answered with a shared full-shade night mask without DEM fetches, GPU work, or
+a cache entry. A lost WebGL context drops every cache, and the next request creates a
+fresh context.
 
 Tiles below z7 (`terrainShadowReliefMinZoom`) skip the DEM, the GPU, and every cache:
 `createFlatShadeMask` evaluates the shade pass's terms for flat sea-level ground (the

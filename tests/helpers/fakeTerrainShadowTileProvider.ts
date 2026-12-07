@@ -6,6 +6,7 @@ import {
   type TerrainShadowShading,
   type TerrainShadowTileAddress,
   type TerrainShadowTileProvider,
+  type TerrainShadowTileQuality,
 } from '@/presentation/map/TerrainShadowTileProvider';
 
 /** One recorded prefetch; the test settles it, and aborting its signal rejects it. */
@@ -49,13 +50,19 @@ export class FakeTerrainShadowTileProvider implements TerrainShadowTileProvider 
   }
 
   /** Like the real provider, every distinct shading gets its own `?shading=` URL. */
-  public createTileUrl(instantMs: number, fullQuality = false): string {
+  public createTileUrl(
+    instantMs: number,
+    quality: TerrainShadowTileQuality = 'interactive',
+  ): string {
     const key = JSON.stringify(this.shading);
     const index = this.#shadingIndexByKey.get(key) ?? this.#shadingIndexByKey.size;
     this.#shadingIndexByKey.set(key, index);
     const shading = index === 0 ? '' : `?shading=${String(index)}`;
-    const quality = fullQuality ? `${shading === '' ? '?' : '&'}quality=full` : '';
-    return `terrain-shadow://${String(Math.floor(instantMs / 60_000))}/{z}/{x}/{y}${shading}${quality}`;
+    const qualitySuffix =
+      quality === 'interactive'
+        ? ''
+        : `${shading === '' ? '?' : '&'}quality=${quality}`;
+    return `terrain-shadow://${String(Math.floor(instantMs / 60_000))}/{z}/{x}/{y}${shading}${qualitySuffix}`;
   }
 
   public takeDraftTile(_tileUrl: string, _tile: TerrainShadowTileAddress): boolean {

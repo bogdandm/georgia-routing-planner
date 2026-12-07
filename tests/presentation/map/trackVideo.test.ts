@@ -69,6 +69,7 @@ function timedRoute(
     terrain: null,
     fixedSunInstantMs: null,
     labels,
+    overlayBottomShare: 0,
   };
 }
 

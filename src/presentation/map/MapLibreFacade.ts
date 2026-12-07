@@ -151,7 +151,7 @@ const initialSnapshot: MapDiagnosticsSnapshot = {
   message: null,
 };
 
-interface MapProviderOptions {
+export interface MapProviderOptions {
   readonly terrain: MapProviderConfiguration['terrain'];
   readonly sourceLayers?: Pick<
     MapProviderConfiguration['vector']['sourceLayers'],
@@ -159,6 +159,18 @@ interface MapProviderOptions {
   >;
   readonly requestTimeoutMs: number;
   readonly equivalentErrorWindowMs: number;
+}
+
+export function mapProviderOptions(
+  configuration: MapProviderConfiguration,
+): MapProviderOptions {
+  const { peaks, places, pois, waterNames } = configuration.vector.sourceLayers;
+  return {
+    terrain: configuration.terrain,
+    sourceLayers: { peaks, places, pois, waterNames },
+    requestTimeoutMs: configuration.policy.requestTimeoutMs,
+    equivalentErrorWindowMs: configuration.policy.equivalentErrorWindowMs,
+  };
 }
 
 interface FailureBucket {
@@ -1078,7 +1090,12 @@ export class MapLibreFacade implements MapFacade {
           : null;
       const plan = planTrackVideo(route, camera, terrain, ground);
       videoSignal.throwIfAborted();
-      return await layers.recordTrackVideo(plan, videoSignal, onProgress);
+      return await layers.recordTrackVideo(
+        plan,
+        videoSignal,
+        onProgress,
+        route.overlayBottomShare,
+      );
     } catch (error) {
       // Detaching the map aborts with a plain error; every stop is an `AbortError`.
       if (videoSignal.aborted && !(error instanceof DOMException)) {

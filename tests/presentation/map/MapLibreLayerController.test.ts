@@ -3714,6 +3714,7 @@ describe('MapLibreLayerController', () => {
           () => {
             onProgress(controller);
           },
+          0,
         );
         return { controller, map, recording };
       }

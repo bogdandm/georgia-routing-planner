@@ -10,6 +10,8 @@ import { registerPageLifecycleDisposal } from '@/bootstrap/registerPageLifecycle
 import { RuntimeServicesProvider } from '@/bootstrap/RuntimeServicesProvider';
 import { WorkspaceErrorBoundary } from '@/presentation/shell/WorkspaceErrorBoundary';
 import { WorkspaceShell } from '@/presentation/shell/WorkspaceShell';
+import { TrackVideoRecorderPage } from '@/presentation/map/TrackVideoRecorderPage';
+import { trackVideoRecorderJobId } from '@/presentation/map/trackVideoWindow';
 import { activateAppLocale, appI18n } from '@/presentation/localization/appI18n';
 import { resolveAppLocale } from '@/domain/localization/appLocale';
 import { builtInBorderZoneSettings } from '@/domain/borders/borderZones';
@@ -24,6 +26,9 @@ import '@/presentation/styles/global.css';
 import { createAppTheme } from '@/presentation/theme/createAppTheme';
 
 setWorkerUrl(mapLibreWorkerUrl);
+
+/** Set in the popup window that records a track video; null in the workspace. */
+const trackVideoJobId = trackVideoRecorderJobId(window.location.search);
 
 void runApplicationBootstrap(async (rootElement, services) => {
   const developerModeFromUrl =
@@ -96,7 +101,11 @@ void runApplicationBootstrap(async (rootElement, services) => {
               diagnostics={services.diagnostics}
               logger={services.logger}
             >
-              <WorkspaceShell />
+              {trackVideoJobId === null ? (
+                <WorkspaceShell />
+              ) : (
+                <TrackVideoRecorderPage jobId={trackVideoJobId} />
+              )}
             </WorkspaceErrorBoundary>
           </ThemeProvider>
         </RuntimeServicesProvider>

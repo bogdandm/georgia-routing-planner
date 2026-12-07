@@ -87,6 +87,51 @@ export function readWhenMapIdle<T>(
 }
 
 /**
+ * Keeps the screen on until the returned release is called: a phone that dims its screen
+ * hides the page, which stops map frames and stalls the recording. The browser drops the
+ * lock while the page is hidden, so it is taken again when the page shows. Best effort:
+ * without the API, or when the browser refuses (battery saver), the recording runs as is.
+ */
+export function keepScreenOn(): () => void {
+  if (!('wakeLock' in navigator)) return () => undefined;
+  let lock: WakeLockSentinel | null = null;
+  let released = false;
+  const acquire = () => {
+    if (document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').then(
+      (sentinel) => {
+        if (released) {
+          void sentinel.release();
+          return;
+        }
+        // A hide and show before an earlier request settled overlaps two requests;
+        // only the newest lock is kept, so the release frees every one.
+        void lock?.release();
+        lock = sentinel;
+      },
+      () => undefined,
+    );
+  };
+  document.addEventListener('visibilitychange', acquire);
+  acquire();
+  return () => {
+    released = true;
+    document.removeEventListener('visibilitychange', acquire);
+    void lock?.release();
+  };
+}
+
+/** The remaining time is estimated once this much of the recording lies behind it. */
+const minimumEstimateMs = 3_000;
+
+/** Time left of a recording at its pace so far; null until there is enough to judge it. */
+export function videoRemainingMs(progress: number, elapsedMs: number): number | null {
+  return progress > 0 && elapsedMs >= minimumEstimateMs
+    ? (elapsedMs * (1 - progress)) / progress
+    : null;
+}
+
+/**
  * Longest side of a recorded video frame in either orientation: a canvas with a longer
  * side is scaled down to it, and a smaller canvas keeps its own size.
  */
@@ -123,6 +168,11 @@ export class MapVideoRecorder {
   readonly #context: CanvasRenderingContext2D;
   readonly #width: number;
   readonly #height: number;
+  /**
+   * Share of the frame height kept clear below the plate, where apps draw their own
+   * controls (Instagram Stories).
+   */
+  readonly #overlayBottomShare: number;
   #elapsedMs = 0;
   #videoFrames = 0;
 
@@ -139,9 +189,11 @@ export class MapVideoRecorder {
     width: number,
     height: number,
     quality: Mediabunny.Quality,
+    overlayBottomShare: number,
   ) {
     this.#width = width;
     this.#height = height;
+    this.#overlayBottomShare = overlayBottomShare;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -158,11 +210,13 @@ export class MapVideoRecorder {
 
   /**
    * Rejects with `MapVideoEncoderUnsupportedError` when the browser cannot encode the
-   * frame size, before any frame is drawn.
+   * frame size, before any frame is drawn. `overlayBottomShare` of the frame height stays
+   * clear below the overlay plate.
    */
   public static async start(
     sourceWidth: number,
     sourceHeight: number,
+    overlayBottomShare: number,
   ): Promise<MapVideoRecorder> {
     // Dynamic, not static: the encoder is about 200 kB that only a recording needs, so
     // Vite splits it out of the startup bundle and loads it with the first recording.
@@ -202,6 +256,7 @@ export class MapVideoRecorder {
       width,
       height,
       quality,
+      overlayBottomShare,
     );
     await recorder.#output.start();
     return recorder;
@@ -266,7 +321,11 @@ export class MapVideoRecorder {
     const plateWidth = padding * 2 + textWidth + (charted ? chartGap + chartWidth : 0);
     const plateHeight = padding * 2 + textHeight;
     const left = margin;
-    const top = this.#height - margin - plateHeight;
+    const top =
+      this.#height -
+      margin -
+      Math.round(this.#height * this.#overlayBottomShare) -
+      plateHeight;
 
     context.fillStyle = 'rgba(0, 0, 0, 0.5)';
     context.beginPath();

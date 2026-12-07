@@ -116,6 +116,24 @@ describe('createRuntimeServices', () => {
     services.dispose();
   });
 
+  it('neither signs in nor syncs in the track video recorder window', () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable-key');
+    stubWorker();
+    const location = window.location.href;
+    window.history.replaceState(null, '', '/?recorder=track-video&job=t');
+    try {
+      const services = createRuntimeServices();
+
+      expect(createClient).not.toHaveBeenCalled();
+      expect(services.userData.getSnapshot().status).toBe('unconfigured');
+      expect(services.trackShares).toBeNull();
+      services.dispose();
+    } finally {
+      window.history.replaceState(null, '', location);
+    }
+  });
+
   it('owns the configured routing worker and disposes it with runtime services', () => {
     const workers = stubWorker();
     const services = createRuntimeServices();

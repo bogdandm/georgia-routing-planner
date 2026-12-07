@@ -1,6 +1,10 @@
 import { useLingui } from '@lingui/react/macro';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
-import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import CropLandscapeOutlinedIcon from '@mui/icons-material/CropLandscapeOutlined';
+import CropPortraitOutlinedIcon from '@mui/icons-material/CropPortraitOutlined';
+import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
+import FitScreenOutlinedIcon from '@mui/icons-material/FitScreenOutlined';
+import InstagramIcon from '@mui/icons-material/Instagram';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined';
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
@@ -9,7 +13,10 @@ import {
   Box,
   Button,
   ClickAwayListener,
-  LinearProgress,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
   Paper,
   Popper,
   Stack,
@@ -17,55 +24,29 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { keyframes } from '@mui/material/styles';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
-import { formatPercent } from '@/presentation/formatPercent';
-import { MapVideoEncoderUnsupportedError } from '@/presentation/map/mapCapture';
+import {
+  keepScreenOn,
+  MapVideoEncoderUnsupportedError,
+  videoRemainingMs,
+} from '@/presentation/map/mapCapture';
+import {
+  trackVideoAspects,
+  TrackVideoWindowBlockedError,
+  type TrackVideoAspect,
+  type TrackVideoFrameAspect,
+} from '@/presentation/map/trackVideoWindow';
+import { VideoRecordingProgress } from '@/presentation/map/VideoRecordingProgress';
 
-/** The camcorder recording light: on for half a second, off for half a second. */
-const recordingBlink = keyframes`
-  0% { opacity: 1; }
-  50% { opacity: 0; }
-`;
-/** The remaining time is shown once this much of the recording lies behind it. */
-const minimumEstimateMs = 3_000;
-
-/**
- * Keeps the screen on until the returned release is called: a phone that dims its screen
- * hides the page, which stops map frames and stalls the recording. The browser drops the
- * lock while the page is hidden, so it is taken again when the page shows. Best effort:
- * without the API, or when the browser refuses (battery saver), the recording runs as is.
- */
-function keepScreenOn(): () => void {
-  if (!('wakeLock' in navigator)) return () => undefined;
-  let lock: WakeLockSentinel | null = null;
-  let released = false;
-  const acquire = () => {
-    if (document.visibilityState !== 'visible') return;
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- Wake Lock type token.
-    navigator.wakeLock.request('screen').then(
-      (sentinel) => {
-        if (released) {
-          void sentinel.release();
-          return;
-        }
-        // A hide and show before an earlier request settled overlaps two requests;
-        // only the newest lock is kept, so the release frees every one.
-        void lock?.release();
-        lock = sentinel;
-      },
-      () => undefined,
-    );
-  };
-  document.addEventListener('visibilitychange', acquire);
-  acquire();
-  return () => {
-    released = true;
-    document.removeEventListener('visibilitychange', acquire);
-    void lock?.release();
-  };
-}
+/** Each frame shape's icon: Stories marked as Instagram's. */
+const aspectIcons: Readonly<Record<TrackVideoAspect, ReactElement>> = {
+  screen: <FitScreenOutlinedIcon fontSize="small" />,
+  '16:9': <CropLandscapeOutlinedIcon fontSize="small" />,
+  '1:1': <CropSquareOutlinedIcon fontSize="small" />,
+  '4:5': <CropPortraitOutlinedIcon fontSize="small" />,
+  '9:16': <InstagramIcon fontSize="small" />,
+};
 
 export interface MapCaptureControlProps {
   /** Copies a PNG of the map, without controls, to the clipboard. */
@@ -88,6 +69,14 @@ export interface MapCaptureControlProps {
         lightingChanges: boolean,
       ) => Promise<void>)
     | null;
+  /**
+   * Opens a popup window of the `aspect` frame that records the same video, downloads
+   * it, and closes on its own; this window is not involved after that. Throws
+   * `TrackVideoWindowBlockedError` when the browser blocks the popup. Null exactly when
+   * `onRecordTrackVideo` is.
+   */
+  readonly onOpenTrackVideoWindow:
+    ((aspect: TrackVideoFrameAspect, lightingChanges: boolean) => void) | null;
 }
 
 type RecordVideo = (
@@ -157,8 +146,9 @@ export function MapCapturePopover({
   onCopyScreenshot,
   onRecordDayVideo,
   onRecordTrackVideo,
+  onOpenTrackVideoWindow,
 }: MapCapturePopoverProps) {
-  const { i18n, t } = useLingui();
+  const { t } = useLingui();
   const videoAbort = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -170,6 +160,9 @@ export function MapCapturePopover({
   const [screenshot, setScreenshot] = useState<ScreenshotStatus>('idle');
   const [video, setVideo] = useState<VideoStatus>({ kind: 'idle' });
   const [lightingChanges, setLightingChanges] = useState(true);
+  /** The track video button while its aspect ratio menu is open. */
+  const [aspectMenuAnchor, setAspectMenuAnchor] = useState<HTMLElement | null>(null);
+  const aspectMenuId = `track-video-aspect-${useId().replaceAll(':', '')}`;
   const copyScreenshot = () => {
     setScreenshot('copying');
     onCopyScreenshot().then(
@@ -186,6 +179,9 @@ export function MapCapturePopover({
       const { width, height } = error;
       return t`This browser cannot encode H.264 video at ${width} × ${height} pixels.`;
     }
+    if (error instanceof TrackVideoWindowBlockedError) {
+      return t`The browser blocked the recording window. Allow pop-ups for this site and try again.`;
+    }
     // Browser and encoder errors are English technical text, shown as they are so the
     // cause can be reported; the name tells encoder failures apart (`EncodingError`).
     return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -197,14 +193,10 @@ export function MapCapturePopover({
     setVideo({ kind: 'recording', progress: 0, remainingMs: null });
     const releaseScreen = keepScreenOn();
     record(controller.signal, (progress) => {
-      const elapsedMs = performance.now() - startedAtMs;
       setVideo({
         kind: 'recording',
         progress,
-        remainingMs:
-          progress > 0 && elapsedMs >= minimumEstimateMs
-            ? (elapsedMs * (1 - progress)) / progress
-            : null,
+        remainingMs: videoRemainingMs(progress, performance.now() - startedAtMs),
       });
     })
       .finally(releaseScreen)
@@ -222,26 +214,6 @@ export function MapCapturePopover({
       );
   };
   const recording = video.kind === 'recording';
-  const percent = formatPercent(
-    recording ? Math.floor(video.progress * 100) / 100 : 0,
-    i18n.locale,
-    { maximumFractionDigits: 0 },
-  );
-  const remainingMs = recording ? video.remainingMs : null;
-  const remaining =
-    remainingMs === null
-      ? null
-      : remainingMs < 60_000
-        ? new Intl.NumberFormat(i18n.locale, {
-            style: 'unit',
-            unit: 'second',
-            unitDisplay: 'short',
-          }).format(Math.max(5, Math.ceil(remainingMs / 5_000) * 5))
-        : new Intl.NumberFormat(i18n.locale, {
-            style: 'unit',
-            unit: 'minute',
-            unitDisplay: 'short',
-          }).format(Math.round(remainingMs / 60_000));
   /* eslint-enable lingui/no-unlocalized-strings */
   return (
     <Popper
@@ -313,12 +285,12 @@ export function MapCapturePopover({
             </Button>
             <Stack direction="row" spacing={1}>
               <Button
+                aria-controls={aspectMenuAnchor === null ? undefined : aspectMenuId}
+                aria-expanded={aspectMenuAnchor !== null}
+                aria-haspopup="menu"
                 disabled={onRecordTrackVideo === null || recording}
-                onClick={() => {
-                  if (onRecordTrackVideo === null) return;
-                  recordVideo((signal, onProgress) =>
-                    onRecordTrackVideo(signal, onProgress, lightingChanges),
-                  );
+                onClick={(event) => {
+                  setAspectMenuAnchor(event.currentTarget);
                 }}
                 size="small"
                 startIcon={<RouteOutlinedIcon fontSize="small" />}
@@ -346,6 +318,45 @@ export function MapCapturePopover({
                 </Box>
               </Tooltip>
             </Stack>
+            <Menu
+              anchorEl={aspectMenuAnchor}
+              id={aspectMenuId}
+              onClose={() => {
+                setAspectMenuAnchor(null);
+              }}
+              open={aspectMenuAnchor !== null}
+              slotProps={{ list: { 'aria-label': t`Aspect ratio` } }}
+            >
+              {trackVideoAspects.map((aspect) => (
+                <MenuItem
+                  key={aspect}
+                  onClick={() => {
+                    setAspectMenuAnchor(null);
+                    if (aspect === 'screen') {
+                      if (onRecordTrackVideo === null) return;
+                      recordVideo((signal, onProgress) =>
+                        onRecordTrackVideo(signal, onProgress, lightingChanges),
+                      );
+                      return;
+                    }
+                    if (onOpenTrackVideoWindow === null) return;
+                    // Within the click, so the browser lets the popup open.
+                    try {
+                      onOpenTrackVideoWindow(aspect, lightingChanges);
+                      setVideo({ kind: 'idle' });
+                    } catch (error) {
+                      setVideo({ kind: 'failed', reason: videoFailureReason(error) });
+                    }
+                  }}
+                >
+                  <ListItemIcon>{aspectIcons[aspect]}</ListItemIcon>
+                  <ListItemText
+                    primary={aspect === 'screen' ? t`As on screen` : aspect}
+                    secondary={aspect === '9:16' ? t`Instagram Stories` : undefined}
+                  />
+                </MenuItem>
+              ))}
+            </Menu>
             {onRecordDayVideo === null && !recording ? (
               <Typography color="text.secondary" variant="caption">
                 {t`Turn on sun shadows to record a video.`}
@@ -356,37 +367,9 @@ export function MapCapturePopover({
                 {t`Open a track to record its video.`}
               </Typography>
             ) : null}
-            {recording ? (
-              <Stack spacing={0.5}>
-                <LinearProgress
-                  aria-label={t`Recording progress`}
-                  value={video.progress * 100}
-                  variant="determinate"
-                />
-                <Stack
-                  direction="row"
-                  sx={{ alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                    <FiberManualRecordIcon
-                      aria-hidden
-                      sx={{
-                        color: 'error.main',
-                        fontSize: 14,
-                        animation: `${recordingBlink} 1s step-end infinite`,
-                        '@media (prefers-reduced-motion: reduce)': {
-                          animation: 'none',
-                        },
-                      }}
-                    />
-                    <Typography
-                      role="status"
-                      sx={{ fontWeight: 600 }}
-                      variant="caption"
-                    >
-                      {t`Recording…`}
-                    </Typography>
-                  </Stack>
+            {video.kind === 'recording' ? (
+              <VideoRecordingProgress
+                action={
                   <Button
                     onClick={() => {
                       videoAbort.current?.abort();
@@ -395,13 +378,10 @@ export function MapCapturePopover({
                   >
                     {t`Cancel`}
                   </Button>
-                </Stack>
-              </Stack>
-            ) : null}
-            {remaining !== null ? (
-              <Typography color="text.secondary" variant="caption">
-                {t`${percent} · ${remaining} left`}
-              </Typography>
+                }
+                progress={video.progress}
+                remainingMs={video.remainingMs}
+              />
             ) : null}
             {video.kind === 'saved' ? (
               <Typography color="text.secondary" role="status" variant="caption">

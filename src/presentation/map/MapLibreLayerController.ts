@@ -1709,7 +1709,14 @@ export class MapLibreLayerController {
       window,
       sunShadowPlaybackAverageStepMinutes,
     ).map((sunInstantMs) => ({ sunInstantMs, durationMs: sunShadowPlaybackFrameMs }));
-    return this.recordSunShadowFrames(map, frames, signal, onProgress, () => undefined);
+    return this.recordSunShadowFrames(
+      map,
+      frames,
+      signal,
+      onProgress,
+      () => undefined,
+      0,
+    );
   }
 
   /**
@@ -1719,12 +1726,13 @@ export class MapLibreLayerController {
    * It counts as playback exactly like `recordSunShadowDay`, except that its own camera
    * jumps, tagged with `trackVideoCameraJump`, are not moves that stop it; a user's move
    * still does. The caller restores the camera; the trace point and the flashlight are
-   * cleared here.
+   * cleared here. `overlayBottomShare` of the frame height stays clear below the stats.
    */
   public async recordTrackVideo(
     plan: TrackVideoPlan,
     signal: AbortSignal,
     onProgress: (fraction: number) => void,
+    overlayBottomShare: number,
   ): Promise<Uint8Array> {
     signal.throwIfAborted();
     this.stopSunShadowPlayback();
@@ -1774,6 +1782,7 @@ export class MapLibreLayerController {
           }
           flashlight.setFlashlight(frame.flashlight);
         },
+        overlayBottomShare,
       );
     } finally {
       this.setImportedTrackTracePoint(null);
@@ -1800,6 +1809,7 @@ export class MapLibreLayerController {
     signal: AbortSignal,
     onProgress: (fraction: number) => void,
     beforeFrame: (frame: Frame) => void,
+    overlayBottomShare: number,
   ): Promise<Uint8Array> {
     const startInstantMs = this.#sunShadowInstantMs;
     const choicesBefore = this.#sunShadowChoices;
@@ -1813,7 +1823,11 @@ export class MapLibreLayerController {
     let recorder: MapVideoRecorder | null = null;
     let video: Uint8Array;
     try {
-      const started = await MapVideoRecorder.start(canvas.width, canvas.height);
+      const started = await MapVideoRecorder.start(
+        canvas.width,
+        canvas.height,
+        overlayBottomShare,
+      );
       recorder = started;
       for (const [index, frame] of frames.entries()) {
         // Starting and encoding are awaited outside the idle wait: a stop during them

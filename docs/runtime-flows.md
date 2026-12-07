@@ -640,6 +640,26 @@ and climb, and beside them a 320 × 44 px (at 1080p) profile of 120 samples clip
 the walked share; the text column keeps a minimum width, so the profile does not shift
 as the figures grow.
 
+A fixed aspect ratio records in a popup window instead (`trackVideoWindow.ts`).
+`openTrackVideoWindow` runs inside the menu click, so the browser allows the popup. It
+sizes the window with `trackVideoWindowLayout`: whole units of the frame's ratio that
+fit the screen, and the MapLibre `pixelRatio` that renders those CSS pixels at the exact
+video size, since browsers clamp windows to the screen. The URL carries
+`recorder=track-video` and a one-time job ID; `createRuntimeServices` then builds no
+Supabase client and gives the layer controller a preferences repository that loads but
+never saves, and `main.tsx` renders `TrackVideoRecorderPage` instead of the workspace.
+The page announces itself on the `trail-planner-track-video` `BroadcastChannel`, and the
+opener answers once with the job (camera, terrain mode, sun minute, time zone, file
+name, and the cloneable route) and closes its channel. The page restores the stored
+layer choices before mounting the map, so the map's first draw consumes the sun-shadow
+session start before the job's minute is set. The map is created non-interactive with
+its pixel ratio and without resize tracking, because `resize` and `setPixelRatio` fire
+an untagged `movestart` that would stop the recording. The page then enters 3D when
+asked, sets the sun minute, draws the route's segments, and calls the same
+`recordTrackVideo` with the frame's `overlayBottomShare`, the share of the frame height
+`MapVideoRecorder` keeps clear under the plate (14 % for 9:16). It downloads the MP4,
+shows that briefly, and closes itself; a failure stays on screen.
+
 After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
 from the hiker over ±40° with points a squared share of the 300 m reach apart, and the
 light at each point. `planTrackVideo` reads the apparent solar elevation at the hiker

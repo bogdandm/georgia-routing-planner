@@ -2506,7 +2506,7 @@ describe('MapLibreLayerController', () => {
     });
   });
 
-  it('draws Street View coverage directly below user tracks and restores it after a style reload', () => {
+  it('draws Street View coverage above roads but below route plans and tracks, also after a style reload', () => {
     const services = createTestServices();
     const controller = services.mapLayers;
     if (controller === null) return;
@@ -2520,6 +2520,34 @@ describe('MapLibreLayerController', () => {
         ],
       ],
     ]);
+    controller.setPlannedLineGeometry(
+      'route-plan',
+      [
+        {
+          kind: 'direct',
+          coordinates: [
+            [44.2, 42.2],
+            [44.3, 42.3],
+          ],
+        },
+      ],
+      [
+        [44.2, 42.2],
+        [44.3, 42.3],
+      ],
+    );
+    const expectCoverageBelowUserLines = () => {
+      const layerOrder = map.getLayersOrder();
+      const coverageIndex = layerOrder.indexOf(streetViewLayerIds.coverage);
+      expect(coverageIndex).toBeGreaterThan(layerOrder.indexOf(mapLayerIds.roads));
+      const routePlanLines = Object.values(routePlanLayerIds).filter((id) =>
+        map.layers.has(id),
+      );
+      expect(routePlanLines).not.toHaveLength(0);
+      for (const userLineId of [...routePlanLines, importedTrackLayerIds.casing]) {
+        expect(layerOrder.indexOf(userLineId)).toBeGreaterThan(coverageIndex);
+      }
+    };
 
     controller.setStreetViewCoverageVisible(true);
 
@@ -2528,15 +2556,12 @@ describe('MapLibreLayerController', () => {
       tiles: [googleStreetViewCoverageTileUrl],
       maxzoom: 19,
     });
-    const layerOrder = map.getLayersOrder();
-    expect(layerOrder[layerOrder.indexOf(streetViewLayerIds.coverage) + 1]).toBe(
-      importedTrackLayerIds.casing,
-    );
+    expectCoverageBelowUserLines();
 
     map.layers.delete(streetViewLayerIds.coverage);
     map.sources.delete(mapSourceIds.streetViewCoverage);
     map.fire('styledata', {});
-    expect(map.layers.has(streetViewLayerIds.coverage)).toBe(true);
+    expectCoverageBelowUserLines();
 
     controller.setStreetViewCoverageVisible(false);
     expect(map.layers.has(streetViewLayerIds.coverage)).toBe(false);

@@ -5339,13 +5339,20 @@ export class MapLibreLayerController {
         });
       }
       if (map.getLayer(streetViewLayerIds.coverage) === undefined) {
-        // Coverage follows roads and paths, so it draws above them but under user tracks.
+        // Coverage follows roads and paths, so it draws above them but below every user
+        // route, measurement, and track line; those all sit directly under the fords.
+        const userLineLayerIds: readonly string[] = [
+          ...Object.values(routeSearchLayerIds),
+          ...Object.values(routePlanLayerIds),
+          ...Object.values(measurementLayerIds),
+          ...Object.values(importedTrackLayerIds),
+          ...Object.values(trackPointSelectionLayerIds),
+        ];
         const beforeLayerId =
-          map.getLayer(importedTrackLayerIds.casing) !== undefined
-            ? importedTrackLayerIds.casing
-            : map.getLayer(mapLayerIds.fords) !== undefined
-              ? mapLayerIds.fords
-              : undefined;
+          map.getLayersOrder().find((layerId) => userLineLayerIds.includes(layerId)) ??
+          (map.getLayer(mapLayerIds.fords) === undefined
+            ? undefined
+            : mapLayerIds.fords);
         map.addLayer(
           {
             id: streetViewLayerIds.coverage,

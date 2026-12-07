@@ -126,5 +126,6 @@ The right edge of the map stacks zoom in and zoom out; the compass, which shows 
 bearing and pitch and resets north on click; **Find my location**; the 2D and 3D switch,
 where 2D also resets pitch and bearing; the map-layer chooser; the sun-shadow panel
 button; on desktop, the image comparison; the ruler; and Street View. The sun-shadow
-panel closes with Escape or a press outside it; an open Street View panorama closes with
-Escape before a second Escape ends the mode.
+panel closes with Escape or a press outside it. Escape closes an open Street View
+panorama until focus moves into Google's viewer, whose keys the page cannot see, and
+ends the mode when no panorama is open.

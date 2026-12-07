@@ -1104,8 +1104,9 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   no panorama is in range or the lookup fails, a short notice says so. Street View and
   the ruler are mutually exclusive, so turning one on ends the other. Like the ruler, it
   takes clicks from route planning and an enabled weather map, while marker placement
-  and a one-shot weather pick keep precedence. Escape ends the mode while no panorama is
-  open.
+  and a one-shot weather pick keep precedence. Escape closes an open panorama until
+  focus moves into Google's viewer, whose keys the page cannot see; the close button
+  always works. With no panorama open, Escape ends the mode.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

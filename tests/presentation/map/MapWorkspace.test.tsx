@@ -2249,6 +2249,7 @@ describe('MapWorkspace', () => {
         (coordinate: { longitude: number; latitude: number }) => Promise<string | null>
       >()
       .mockResolvedValueOnce(embedUrl)
+      .mockResolvedValueOnce(embedUrl)
       .mockResolvedValueOnce(null);
     const services = createTestServices({ findStreetViewEmbedUrl });
     const mapLayers = services.mapLayers;
@@ -2284,7 +2285,21 @@ describe('MapWorkspace', () => {
       embedUrl,
     );
 
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    // The open panorama takes Escape itself; the mode stays on.
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });
+    });
+    const reopened = await screen.findByRole('dialog', { name: 'Street View' });
+    await user.click(within(reopened).getByRole('button', { name: 'Close' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
     });
@@ -2309,6 +2324,57 @@ describe('MapWorkspace', () => {
     expect(setCoverageVisible).toHaveBeenLastCalledWith(false);
     await waitFor(() => {
       expect(facade.interactionModes.at(-1)).toBe('measurement');
+    });
+  });
+
+  it('shows only the latest Street View lookup and ends the mode on Escape', async () => {
+    const user = userEvent.setup();
+    const facade = new FakeMapFacade();
+    let resolveFirstLookup: (embedUrl: string | null) => void = () => undefined;
+    const findStreetViewEmbedUrl = vi
+      .fn<
+        (coordinate: { longitude: number; latitude: number }) => Promise<string | null>
+      >()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirstLookup = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error('Synthetic lookup failure.'));
+    renderWithI18n(
+      <RuntimeServicesProvider
+        services={createTestServices({ findStreetViewEmbedUrl })}
+      >
+        <MapWorkspace facade={facade} mapCanvas={<div>Street View map</div>} />
+      </RuntimeServicesProvider>,
+    );
+    await screen.findByText('Street View map');
+    await user.click(screen.getByRole('button', { name: 'Street View' }));
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('street-view');
+    });
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.6, latitude: 42.6 });
+      facade.emitStreetViewClick({ longitude: 44.7, latitude: 42.7 });
+    });
+    expect(
+      await screen.findByText('Street View could not be loaded. Try again.'),
+    ).toBeVisible();
+    // The superseded first lookup answers late and must not open its panorama.
+    await act(async () => {
+      resolveFirstLookup('https://www.google.com/maps/embed?pb=stale');
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('default');
     });
   });
 

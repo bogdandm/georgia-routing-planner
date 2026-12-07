@@ -166,7 +166,8 @@ export function openTrackVideoWindow(job: TrackVideoJob): void {
   url.searchParams.set('job', jobId);
   const popup = window.open(
     url,
-    'trail-planner-track-video',
+    // Its own name per job: reusing one would navigate a window still recording.
+    `trail-planner-track-video-${jobId}`,
     `popup,width=${String(width)},height=${String(height)},left=${String(left)},top=${String(top)}`,
   );
   if (popup === null) throw new TrackVideoWindowBlockedError();

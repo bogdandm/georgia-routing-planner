@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 
-import { keepPageDrawingInBackground } from '@/presentation/map/mapCapture';
+import {
+  keepDrawingInBackground,
+  keepPageDrawingInBackground,
+} from '@/presentation/map/mapCapture';
 
 /** The worker timer of the frame scheduler; the test ticks it by hand. */
 class FakeTimerWorker {
@@ -109,5 +113,41 @@ describe('keepPageDrawingInBackground', () => {
     FakeTimerWorker.latest?.tick();
     expect(frame).toHaveBeenCalledOnce();
     stop();
+  });
+});
+
+describe('keepDrawingInBackground', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Worker', FakeTimerWorker);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    FakeTimerWorker.latest = null;
+  });
+
+  it("gives the map's own frame requests worker frames and restores its owner when stopped", () => {
+    const { page } = createPage();
+    const devicePixelRatio = 2;
+    Object.assign(page, { devicePixelRatio });
+    // Like MapLibre's `Map`, the owner window is a prototype getter.
+    const map = Object.create({
+      get _ownerWindow() {
+        return page;
+      },
+    }) as MapLibreMap;
+    const stop = keepDrawingInBackground(map);
+    const frame = vi.fn<FrameRequestCallback>();
+
+    map._ownerWindow.requestAnimationFrame(frame);
+    FakeTimerWorker.latest?.tick();
+    FakeTimerWorker.latest?.tick();
+
+    expect(frame).toHaveBeenCalledOnce();
+    // Everything else still reads the real window.
+    expect(map._ownerWindow.devicePixelRatio).toBe(devicePixelRatio);
+    stop();
+    expect(FakeTimerWorker.latest?.terminated).toBe(true);
+    expect(map._ownerWindow).toBe(page);
   });
 });

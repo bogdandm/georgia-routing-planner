@@ -15,6 +15,7 @@ export interface FakePrefetchCall {
   readonly instantsMs: readonly number[];
   readonly signal: AbortSignal;
   readonly onProgress: (progress: TerrainShadowPrefetchProgress) => void;
+  readonly maskCache: 'shared' | 'transient';
   readonly resolve: () => void;
   readonly reject: (error: Error) => void;
 }
@@ -82,6 +83,7 @@ export class FakeTerrainShadowTileProvider implements TerrainShadowTileProvider 
     instantsMs: readonly number[],
     signal: AbortSignal,
     onProgress: (progress: TerrainShadowPrefetchProgress) => void,
+    maskCache: FakePrefetchCall['maskCache'] = 'shared',
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       signal.addEventListener(
@@ -96,6 +98,7 @@ export class FakeTerrainShadowTileProvider implements TerrainShadowTileProvider 
         instantsMs,
         signal,
         onProgress,
+        maskCache,
         resolve,
         reject,
       });

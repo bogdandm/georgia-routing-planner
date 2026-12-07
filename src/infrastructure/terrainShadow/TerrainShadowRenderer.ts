@@ -1726,6 +1726,10 @@ export class TerrainShadowRenderer {
     for (const colorizer of this.#shadeColorizers.values()) {
       colorizerBytes += colorizer.sources.byteLength;
     }
+    let lookaheadTiles = 0;
+    for (const entry of this.#transientMasks.values()) {
+      if (entry.tile !== null) lookaheadTiles += 1;
+    }
     return {
       ...tile,
       memoryBytes:
@@ -1735,8 +1739,10 @@ export class TerrainShadowRenderer {
         this.#skyViews.size * skyViewBytes +
         this.#cachedMaskBytes +
         this.#transientMasks.size * shadeMaskBytes +
+        // A colored RGBA8 tile: four bytes per pixel, like a float.
+        lookaheadTiles * tileBytes +
         colorizerBytes,
-      cachedMasks: this.#masks.size,
+      cachedMasks: this.#masks.size + this.#transientMasks.size,
       cachedDemTiles: this.#demTiles.size,
     };
   }

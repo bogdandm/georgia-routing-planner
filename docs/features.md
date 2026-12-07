@@ -1090,9 +1090,11 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   **Recording the track video. Do not close this window until it finishes.**, and the
   percent done with the time left; the window downloads the video itself and closes, or
   keeps a failure on screen. The app's panel is not involved once the window opens; a
-  blocked pop-up is reported there. In 9:16 the stats plate sits above the bottom 14 %
-  of the frame, where Instagram Stories draw their own controls. The recording window
-  neither signs in nor syncs, and never saves layer choices.
+  blocked pop-up is reported there. Each such recording opens its own window, so several
+  can record at once. A recording window that never receives its recording details, as
+  after a reload, says so after 10 seconds. In 9:16 the stats plate sits above the
+  bottom 14 % of the frame, where Instagram Stories draw their own controls. The
+  recording window neither signs in nor syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

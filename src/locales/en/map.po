@@ -675,6 +675,11 @@ msgstr "The map layer could not be changed. Try again."
 msgid "The map provider configuration is invalid. The basemap was not started. Check the deployment configuration or open developer diagnostics."
 msgstr "The map provider configuration is invalid. The basemap was not started. Check the deployment configuration or open developer diagnostics."
 
+#. js-lingui-id: e7YpAA
+#: src/presentation/map/TrackVideoRecorderPage.tsx
+msgid "The recording details did not arrive. Start the recording again from the map."
+msgstr "The recording details did not arrive. Start the recording again from the map."
+
 #. js-lingui-id: O7OY3m
 #: src/presentation/map/MapCaptureControl.tsx
 msgid "The recording stopped because the map or the time changed."

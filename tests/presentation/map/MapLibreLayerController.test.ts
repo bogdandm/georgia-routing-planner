@@ -3696,15 +3696,25 @@ describe('MapLibreLayerController', () => {
         })),
       };
 
+      function sunShadowTileUrl(map: FakeLayerMap): string {
+        const source = map.sources.get(mapSourceIds.terrainSunShadow) as {
+          readonly tiles: readonly string[];
+        };
+        return source.tiles[0] ?? '';
+      }
+
       function startTrackRecording(
-        onProgress: (controller: MapLibreLayerController) => void = () => undefined,
+        onProgress: (
+          controller: MapLibreLayerController,
+          map: FakeLayerMap,
+        ) => void = () => undefined,
       ) {
         videoCapture.capturedInstants.length = 0;
         videoCapture.capturedCenters.length = 0;
         videoCapture.capturedTracePoints.length = 0;
         videoCapture.canceledRecordings = 0;
         videoCapture.duringFinish = null;
-        const { controller } = createSunShadowController();
+        const { controller, shadows } = createSunShadowController();
         const map = new FakeLayerMap();
         controller.attach(map as unknown as MapLibreMap);
         map.fire('styledata', {});
@@ -3713,11 +3723,11 @@ describe('MapLibreLayerController', () => {
           plan,
           new AbortController().signal,
           () => {
-            onProgress(controller);
+            onProgress(controller, map);
           },
           0,
         );
-        return { controller, map, recording };
+        return { controller, map, recording, shadows };
       }
 
       it('moves the camera, hiker, and sun through every frame despite its own jumps', async () => {
@@ -3776,6 +3786,44 @@ describe('MapLibreLayerController', () => {
         await expect(recording).resolves.toBeInstanceOf(Uint8Array);
         expect(traceVisibility).toEqual(['visible']);
         expect(map.visibility.get(importedTrackLayerIds.trace)).toBe('none');
+        controller.dispose();
+      });
+
+      it('records uncached minutes and computes the next two ahead as transient masks', async () => {
+        const recordingUrls: string[] = [];
+        const { controller, map, recording, shadows } = startTrackRecording(
+          (_controller, recordingMap) => {
+            recordingUrls.push(sunShadowTileUrl(recordingMap));
+          },
+        );
+
+        await expect(recording).resolves.toBeInstanceOf(Uint8Array);
+        expect(recordingUrls).toHaveLength(plan.frames.length);
+        for (const url of recordingUrls) expect(url).toContain('quality=recording');
+        expect(shadows.prefetchCalls).toHaveLength(1);
+        expect(shadows.prefetchCalls[0]?.instantsMs).toEqual(
+          plan.frames.slice(1).map((frame) => frame.sunInstantMs),
+        );
+        expect(shadows.prefetchCalls[0]?.maskCache).toBe('transient');
+        expect(shadows.prefetchCalls[0]?.signal.aborted).toBe(true);
+        // The shown minute returns on ordinary, cached tiles.
+        expect(sunShadowTileUrl(map)).not.toContain('quality=');
+        controller.dispose();
+      });
+
+      it('leaves recording tiles when a chosen time stops the recording', async () => {
+        const chosenMs = shadowInstantMs + 30 * minute;
+        let stopped = false;
+        const { controller, map, recording } = startTrackRecording((started) => {
+          if (stopped) return;
+          stopped = true;
+          started.setSunShadow({ enabled: true, instantMs: chosenMs });
+        });
+
+        await expect(recording).rejects.toMatchObject({ name: 'AbortError' });
+        expect(sunShadowTileUrl(map)).toBe(
+          `terrain-shadow://${String(Math.floor(chosenMs / minute))}/{z}/{x}/{y}`,
+        );
         controller.dispose();
       });
     });

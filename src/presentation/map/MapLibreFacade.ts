@@ -151,7 +151,7 @@ const initialSnapshot: MapDiagnosticsSnapshot = {
   message: null,
 };
 
-export interface MapProviderOptions {
+interface MapProviderOptions {
   readonly terrain: MapProviderConfiguration['terrain'];
   readonly sourceLayers?: Pick<
     MapProviderConfiguration['vector']['sourceLayers'],

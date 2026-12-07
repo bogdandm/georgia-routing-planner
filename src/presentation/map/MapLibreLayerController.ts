@@ -1131,8 +1131,11 @@ export class MapLibreLayerController {
   #sunShadowDrawEveryStep = false;
   /** Present from Play until stop; aborting it cancels the day prefetch. */
   #sunShadowPlaybackAbort: AbortController | null = null;
-  /** True while a video records: its shadow tiles skip the worker's mask cache. */
-  #sunShadowRecording = false;
+  /**
+   * The playback controller of a recording in progress: only while it is still the
+   * playback do shadow tiles take `recording` quality and skip the worker's shared cache.
+   */
+  #sunShadowRecording: AbortController | null = null;
   /** Counts `setSunShadow` calls, so a recording can tell a chosen time from a clamp. */
   #sunShadowChoices = 0;
   #sunShadowPlaybackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1817,12 +1820,10 @@ export class MapLibreLayerController {
     signal.addEventListener('abort', abort, { once: true });
     const canvas = map.getCanvas();
     // A minimized or covered window would otherwise stall until it shows again.
-    const stopBackgroundDrawing = keepDrawingInBackground(map);
+    let stopBackgroundDrawing: (() => void) | null = null;
     // Each frame is captured only once the map settles, so labels fading in would only
     // delay every capture by the fade, about 300 ms, without changing the frame.
     const fadeDuration = map._fadeDuration;
-    map._fadeDuration = 0;
-    this.#sunShadowRecording = true;
     let recorder: MapVideoRecorder | null = null;
     let video: Uint8Array;
     // The shadow worker would idle while each frame draws and encodes, so meanwhile it
@@ -1863,6 +1864,9 @@ export class MapLibreLayerController {
         .catch(() => undefined);
     };
     try {
+      stopBackgroundDrawing = keepDrawingInBackground(map);
+      map._fadeDuration = 0;
+      this.#sunShadowRecording = controller;
       const started = await MapVideoRecorder.start(
         canvas.width,
         canvas.height,
@@ -1887,9 +1891,9 @@ export class MapLibreLayerController {
       await recorder?.cancel();
       throw error;
     } finally {
-      stopBackgroundDrawing();
+      stopBackgroundDrawing?.();
       map._fadeDuration = fadeDuration;
-      this.#sunShadowRecording = false;
+      if (this.#sunShadowRecording === controller) this.#sunShadowRecording = null;
       signal.removeEventListener('abort', abort);
       if (this.#sunShadowPlaybackAbort === controller)
         this.#sunShadowPlaybackAbort = null;
@@ -4420,7 +4424,8 @@ export class MapLibreLayerController {
       this.setSunShadowInstant(instantMs);
       const tileUrl = this.sunShadowTiles.createTileUrl(
         this.#sunShadowInstantMs,
-        this.#sunShadowRecording
+        this.#sunShadowRecording !== null &&
+          this.#sunShadowRecording === this.#sunShadowPlaybackAbort
           ? 'recording'
           : this.#sunShadowPlaybackAbort !== null
             ? 'full'

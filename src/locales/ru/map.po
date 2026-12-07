@@ -675,6 +675,11 @@ msgstr "Не удалось сменить слой карты. Повторит
 msgid "The map provider configuration is invalid. The basemap was not started. Check the deployment configuration or open developer diagnostics."
 msgstr "Конфигурация поставщика карты недействительна. Базовая карта не запущена. Проверьте конфигурацию развёртывания или откройте диагностику разработчика."
 
+#. js-lingui-id: e7YpAA
+#: src/presentation/map/TrackVideoRecorderPage.tsx
+msgid "The recording details did not arrive. Start the recording again from the map."
+msgstr "Данные для записи не пришли. Запустите запись снова с карты."
+
 #. js-lingui-id: O7OY3m
 #: src/presentation/map/MapCaptureControl.tsx
 msgid "The recording stopped because the map or the time changed."

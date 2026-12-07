@@ -78,6 +78,8 @@ type RecorderStatus =
 
 /** How long the downloaded state shows before the window closes itself. */
 const closeDelayMs = 1_500;
+/** How long the window waits for its job before it says the job never came. */
+const jobWaitMs = 10_000;
 
 /**
  * The popup window that records a track video at a fixed frame shape. The opener sends
@@ -96,6 +98,7 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
     terrainSampler,
   } = useRuntimeServices();
   const [job, setJob] = useState<TrackVideoJob | null>(null);
+  const [jobMissing, setJobMissing] = useState(false);
   const [layersRestored, setLayersRestored] = useState(false);
   const [attachedMap, setAttachedMap] = useState<MapLibreMap | null>(null);
   const [recording, setRecording] = useState<RecorderStatus>({
@@ -137,12 +140,20 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
 
   useEffect(() => {
     const channel = new BroadcastChannel(trackVideoChannelName);
+    // The opener answers at once; without it, as after its tab closed or this window
+    // reloaded, nothing would ever start.
+    const missing = window.setTimeout(() => {
+      setJobMissing(true);
+    }, jobWaitMs);
     channel.onmessage = (event: MessageEvent) => {
       const received = readTrackVideoJob(event.data, jobId);
-      if (received !== null) setJob((current) => current ?? received);
+      if (received === null) return;
+      window.clearTimeout(missing);
+      setJob((current) => current ?? received);
     };
     channel.postMessage({ jobId, type: 'ready' });
     return () => {
+      window.clearTimeout(missing);
       channel.close();
     };
   }, [jobId]);
@@ -256,7 +267,12 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
   const status: RecorderStatus =
     mapLayers === null || mapStyle === null
       ? { kind: 'failed', reason: t`The map is not available.` }
-      : recording;
+      : job === null && jobMissing
+        ? {
+            kind: 'failed',
+            reason: t`The recording details did not arrive. Start the recording again from the map.`,
+          }
+        : recording;
 
   return (
     <Box

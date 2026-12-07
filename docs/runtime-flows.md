@@ -663,18 +663,21 @@ A fixed aspect ratio records in a popup window instead (`trackVideoWindow.ts`).
 `openTrackVideoWindow` runs inside the menu click, so the browser allows the popup. It
 sizes the window with `trackVideoWindowLayout`: whole units of the frame's ratio that
 fit the screen, and the MapLibre `pixelRatio` that renders those CSS pixels at the exact
-video size, since browsers clamp windows to the screen. The URL carries
+video size, since browsers clamp windows to the screen. Each job opens its own window
+name, so a second recording never navigates a window still recording. The URL carries
 `recorder=track-video` and a one-time job ID; `createRuntimeServices` then builds no
 Supabase client and gives the layer controller a preferences repository that loads but
 never saves, and `main.tsx` renders `TrackVideoRecorderPage` instead of the workspace.
 The page announces itself on the `trail-planner-track-video` `BroadcastChannel`, and the
 opener answers once with the job (camera, terrain mode, sun minute, time zone, file
-name, and the cloneable route) and closes its channel. The page restores the stored
-layer choices before mounting the map, so the map's first draw consumes the sun-shadow
-session start before the job's minute is set. The map is created non-interactive with
-its pixel ratio and without resize tracking, because `resize` and `setPixelRatio` fire
-an untagged `movestart` that would stop the recording. The whole page takes its frames
-from `keepPageDrawingInBackground` from the start, the same scheduler with its own
+name, and the cloneable route) and closes its channel. Without an answer within 10 s, as
+after the opener's tab closed or the window reloaded, the page reports that the
+recording details did not arrive. The page restores the stored layer choices before
+mounting the map, so the map's first draw consumes the sun-shadow session start before
+the job's minute is set. The map is created non-interactive with its pixel ratio and
+without resize tracking, because `resize` and `setPixelRatio` fire an untagged
+`movestart` that would stop the recording. The whole page takes its frames from
+`keepPageDrawingInBackground` from the start, the same scheduler with its own
 `requestAnimationFrame`, because MapLibre already waits for a frame while it creates the
 map and loads its style, before the recording loop could take over; a window minimized
 early therefore still starts. The page then enters 3D when asked, retrying a failed

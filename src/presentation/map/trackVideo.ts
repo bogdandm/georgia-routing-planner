@@ -1,3 +1,5 @@
+import type { I18n } from '@lingui/core';
+
 import type { TerrainSamplerSource } from '@/application/ports/ElevationProvider';
 import type { TrackTimingPoint } from '@/application/weather/TrackWeatherForecast';
 import { solarPosition } from '@/domain/terrain/solarPosition';
@@ -12,6 +14,10 @@ import { safeTrackFilename } from '@/domain/tracks/trackExport';
 import { trackLightingModel } from '@/domain/tracks/trackLighting';
 import type { VideoFlashlight } from '@/presentation/map/flashlightLayer';
 import { videoFrameRate, type VideoOverlay } from '@/presentation/map/mapCapture';
+import {
+  formatTrackDistance,
+  formatTrackElevation,
+} from '@/presentation/tracks/trackFormatters';
 
 /** A timed route: `elapsedSeconds[i]` is when the hiker reaches `points[i]`. */
 export interface TrackVideoRoute {
@@ -46,6 +52,33 @@ export interface TrackVideoRoute {
     readonly time: (instantMs: number) => string;
     readonly distance: (meters: number) => string;
     readonly ascent: (meters: number) => string;
+  };
+  /** Share of the frame height kept clear below the stats plate (see `MapVideoRecorder`). */
+  readonly overlayBottomShare: number;
+}
+
+/** The cloneable part of a route, sent to the recorder window. */
+export type TrackVideoRouteData = Omit<
+  TrackVideoRoute,
+  'terrain' | 'labels' | 'overlayBottomShare'
+>;
+
+/** Overlay text in the route's time zone and the UI locale. */
+export function trackVideoLabels(
+  i18n: I18n,
+  timeZone: string,
+): TrackVideoRoute['labels'] {
+  const clock = new Intl.DateTimeFormat(i18n.locale, {
+    timeZone,
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return {
+    time: (instantMs) => clock.format(instantMs),
+    distance: (meters) => formatTrackDistance(meters, i18n),
+    ascent: (meters) => formatTrackElevation(meters, i18n),
   };
 }
 

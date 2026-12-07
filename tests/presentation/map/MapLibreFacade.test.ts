@@ -3137,6 +3137,7 @@ describe('MapLibreFacade', () => {
       terrain: null,
       fixedSunInstantMs: null,
       labels: { time: () => 'clock', distance: () => 'km', ascent: () => 'm' },
+      overlayBottomShare: 0,
     };
 
     /** The route with DEM from `elevationAt`, loaded through `loadTerrainSampler`. */

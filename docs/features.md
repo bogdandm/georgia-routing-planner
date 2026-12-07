@@ -1017,16 +1017,16 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   messengers accept for upload. Frames have the same content as the screenshot and are
   scaled so their longer side, in either orientation, is at most 1920 px (smaller maps
   keep their size). The panel shows a blinking red recording light with **Recording…**,
-  a progress bar, the percent done and the time left at the pace so far (once three
-  seconds have passed), and **Cancel**; a camera move, a time chosen in the sun panel,
-  **Play the day**, or turning shadows off stops the recording and says so. A failed
-  recording names its cause under the failure: a browser without an H.264 encoder for
-  the frame size says so with the size, and any other failure shows the browser's or
-  encoder's own error text. Unless a time was chosen in the sun panel, the map returns
-  to the minute shown before the recording, however it ended. Closing the panel keeps
-  the recording running, and the screen stays on until the recording ends where the
-  browser allows it. **Record a track video**, available while sun shadows are on and a
-  single track with route timing is open, downloads
+  a progress bar, the percent done and, once three seconds have passed, the time left at
+  the pace so far, and **Cancel**; a camera move, a time chosen in the sun panel, **Play
+  the day**, or turning shadows off stops the recording and says so. A failed recording
+  names its cause under the failure: a browser without an H.264 encoder for the frame
+  size says so with the size, and any other failure shows the browser's or encoder's own
+  error text. Unless a time was chosen in the sun panel, the map returns to the minute
+  shown before the recording, however it ended. Closing the panel keeps the recording
+  running, and the screen stays on until the recording ends where the browser allows it.
+  A minimized or covered window keeps recording. **Record a track video**, available
+  while sun shadows are on and a single track with route timing is open, downloads
   `<track name>-<hike date>-<start time>.mp4` (for example
   `Sakhizare-2026-07-11-08-00.mp4`, the start in the route's time zone, characters a
   file name cannot hold replaced as in a GPX download) in the same format: a 25-second
@@ -1078,7 +1078,23 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   ends at the track's ascent), with a wide, low elevation profile beside them filled up
   to the hiker; at 1080p it is about 640 × 82 px. Moving the map stops the recording and
   keeps the new view; otherwise the camera returns to where it was. The two recordings
-  never run at once.
+  never run at once. Clicking **Record a track video** opens a menu of frame shapes, and
+  choosing one starts the recording: **As on screen** records the map in place as
+  described above; **16:9**, **1:1**, **4:5**, and **9:16** (marked with the Instagram
+  icon, captioned **Instagram Stories**) open a separate window of that shape, centered
+  on the app, that records 1920 × 1080, 1080 × 1080, 1080 × 1350, or 1080 × 1920 video
+  on its own. That window shows only the map with the stored layer choices, the current
+  camera, 2D or 3D mode, sun minute, lighting choice, and the track's line, without
+  markers, time labels, highlights, Sentinel scenes, mosaics, the weather map, or border
+  zones. A bar across its bottom shows the progress, the blinking recording light with
+  **Recording the track video. Do not close this window until it finishes.**, and the
+  percent done with the time left; the window downloads the video itself and closes, or
+  keeps a failure on screen. The app's panel is not involved once the window opens; a
+  blocked pop-up is reported there. Each such recording opens its own window, so several
+  can record at once. A recording window that never receives its recording details, as
+  after a reload, says so after 10 seconds. In 9:16 the stats plate sits above the
+  bottom 14 % of the frame, where Instagram Stories draw their own controls. The
+  recording window neither signs in nor syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

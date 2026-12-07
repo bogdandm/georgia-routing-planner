@@ -146,6 +146,7 @@ import {
 import type { ContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import { FlashlightLayer } from '@/presentation/map/flashlightLayer';
 import {
+  keepDrawingInBackground,
   MapVideoRecorder,
   readWhenMapIdle,
   type VideoOverlay,
@@ -492,6 +493,11 @@ const sunShadowPlaybackAverageStepMinutes = 10;
 /** Fewer lit frames than this would no longer read as an animated day. */
 const sunShadowPlaybackMinimumLitFrames = 24;
 const sunShadowPlaybackFrameMs = 150;
+/**
+ * Distinct sun minutes after the shown one whose shadows a video recording computes
+ * ahead; with the tiles in view, their masks fit the worker's transient cache.
+ */
+const recordingLookaheadMinutes = 2;
 /**
  * Frames this close to sunrise or sunset at the center still cache masks somewhere in
  * view: tiles differ by minutes, and the worker's night test waits until civil twilight
@@ -1125,6 +1131,11 @@ export class MapLibreLayerController {
   #sunShadowDrawEveryStep = false;
   /** Present from Play until stop; aborting it cancels the day prefetch. */
   #sunShadowPlaybackAbort: AbortController | null = null;
+  /**
+   * The playback controller of a recording in progress: only while it is still the
+   * playback do shadow tiles take `recording` quality and skip the worker's shared cache.
+   */
+  #sunShadowRecording: AbortController | null = null;
   /** Counts `setSunShadow` calls, so a recording can tell a chosen time from a clamp. */
   #sunShadowChoices = 0;
   #sunShadowPlaybackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1552,30 +1563,18 @@ export class MapLibreLayerController {
       this.publishSunShadowPlayback({ status: 'failed' });
       return;
     }
-    // Public coverage ignores terrain-aware culling; tiles it misses load on demand.
-    // Coarser tiles shade flat ground without a cached mask, so only relief tiles prefetch.
-    const tiles = new Map<string, TerrainShadowTileAddress>();
-    for (const tile of map.coveringTiles({
-      tileSize: 512,
-
-      maxzoom: this.terrain.maxZoom,
-      roundZoom: true,
-    })) {
-      const { z, x, y } = tile.canonical;
-      if (z < terrainShadowReliefMinZoom) continue;
-      tiles.set(`${String(z)}/${String(x)}/${String(y)}`, { z, x, y });
-    }
+    const tiles = this.sunShadowReliefTiles(map);
     // Only frames with the Sun near or above the horizon cache a mask; the worker answers
     // darker twilight frames with a shared full-shade mask that costs no memory.
     const isLit = (frame: number) =>
       frame >= window.sunriseMs - sunShadowLitFrameSlackMs &&
       frame <= window.sunsetMs + sunShadowLitFrameSlackMs;
-    const litFrameBudget = Math.floor(terrainShadowPlaybackTileLimit / tiles.size);
+    const litFrameBudget = Math.floor(terrainShadowPlaybackTileLimit / tiles.length);
     if (litFrameBudget < sunShadowPlaybackMinimumLitFrames) {
       this.logger.log({
         level: 'info',
         name: 'map.sun-shadow.playback-refused',
-        data: { tiles: tiles.size, litFrameBudget },
+        data: { tiles: tiles.length, litFrameBudget },
       });
       this.publishSunShadowPlayback({ status: 'too-many-tiles' });
       return;
@@ -1626,7 +1625,7 @@ export class MapLibreLayerController {
       );
     };
     this.sunShadowTiles
-      .prefetch([...tiles.values()], playbackFrames, controller.signal, (progress) => {
+      .prefetch(tiles, playbackFrames, controller.signal, (progress) => {
         if (playing || controller.signal.aborted) return;
         const nextPercent = Math.floor((100 * progress.completed) / progress.total);
         if (nextPercent !== percent) {
@@ -1709,7 +1708,14 @@ export class MapLibreLayerController {
       window,
       sunShadowPlaybackAverageStepMinutes,
     ).map((sunInstantMs) => ({ sunInstantMs, durationMs: sunShadowPlaybackFrameMs }));
-    return this.recordSunShadowFrames(map, frames, signal, onProgress, () => undefined);
+    return this.recordSunShadowFrames(
+      map,
+      frames,
+      signal,
+      onProgress,
+      () => undefined,
+      0,
+    );
   }
 
   /**
@@ -1719,12 +1725,13 @@ export class MapLibreLayerController {
    * It counts as playback exactly like `recordSunShadowDay`, except that its own camera
    * jumps, tagged with `trackVideoCameraJump`, are not moves that stop it; a user's move
    * still does. The caller restores the camera; the trace point and the flashlight are
-   * cleared here.
+   * cleared here. `overlayBottomShare` of the frame height stays clear below the stats.
    */
   public async recordTrackVideo(
     plan: TrackVideoPlan,
     signal: AbortSignal,
     onProgress: (fraction: number) => void,
+    overlayBottomShare: number,
   ): Promise<Uint8Array> {
     signal.throwIfAborted();
     this.stopSunShadowPlayback();
@@ -1774,6 +1781,7 @@ export class MapLibreLayerController {
           }
           flashlight.setFlashlight(frame.flashlight);
         },
+        overlayBottomShare,
       );
     } finally {
       this.setImportedTrackTracePoint(null);
@@ -1800,6 +1808,7 @@ export class MapLibreLayerController {
     signal: AbortSignal,
     onProgress: (fraction: number) => void,
     beforeFrame: (frame: Frame) => void,
+    overlayBottomShare: number,
   ): Promise<Uint8Array> {
     const startInstantMs = this.#sunShadowInstantMs;
     const choicesBefore = this.#sunShadowChoices;
@@ -1810,10 +1819,59 @@ export class MapLibreLayerController {
     };
     signal.addEventListener('abort', abort, { once: true });
     const canvas = map.getCanvas();
+    // A minimized or covered window would otherwise stall until it shows again.
+    let stopBackgroundDrawing: (() => void) | null = null;
+    // Each frame is captured only once the map settles, so labels fading in would only
+    // delay every capture by the fade, about 300 ms, without changing the frame.
+    const fadeDuration = map._fadeDuration;
     let recorder: MapVideoRecorder | null = null;
     let video: Uint8Array;
+    // The shadow worker would idle while each frame draws and encodes, so meanwhile it
+    // computes the shadows of the tiles in view for the next minutes the video shows.
+    const lookahead = new AbortController();
+    const requestedMinutes = new Set<number>();
+    const computeShadowsAhead = (index: number) => {
+      requestedMinutes.add(Math.floor(this.#sunShadowInstantMs / 60_000));
+      const minutesAhead = new Set<number>();
+      const newMinutes: number[] = [];
+      for (
+        let next = index + 1;
+        next < frames.length && minutesAhead.size < recordingLookaheadMinutes;
+        next += 1
+      ) {
+        const instantMs = frames[next]?.sunInstantMs;
+        if (instantMs === undefined) break;
+        // The same clamp as `reconcileSunShadow`, so the minutes are the ones shown.
+        const minute = Math.floor(
+          clampToDaylight(instantMs, this.sunShadowDaylight(map, instantMs)) / 60_000,
+        );
+        if (minute === Math.floor(this.#sunShadowInstantMs / 60_000)) continue;
+        minutesAhead.add(minute);
+        if (requestedMinutes.has(minute)) continue;
+        requestedMinutes.add(minute);
+        newMinutes.push(minute);
+      }
+      if (newMinutes.length === 0) return;
+      this.sunShadowTiles
+        .prefetch(
+          this.sunShadowReliefTiles(map),
+          newMinutes.map((minute) => minute * 60_000),
+          lookahead.signal,
+          () => undefined,
+          'transient',
+        )
+        // A tile it missed is computed when its frame asks for it, as without lookahead.
+        .catch(() => undefined);
+    };
     try {
-      const started = await MapVideoRecorder.start(canvas.width, canvas.height);
+      stopBackgroundDrawing = keepDrawingInBackground(map);
+      map._fadeDuration = 0;
+      this.#sunShadowRecording = controller;
+      const started = await MapVideoRecorder.start(
+        canvas.width,
+        canvas.height,
+        overlayBottomShare,
+      );
       recorder = started;
       for (const [index, frame] of frames.entries()) {
         // Starting and encoding are awaited outside the idle wait: a stop during them
@@ -1822,6 +1880,7 @@ export class MapLibreLayerController {
         this.setSunShadowInstant(frame.sunInstantMs);
         beforeFrame(frame);
         this.reconcileSunShadow(map);
+        computeShadowsAhead(index);
         await readWhenMapIdle(map, controller.signal, (drawn) =>
           started.addFrame(drawn, frame.durationMs, frame.overlay),
         );
@@ -1832,6 +1891,9 @@ export class MapLibreLayerController {
       await recorder?.cancel();
       throw error;
     } finally {
+      stopBackgroundDrawing?.();
+      map._fadeDuration = fadeDuration;
+      if (this.#sunShadowRecording === controller) this.#sunShadowRecording = null;
       signal.removeEventListener('abort', abort);
       if (this.#sunShadowPlaybackAbort === controller)
         this.#sunShadowPlaybackAbort = null;
@@ -1839,6 +1901,7 @@ export class MapLibreLayerController {
         this.setSunShadowInstant(startInstantMs);
         this.reconcileSunShadow(map);
       }
+      lookahead.abort();
     }
     // A stop while the last frame encoded or the file finalized also discards the video.
     controller.signal.throwIfAborted();
@@ -4361,7 +4424,12 @@ export class MapLibreLayerController {
       this.setSunShadowInstant(instantMs);
       const tileUrl = this.sunShadowTiles.createTileUrl(
         this.#sunShadowInstantMs,
-        this.#sunShadowPlaybackAbort !== null,
+        this.#sunShadowRecording !== null &&
+          this.#sunShadowRecording === this.#sunShadowPlaybackAbort
+          ? 'recording'
+          : this.#sunShadowPlaybackAbort !== null
+            ? 'full'
+            : 'interactive',
       );
       const source = map.getSource(mapSourceIds.terrainSunShadow);
       if (source === undefined) {
@@ -4492,6 +4560,26 @@ export class MapLibreLayerController {
       this.logger.log({ level: 'error', name: 'map.sun-shadow.render-failed' });
     }
   };
+
+  /**
+   * Tiles in view whose shadows the worker computes and keeps: public coverage ignores
+   * terrain-aware culling, so tiles it misses load on demand, and coarser tiles shade
+   * flat ground without a cached mask.
+   */
+  private sunShadowReliefTiles(map: MapLibreMap): TerrainShadowTileAddress[] {
+    const tiles = new Map<string, TerrainShadowTileAddress>();
+    for (const tile of map.coveringTiles({
+      tileSize: 512,
+
+      maxzoom: this.terrain.maxZoom,
+      roundZoom: true,
+    })) {
+      const { z, x, y } = tile.canonical;
+      if (z < terrainShadowReliefMinZoom) continue;
+      tiles.set(`${String(z)}/${String(x)}/${String(y)}`, { z, x, y });
+    }
+    return [...tiles.values()];
+  }
 
   /**
    * Daylight of the local day containing `instantMs` at the map center, so the panel and

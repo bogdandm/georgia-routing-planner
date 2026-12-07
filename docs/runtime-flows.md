@@ -318,10 +318,10 @@ created mid-move), so DEM downloads and cached masks never wait for a move to en
 bounded 1024-coordinate history prevents another draft on refresh or a minute
 replacement. It also suppresses drafts wherever an already computed parent or child
 relief tile overlaps: zoom changes retain MapLibre's existing detail transition, never
-replacing relief with a flat preview. Play and video URLs carry `quality=full`, so even
-cache misses never show draft frames. Aborted requests cancel their worker job. The
-worker answers with an `ImageBitmap`, which MapLibre accepts directly, so no image is
-encoded.
+replacing relief with a flat preview. Play URLs carry `quality=full` and video URLs
+`quality=recording`, so even cache misses never show draft frames. Aborted requests
+cancel their worker job. The worker answers with an `ImageBitmap`, which MapLibre
+accepts directly, so no image is encoded.
 
 For an output tile at zoom z, the worker builds 3×3 DEM mosaics at z, z−2, and z−4
 (clamped to the DEM zoom range) around the tile, so occluders up to the 100 km cap are
@@ -464,12 +464,21 @@ keep every binary16 bit. Day playback prefetches round away three more mantissa 
 staying below one 8-bit display step over most of the range, because per-pixel DEM
 normal noise keeps full binary16 poorly compressible; `terrainShadowPlaybackTileLimit`
 is sized so worst measured playback masks fit the byte budget. A cached mask of either
-precision is reused as is, so playback frames are shown without recomputation. A night
-tile (its four corners see the Sun more than 1° below the night elevation, −6°, also
-below the sea-level horizon of Everest's summit, about −3.1°) whose request carries
-neither night-sky nor night top light is answered with a shared full-shade night mask
-without DEM fetches, GPU work, or a cache entry. A lost WebGL context drops every cache,
-and the next request creates a fresh context.
+precision is reused as is, so playback frames are shown without recomputation. Video
+recordings request `quality=recording` tiles instead: their masks are `transient`
+(`maskCache` in the tile request), kept uncompressed in a separate LRU of 48 masks and
+never compressed, since a recorded minute shows only briefly and compressing older masks
+cost each recorded tile about 32 ms. While a recording waits for a frame, the layer
+controller prefetches the tiles in view (`sunShadowReliefTiles`) for the next two
+distinct minutes the video shows, after the same daylight clamp as the shown minute, as
+`transient` masks. The worker also colors those prefetched masks at once and keeps each
+bitmap for the first render of its tile with the same colors, so a frame's tiles arrive
+without waiting for the GPU or the CPU coloring. A night tile (its four corners see the
+Sun more than 1° below the night elevation, −6°, also below the sea-level horizon of
+Everest's summit, about −3.1°) whose request carries neither night-sky nor night top
+light is answered with a shared full-shade night mask without DEM fetches, GPU work, or
+a cache entry. A lost WebGL context drops every cache, and the next request creates a
+fresh context.
 
 Tiles below z7 (`terrainShadowReliefMinZoom`) skip the DEM, the GPU, and every cache:
 `createFlatShadeMask` evaluates the shade pass's terms for flat sea-level ground (the
@@ -562,7 +571,17 @@ encoder. However a recording ends, it reapplies the minute shown before it unles
 after a camera move does not count. While either video records, the panel holds a Screen
 Wake Lock, since a dimmed phone screen hides the page and stops map frames; the browser
 drops the lock while the page is hidden, so the panel requests it again when the page
-shows, and a refused lock leaves the recording unchanged.
+shows, and a refused lock leaves the recording unchanged. A minimized, covered, or
+background window gets few or no animation frames, and MapLibre waits for one both to
+draw and to finish loading a raster source whose tiles changed (`loadTileJson` awaits
+`browser.frameAsync`), which every new sun-shadow minute does. The frame loop therefore
+starts `keepDrawingInBackground`: it shadows the map's `_ownerWindow`, where MapLibre
+asks for frames, with a proxy whose `requestAnimationFrame` also waits on a worker's 16
+ms timer, which the browser does not throttle like the page's timers. A frame still
+waiting one check later runs from the timer; otherwise the browser's frame runs it. The
+loop also sets the map's `_fadeDuration` to 0 until it ends: a frame is captured only
+once MapLibre is idle, and fading labels kept it busy for about 300 ms per frame without
+changing what was captured.
 
 A track video (`MapLibreFacade.recordTrackVideo`) takes the active route, its elapsed
 seconds from `routeElapsedSeconds`, and `TrackLightingView.startMs`, the same timing as
@@ -639,6 +658,34 @@ draws each frame's `VideoOverlay` into the 2D copy before encoding: time over di
 and climb, and beside them a 320 × 44 px (at 1080p) profile of 120 samples clipped at
 the walked share; the text column keeps a minimum width, so the profile does not shift
 as the figures grow.
+
+A fixed aspect ratio records in a popup window instead (`trackVideoWindow.ts`).
+`openTrackVideoWindow` runs inside the menu click, so the browser allows the popup. It
+sizes the window with `trackVideoWindowLayout`: whole units of the frame's ratio that
+fit the screen, and the MapLibre `pixelRatio` that renders those CSS pixels at the exact
+video size, since browsers clamp windows to the screen. Each job opens its own window
+name, so a second recording never navigates a window still recording. The URL carries
+`recorder=track-video` and a one-time job ID; `createRuntimeServices` then builds no
+Supabase client and gives the layer controller a preferences repository that loads but
+never saves, and `main.tsx` renders `TrackVideoRecorderPage` instead of the workspace.
+The page announces itself on the `trail-planner-track-video` `BroadcastChannel`, and the
+opener answers once with the job (camera, terrain mode, sun minute, time zone, file
+name, and the cloneable route) and closes its channel. Without an answer within 10 s, as
+after the opener's tab closed or the window reloaded, the page reports that the
+recording details did not arrive. The page restores the stored layer choices before
+mounting the map, so the map's first draw consumes the sun-shadow session start before
+the job's minute is set. The map is created non-interactive with its pixel ratio and
+without resize tracking, because `resize` and `setPixelRatio` fire an untagged
+`movestart` that would stop the recording. The whole page takes its frames from
+`keepPageDrawingInBackground` from the start, the same scheduler with its own
+`requestAnimationFrame`, because MapLibre already waits for a frame while it creates the
+map and loads its style, before the recording loop could take over; a window minimized
+early therefore still starts. The page then enters 3D when asked, retrying a failed
+switch after `terrainRetryDelaysMs` like the workspace's 3D control, sets the sun
+minute, draws the route's segments, and calls the same `recordTrackVideo` with the
+frame's `overlayBottomShare`, the share of the frame height `MapVideoRecorder` keeps
+clear under the plate (14 % for 9:16). It downloads the MP4, shows that briefly, and
+closes itself; a failure stays on screen.
 
 After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
 from the hiker over ±40° with points a squared share of the 300 m reach apart, and the

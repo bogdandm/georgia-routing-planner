@@ -40,6 +40,7 @@ const request: TerrainShadowTileRequest = {
     diffuseSkyFraction: 0.5,
     softEdgeSigmaPixels: 1,
   },
+  maskCache: 'shared',
 };
 
 describe('terrainShadowMaskKey', () => {

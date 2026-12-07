@@ -8,13 +8,21 @@ import {
   type MapCaptureControlProps,
 } from '@/presentation/map/MapCaptureControl';
 import { MapVideoEncoderUnsupportedError } from '@/presentation/map/mapCapture';
+import { TrackVideoWindowBlockedError } from '@/presentation/map/trackVideoWindow';
 import { renderWithI18n } from '@test/helpers/renderWithI18n';
 
-function renderPopover(props: MapCaptureControlProps) {
+function renderPopover(
+  props: Omit<MapCaptureControlProps, 'onOpenTrackVideoWindow'> &
+    Partial<Pick<MapCaptureControlProps, 'onOpenTrackVideoWindow'>>,
+) {
+  const {
+    onOpenTrackVideoWindow = props.onRecordTrackVideo === null ? null : vi.fn(),
+  } = props;
   const anchor = document.body.appendChild(document.createElement('button'));
   return renderWithI18n(
     <MapCapturePopover
       {...props}
+      onOpenTrackVideoWindow={onOpenTrackVideoWindow}
       anchorEl={anchor}
       onClose={vi.fn()}
       panelId="capture"
@@ -173,27 +181,84 @@ describe('MapCapturePopover', () => {
     ).toBeVisible();
   });
 
-  it('records a track video with or without changing light, as the toggle says', async () => {
+  it('records in place or hands a fixed aspect ratio to its own window', async () => {
     const user = userEvent.setup();
     const onRecordTrackVideo = vi.fn<
       NonNullable<MapCaptureControlProps['onRecordTrackVideo']>
     >(() => Promise.resolve());
+    const onOpenTrackVideoWindow =
+      vi.fn<NonNullable<MapCaptureControlProps['onOpenTrackVideoWindow']>>();
     renderPopover({
       onCopyScreenshot: vi.fn(),
       onRecordDayVideo: vi.fn(),
       onRecordTrackVideo,
+      onOpenTrackVideoWindow,
     });
     const lighting = screen.getByRole('button', { name: 'Change the lighting' });
     const record = screen.getByRole('button', { name: 'Record a track video' });
 
     expect(lighting).toHaveAttribute('aria-pressed', 'true');
     await user.click(record);
+    // Opening the menu records nothing yet; choosing a shape starts the recording.
+    expect(onRecordTrackVideo).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('menuitem', { name: 'As on screen' }));
     await screen.findByText('The video was downloaded.');
+    expect(onRecordTrackVideo.mock.calls.map((call) => call[2])).toEqual([true]);
     await user.click(lighting);
     expect(lighting).toHaveAttribute('aria-pressed', 'false');
     await user.click(record);
+    await user.click(screen.getByRole('menuitem', { name: '9:16 Instagram Stories' }));
 
-    expect(onRecordTrackVideo.mock.calls.map((call) => call[2])).toEqual([true, false]);
+    // The window records on its own: this panel shows no recording for it.
+    expect(onOpenTrackVideoWindow).toHaveBeenCalledExactlyOnceWith('9:16', false);
+    expect(onRecordTrackVideo).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(record).toBeEnabled();
+  });
+
+  it('closes only the aspect menu on Escape', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const anchor = document.body.appendChild(document.createElement('button'));
+    renderWithI18n(
+      <MapCapturePopover
+        anchorEl={anchor}
+        onClose={onClose}
+        onCopyScreenshot={vi.fn()}
+        onRecordDayVideo={vi.fn()}
+        onRecordTrackVideo={vi.fn()}
+        onOpenTrackVideoWindow={vi.fn()}
+        panelId="capture"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Record a track video' }));
+    expect(screen.getByRole('menu', { name: 'Aspect ratio' })).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks to allow pop-ups when the browser blocks the recording window', async () => {
+    const user = userEvent.setup();
+    renderPopover({
+      onCopyScreenshot: vi.fn(),
+      onRecordDayVideo: vi.fn(),
+      onRecordTrackVideo: vi.fn(),
+      onOpenTrackVideoWindow: () => {
+        throw new TrackVideoWindowBlockedError();
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Record a track video' }));
+    await user.click(screen.getByRole('menuitem', { name: '16:9' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The browser blocked the recording window. Allow pop-ups for this site and try again.',
+    );
   });
 
   it('keeps the screen on while a video records and frees every lock after it', async () => {

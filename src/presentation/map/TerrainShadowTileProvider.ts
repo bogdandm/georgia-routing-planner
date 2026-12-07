@@ -80,9 +80,16 @@ export interface TerrainShadowShading {
   readonly lighting: ShadeLighting;
 }
 
+/**
+ * `interactive` tiles may first answer with a flat-ground draft; `full` tiles (day
+ * playback) always wait for the real shadows; `recording` tiles do too, and keep their
+ * masks `transient`, since a recorded video shows each minute only briefly.
+ */
+export type TerrainShadowTileQuality = 'interactive' | 'full' | 'recording';
+
 export interface TerrainShadowTileProvider {
   /** Raster tile template for one sun instant, quantized to whole minutes. */
-  createTileUrl(instantMs: number, fullQuality?: boolean): string;
+  createTileUrl(instantMs: number, quality?: TerrainShadowTileQuality): string;
   /** Consumes a loaded draft once; its refresh must request the full tile. */
   takeDraftTile(tileUrl: string, tile: TerrainShadowTileAddress): boolean;
   /**
@@ -96,17 +103,19 @@ export interface TerrainShadowTileProvider {
    */
   setShading(shading: TerrainShadowShading): void;
   /**
-   * Renders and caches every tile for every instant without handing tiles to MapLibre; at
+   * Renders and keeps every tile for every instant without handing tiles to MapLibre; at
    * most `terrainShadowPrefetchConcurrency` requests in flight. Instants are taken in the
    * given order in blocks of `terrainShadowPrefetchBlockFrames`, tile-major inside each
-   * block, so leading frames become ready first. Rejects with an AbortError on `signal`, or
-   * with the first tile failure.
+   * block, so leading frames become ready first. Masks join the shared cache, or with
+   * `transient` the small cache that `recording` tiles read. Rejects with an AbortError
+   * on `signal`, or with the first tile failure.
    */
   prefetch(
     tiles: readonly TerrainShadowTileAddress[],
     instantsMs: readonly number[],
     signal: AbortSignal,
     onProgress: (progress: TerrainShadowPrefetchProgress) => void,
+    maskCache?: TerrainShadowTileRequest['maskCache'],
   ): Promise<void>;
   getAvailability(): TerrainShadowAvailability;
   subscribeAvailability(
@@ -132,7 +141,7 @@ interface ParsedTileAddress extends TerrainShadowTileAddress {
   readonly epochMinute: number;
   /** Index into the provider's shadings; 0 is `defaultTerrainShadowShading`. */
   readonly shading: number;
-  readonly fullQuality: boolean;
+  readonly quality: TerrainShadowTileQuality;
 }
 
 /** Accumulated counters; `pendingTiles` is live state added by `getMetrics`. */
@@ -152,7 +161,7 @@ type MutableMetrics = {
 const millisecondsPerMinute = 60_000;
 /** Tiles of a shading other than the default end in `?shading=<index>`. */
 const tileAddressPattern = new RegExp(
-  `^${terrainShadowProtocolId}://(-?\\d+)/(\\d+)/(\\d+)/(\\d+)(?:\\?shading=(\\d+))?((?:\\?|&)quality=full)?$`,
+  `^${terrainShadowProtocolId}://(-?\\d+)/(\\d+)/(\\d+)/(\\d+)(?:\\?shading=(\\d+))?(?:(?:\\?|&)quality=(full|recording))?$`,
   'u',
 );
 
@@ -215,7 +224,7 @@ function parseTileAddress(url: string): ParsedTileAddress | null {
     x,
     y,
     shading: Number(match[5] ?? 0),
-    fullQuality: match[6] !== undefined,
+    quality: match[6] === 'full' || match[6] === 'recording' ? match[6] : 'interactive',
   };
 }
 
@@ -284,13 +293,19 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
     addProtocol(terrainShadowProtocolId, this.loadTile);
   }
 
-  public createTileUrl(instantMs: number, fullQuality = false): string {
+  public createTileUrl(
+    instantMs: number,
+    quality: TerrainShadowTileQuality = 'interactive',
+  ): string {
     if (!Number.isFinite(instantMs))
       throw new RangeError('The sun instant must be finite.');
     const epochMinute = Math.floor(instantMs / millisecondsPerMinute);
     const shading = this.#shading === 0 ? '' : `?shading=${String(this.#shading)}`;
-    const quality = fullQuality ? `${shading === '' ? '?' : '&'}quality=full` : '';
-    return `${terrainShadowProtocolId}://${String(epochMinute)}/{z}/{x}/{y}${shading}${quality}`;
+    const qualitySuffix =
+      quality === 'interactive'
+        ? ''
+        : `${shading === '' ? '?' : '&'}quality=${quality}`;
+    return `${terrainShadowProtocolId}://${String(epochMinute)}/{z}/{x}/{y}${shading}${qualitySuffix}`;
   }
 
   public takeDraftTile(tileUrl: string, tile: TerrainShadowTileAddress): boolean {
@@ -374,7 +389,7 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
     const key = `${String(address.z)}/${String(address.x)}/${String(address.y)}`;
     const previous = this.#servedTiles.get(key);
     const draft =
-      !address.fullQuality &&
+      address.quality === 'interactive' &&
       previous === undefined &&
       !this.hasReliefCoverage(address);
     const served = {
@@ -396,7 +411,12 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
         draft
           ? terrainShadowWorkerMethods.renderDraft
           : terrainShadowWorkerMethods.renderTile,
-        this.createRequest(address, address.epochMinute, shading),
+        this.createRequest(
+          address,
+          address.epochMinute,
+          shading,
+          address.quality === 'recording' ? 'transient' : 'shared',
+        ),
         signal,
       );
       if (!isTerrainShadowTileResult(result)) {
@@ -448,6 +468,7 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
     instantsMs: readonly number[],
     signal: AbortSignal,
     onProgress: (progress: TerrainShadowPrefetchProgress) => void,
+    maskCache: TerrainShadowTileRequest['maskCache'] = 'shared',
   ): Promise<void> {
     if (this.#disposed) throw new Error('The terrain shadow provider was disposed.');
     if (this.#availability === 'unavailable') {
@@ -484,6 +505,7 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
               tile,
               Math.floor(instantMs / millisecondsPerMinute),
               shading,
+              maskCache,
             ),
           });
         });
@@ -552,6 +574,7 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
     address: TerrainShadowTileAddress,
     epochMinute: number,
     { palette, lighting }: TerrainShadowShading,
+    maskCache: TerrainShadowTileRequest['maskCache'],
   ): TerrainShadowTileRequest {
     return {
       z: address.z,
@@ -564,6 +587,7 @@ export class MapLibreTerrainShadowTileProvider implements TerrainShadowTileProvi
       demMaxZoom: this.#terrain.maxZoom,
       ...palette,
       lighting,
+      maskCache,
     };
   }
 

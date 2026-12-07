@@ -59,6 +59,7 @@ import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGene
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
 import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
+import { trackVideoRecorderJobId } from '@/presentation/map/trackVideoWindow';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseTrackShareService } from '@/infrastructure/supabase/SupabaseTrackShareService';
 import { SupabaseUserDataService } from '@/infrastructure/user/SupabaseUserDataService';
@@ -113,6 +114,10 @@ export function createRuntimeServices(): RuntimeServices {
   const developerFlag = new URLSearchParams(globalThis.location.search).get(
     'developer',
   );
+  // The track video recorder window shares this origin's storage: it must neither sign
+  // in and sync nor write the main window's layer choices.
+  const trackVideoRecorder =
+    trackVideoRecorderJobId(globalThis.location.search) !== null;
   const logger = new BoundedDiagnosticLogger(
     clock,
     idGenerator,
@@ -126,7 +131,7 @@ export function createRuntimeServices(): RuntimeServices {
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
   );
   const supabase =
-    supabaseConfiguration.status === 'configured'
+    supabaseConfiguration.status === 'configured' && !trackVideoRecorder
       ? createClient(
           supabaseConfiguration.value.url,
           supabaseConfiguration.value.publishableKey,
@@ -224,7 +229,13 @@ export function createRuntimeServices(): RuntimeServices {
           logger,
           idGenerator,
           sentinelQueryDiagnostics,
-          database,
+          trackVideoRecorder
+            ? {
+                // The recorder window shows the stored choices and never writes them.
+                loadMapLayerPreferences: () => database.loadMapLayerPreferences(),
+                saveMapLayerPreferences: () => Promise.resolve(),
+              }
+            : database,
           {
             model: weatherProviderConfiguration.map.model,
             metadataUrl: weatherProviderConfiguration.map.metadataUrl,

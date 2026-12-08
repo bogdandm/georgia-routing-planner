@@ -6,8 +6,8 @@ import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import CompareOutlinedIcon from '@mui/icons-material/CompareOutlined';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import PanoramaPhotosphereOutlinedIcon from '@mui/icons-material/PanoramaPhotosphereOutlined';
 import StraightenIcon from '@mui/icons-material/Straighten';
-import StreetviewOutlinedIcon from '@mui/icons-material/StreetviewOutlined';
 import {
   Box,
   CircularProgress,
@@ -372,7 +372,7 @@ export function MapViewControls({
             sx={{ borderRadius: 0, mt: '-1px', width: 40, height: 36, p: 0 }}
             value="street-view"
           >
-            <StreetviewOutlinedIcon fontSize="small" />
+            <PanoramaPhotosphereOutlinedIcon fontSize="small" />
           </ToggleButton>
         </Tooltip>
       </Paper>

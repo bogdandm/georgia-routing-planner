@@ -60,6 +60,7 @@ import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGene
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
 import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
+import { MapLibreStreetViewCoverageProtocol } from '@/presentation/map/StreetViewCoverageProtocol';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseTrackShareService } from '@/infrastructure/supabase/SupabaseTrackShareService';
 import { SupabaseUserDataService } from '@/infrastructure/user/SupabaseUserDataService';
@@ -216,6 +217,7 @@ export function createRuntimeServices(): RuntimeServices {
           mapProviderConfiguration.value.policy.requestTimeoutMs,
         )
       : null;
+  const streetViewCoverageProtocol = new MapLibreStreetViewCoverageProtocol(httpClient);
   const mapLayers =
     mapProviderConfiguration.status === 'valid' &&
     contourTiles !== null &&
@@ -386,6 +388,7 @@ export function createRuntimeServices(): RuntimeServices {
       trailRouter?.dispose();
       mapLayers?.dispose();
       pointFeaturesProtocol?.dispose();
+      streetViewCoverageProtocol.dispose();
       userData.dispose();
       database.close();
     },

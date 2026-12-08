@@ -14,12 +14,12 @@ import type { TrackMarker } from '@/domain/tracks/localTrack';
 import type { SatelliteScene } from '@/domain/satellite/SatelliteScene';
 import { maximumSatelliteMosaicSceneCount } from '@/domain/satellite/selectSatelliteMosaicScenes';
 import type { TerrainComputeQueueState } from '@/infrastructure/elevation/TerrainComputeBackend';
-import { googleStreetViewCoverageTileUrl } from '@/infrastructure/streetView/googleStreetView';
 import { terrainShadowPlaybackTileLimit } from '@/infrastructure/terrainShadow/TerrainShadowProtocol';
 import {
   isSentinelDirectFallbackError,
   MapLibreLayerController,
 } from '@/presentation/map/MapLibreLayerController';
+import { streetViewCoverageTileUrl } from '@/presentation/map/StreetViewCoverageProtocol';
 import type { BorderZoneCollection } from '@/domain/borders/borderZones';
 import {
   basemapImageIds,
@@ -2553,7 +2553,7 @@ describe('MapLibreLayerController', () => {
 
     expect(map.sources.get(mapSourceIds.streetViewCoverage)).toMatchObject({
       type: 'raster',
-      tiles: [googleStreetViewCoverageTileUrl],
+      tiles: [streetViewCoverageTileUrl],
       maxzoom: 19,
     });
     expectCoverageBelowUserLines();

@@ -49,8 +49,8 @@ import type { OpenMeteoSpatialMetadata } from '@/infrastructure/weather/loadOpen
 import {
   googleStreetViewAttribution,
   googleStreetViewCoverageMaxZoom,
-  googleStreetViewCoverageTileUrl,
 } from '@/infrastructure/streetView/googleStreetView';
+import { streetViewCoverageTileUrl } from '@/presentation/map/StreetViewCoverageProtocol';
 import type { TerrainComputeQueueState } from '@/infrastructure/elevation/TerrainComputeBackend';
 import type { SatelliteSearchViewport } from '@/domain/satellite/SatelliteSearchCriteria';
 import {
@@ -5332,7 +5332,7 @@ export class MapLibreLayerController {
       if (map.getSource(mapSourceIds.streetViewCoverage) === undefined) {
         map.addSource(mapSourceIds.streetViewCoverage, {
           type: 'raster',
-          tiles: [googleStreetViewCoverageTileUrl],
+          tiles: [streetViewCoverageTileUrl],
           tileSize: 256,
           maxzoom: googleStreetViewCoverageMaxZoom,
           attribution: googleStreetViewAttribution,

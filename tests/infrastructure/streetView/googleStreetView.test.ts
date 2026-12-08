@@ -1,7 +1,10 @@
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { findGoogleStreetViewEmbedUrl } from '@/infrastructure/streetView/googleStreetView';
+import {
+  emphasizeGoogleStreetViewPhotospheres,
+  findGoogleStreetViewEmbedUrl,
+} from '@/infrastructure/streetView/googleStreetView';
 import { createTestServices } from '@test/helpers/createTestServices';
 import { mswServer } from '@test/setup/mswServer';
 
@@ -102,5 +105,76 @@ describe('findGoogleStreetViewEmbedUrl', () => {
     ]);
 
     await expect(findEmbedUrl({ longitude: 44.6, latitude: 42.6 })).rejects.toThrow();
+  });
+});
+
+describe('emphasizeGoogleStreetViewPhotospheres', () => {
+  const width = 48;
+  const marker = [18, 140, 175, 255];
+  const rim = [255, 255, 255, 255];
+
+  /** Pixels as Google draws them in a scale-2 coverage tile. */
+  function coverageTile(): Uint8ClampedArray {
+    const pixels = new Uint8ClampedArray(width * width * 4);
+    const set = (x: number, y: number, rgba: readonly number[]) => {
+      pixels.set(rgba, (y * width + x) * 4);
+    };
+    // A whole photosphere dot at (16, 16) and one cut by the left tile edge.
+    for (const [centerX, centerY] of [
+      [16, 16],
+      [-7, 30],
+    ] as const) {
+      for (let y = 0; y < width; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const distance = Math.hypot(x - centerX, y - centerY);
+          if (distance > 9) continue;
+          set(x, y, distance >= 7 ? [18, 158, 175, 192] : [204, 238, 247, 103]);
+        }
+      }
+    }
+    // Antialiased pixels between ring and fill match neither color.
+    for (let x = 22; x <= 23; x += 1) set(x, 16, [82, 184, 200, 148]);
+    // An opaque street with its halo, a translucent zoomed-out street band, and two
+    // antialiased street-edge pixels.
+    for (let x = 0; x < width; x += 1) {
+      set(x, 39, [161, 228, 242, 255]);
+      set(x, 40, [18, 158, 175, 255]);
+      set(x, 41, [161, 228, 242, 255]);
+      set(x, 45, [84, 159, 185, 128]);
+    }
+    set(30, 8, [22, 158, 175, 49]);
+    set(31, 8, [22, 158, 175, 49]);
+    return pixels;
+  }
+
+  function emphasizedPixel(pixels: Uint8ClampedArray, x: number, y: number): number[] {
+    const offset = (y * width + x) * 4;
+    return Array.from(pixels.subarray(offset, offset + 4));
+  }
+
+  it('redraws whole and edge-cut photosphere dots as rimmed solid discs', () => {
+    const pixels = coverageTile();
+
+    emphasizeGoogleStreetViewPhotospheres(pixels, width, width);
+
+    expect(emphasizedPixel(pixels, 16, 16)).toEqual(marker);
+    expect(emphasizedPixel(pixels, 23, 16)).toEqual(marker);
+    // The ring ends 9 px from the centre; the disc adds 1 px and the rim 2 px more.
+    expect(emphasizedPixel(pixels, 26, 16)).toEqual(marker);
+    expect(emphasizedPixel(pixels, 28, 16)).toEqual(rim);
+    expect(emphasizedPixel(pixels, 29, 16)).toEqual([0, 0, 0, 0]);
+    expect(emphasizedPixel(pixels, 0, 30)).toEqual(marker);
+  });
+
+  it('leaves streets, zoomed-out bands, and stray street-edge pixels as drawn', () => {
+    const pixels = coverageTile();
+
+    emphasizeGoogleStreetViewPhotospheres(pixels, width, width);
+
+    expect(emphasizedPixel(pixels, 24, 40)).toEqual([18, 158, 175, 255]);
+    expect(emphasizedPixel(pixels, 24, 39)).toEqual([161, 228, 242, 255]);
+    expect(emphasizedPixel(pixels, 24, 45)).toEqual([84, 159, 185, 128]);
+    expect(emphasizedPixel(pixels, 30, 8)).toEqual([22, 158, 175, 49]);
+    expect(emphasizedPixel(pixels, 30, 11)).toEqual([0, 0, 0, 0]);
   });
 });

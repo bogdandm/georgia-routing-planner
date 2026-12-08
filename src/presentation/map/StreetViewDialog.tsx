@@ -1,7 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Dialog, IconButton } from '@mui/material';
-import { alpha } from '@mui/material/styles';
 
 // Chrome's credentialless iframes are not in React's DOM typings yet.
 declare module 'react' {
@@ -71,7 +70,10 @@ export function StreetViewDialog({
           sx={{ display: 'block', border: 0, width: '100%', height: '100%' }}
         />
       )}
-      {/* Styled like the embed's own controls, left of its full-screen button. */}
+      {/*
+        Matches the embed's own full-screen button beside it (opaque #444, #b3b3b3
+        glyph); hover only brightens the glyph.
+      */}
       <IconButton
         aria-label={t`Close`}
         onClick={onClose}
@@ -82,9 +84,9 @@ export function StreetViewDialog({
           width: 40,
           height: 40,
           borderRadius: '2px',
-          color: 'common.white',
-          bgcolor: (theme) => alpha(theme.palette.common.black, 0.7),
-          '&:hover': { bgcolor: (theme) => alpha(theme.palette.common.black, 0.85) },
+          color: '#b3b3b3',
+          bgcolor: '#444',
+          '&:hover': { color: '#e6e6e6', bgcolor: '#444' },
         }}
       >
         <CloseIcon />

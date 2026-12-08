@@ -436,12 +436,12 @@ towns and also cover areas where zooms 14–17 have no line, so a zoom-13 tile t
 lines from its four zoom-14 tiles at half size (five requests per tile), and lower zooms
 show no lines. At every zoom, the worker recognizes photosphere dots by their
 translucent teal ring and pale fill and repaints them as solid discs. If Google changes
-those colors, the dots stay as Google draws them and recolored lines may disappear. A
-coordinate reaches Google only after a primary map click in the mode: the lookup
-searches 250 m around it with a 10 s timeout and no retry, and sends no cookies. The
-embed loads in a credentialless iframe, so it gets no Google cookies either; Google's
-embed sends no `Cross-Origin-Resource-Policy` header, and the cross-origin isolated
-development and preview servers block it in an ordinary iframe.
+those colors, the dots and any recolored lines disappear. A coordinate reaches Google
+only after a primary map click in the mode: the lookup searches 250 m around it with a
+10 s timeout and no retry, and sends no cookies. The embed loads in a credentialless
+iframe, so it gets no Google cookies either; Google's embed sends no
+`Cross-Origin-Resource-Policy` header, and the cross-origin isolated development and
+preview servers block it in an ordinary iframe.
 
 ## Rejected defaults
 

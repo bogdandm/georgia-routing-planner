@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  renderGoogleStreetViewCoverageTile,
   restyleGoogleStreetViewCoverage,
   underlayHalvedStreetLines,
 } from '@/infrastructure/streetView/googleStreetViewCoverage';
@@ -157,5 +158,66 @@ describe('underlayHalvedStreetLines', () => {
     expect(at(5, 3)).toEqual(line);
     expect(at(5, 4)).toEqual([0, 0, 0, 0]);
     expect(at(1, 1)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('renderGoogleStreetViewCoverageTile', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('draws each zoom-14 child tile into its own quarter of a zoom-13 tile', async () => {
+    const size = 8;
+    const requested: string[] = [];
+    // Fake decoding keeps the URL on the bitmap; only child (14, 101, 200) has a line.
+    vi.stubGlobal('fetch', (url: string) => {
+      requested.push(url);
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(url) });
+    });
+    vi.stubGlobal('createImageBitmap', (source: unknown) =>
+      Promise.resolve(
+        typeof source === 'string'
+          ? { width: size, height: size, url: source, close: () => undefined }
+          : source,
+      ),
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        #url = '';
+        public getContext() {
+          return {
+            drawImage: (bitmap: { readonly url: string }) => {
+              this.#url = bitmap.url;
+            },
+            getImageData: () => {
+              const data = new Uint8ClampedArray(size * size * 4);
+              if (this.#url.includes('!1i14!2i101!3i200!')) {
+                for (let y = 0; y < size; y += 1) data.set(line, y * size * 4);
+              }
+              return { width: size, height: size, data };
+            },
+          };
+        }
+      },
+    );
+
+    const tile = (await renderGoogleStreetViewCoverageTile(
+      { z: 13, x: 50, y: 100 },
+      new AbortController().signal,
+    )) as unknown as { readonly data: Uint8ClampedArray };
+
+    expect(
+      requested.map((url) =>
+        /!1i(\d+)!2i(\d+)!3i(\d+)!/u.exec(url)?.slice(1).join('/'),
+      ),
+    ).toEqual(['13/50/100', '14/100/200', '14/101/200', '14/100/201', '14/101/201']);
+    const at = (x: number, y: number) =>
+      Array.from(tile.data.subarray((y * size + x) * 4, (y * size + x) * 4 + 4));
+    // Child (101, 200) is the top-right quarter; its column 0 lands in column 4.
+    expect(at(4, 0)).toEqual(line);
+    expect(at(4, 3)).toEqual(line);
+    expect(at(4, 4)).toEqual([0, 0, 0, 0]);
+    expect(at(0, 0)).toEqual([0, 0, 0, 0]);
   });
 });

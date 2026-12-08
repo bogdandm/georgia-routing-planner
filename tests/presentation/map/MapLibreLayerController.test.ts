@@ -2505,6 +2505,167 @@ describe('MapLibreLayerController', () => {
     });
   });
 
+  it('draws the main map content in a track video window as the main map does', async () => {
+    vi.spyOn(markerCatalog, 'createMarkerIconImage').mockResolvedValue(
+      {} as HTMLImageElement,
+    );
+    const main = createTestServices().mapLayers;
+    if (main === null) return;
+    const mainMap = new FakeLayerMap();
+    main.attach(mainMap as unknown as MapLibreMap);
+    main.setImportedTrackGeometry([
+      [
+        [
+          [44, 42],
+          [44.1, 42.1],
+        ],
+      ],
+    ]);
+    main.setImportedTrackTimeLabels([
+      { placement: 'hour', coordinate: [44.05, 42.05], time: '10:00' },
+    ]);
+    main.setImportedTrackHighlight([
+      {
+        color: '#D6A100',
+        coordinates: [
+          [44, 42],
+          [44.1, 42.1],
+        ],
+      },
+    ]);
+    main.setSavedMarkers([
+      {
+        schemaVersion: SAVED_MARKER_SCHEMA_VERSION,
+        id: 'alpha',
+        name: 'Alpha',
+        normalizedName: 'alpha',
+        coordinate: [44.8, 41.7],
+        elevationMeters: null,
+        iconKey: 'place',
+        colorKey: 'blue',
+        createdAt: '2026-07-19T00:00:00.000Z',
+        updatedAt: '2026-07-19T00:00:00.000Z',
+      },
+    ]);
+    main.setTrackMarkers([{ id: 'summit', name: 'Summit', coordinate: [44.6, 41.5] }]);
+    main.setBorderZones('viewport', {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { country: 'ARM' },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [44, 42],
+                [44.1, 42],
+                [44.1, 42.1],
+                [44, 42],
+              ],
+            ],
+          },
+        },
+      ],
+    });
+    main.setLayerVisibility('google-satellite', true);
+    // Slider drags that were never released are drawn but not stored.
+    main.setOpenStreetMapOpacity(0.4, 'live');
+    main.setImportedTrackOpacity(0.6, 'live');
+    const content = structuredClone(main.createTrackVideoMapContent());
+    expect(content.sentinel).toBeNull();
+
+    // The window is another page with its own store.
+    resetMapLayerStore();
+    const recorder = createTestServices().mapLayers;
+    if (recorder === null) return;
+    await recorder.restorePersistedState();
+    recorder.showTrackVideoMapContent(content);
+    const recorderMap = new FakeLayerMap();
+    recorder.attach(recorderMap as unknown as MapLibreMap);
+
+    const drawnSourceIds = [
+      mapSourceIds.importedTrack,
+      mapSourceIds.importedTrackEndpoints,
+      mapSourceIds.importedTrackTimeLabels,
+      mapSourceIds.importedTrackHighlight,
+      mapSourceIds.savedMarkers,
+      mapSourceIds.borderZones,
+    ];
+    const sourceData = (map: FakeLayerMap, sourceId: string): unknown =>
+      (map.sources.get(sourceId) as { readonly data?: unknown } | undefined)?.data;
+    await waitFor(() => {
+      for (const sourceId of drawnSourceIds) {
+        expect(sourceData(mainMap, sourceId)).toBeDefined();
+        expect(sourceData(recorderMap, sourceId)).toEqual(
+          sourceData(mainMap, sourceId),
+        );
+      }
+    });
+    expect(recorderMap.visibility.get(satelliteBasemapLayerIds.imagery)).toBe(
+      'visible',
+    );
+    expect(mapLayerStore.getState()).toMatchObject({
+      visibility: { 'google-satellite': true, 'satellite-imagery': false },
+      openStreetMapOpacity: 0.4,
+      importedTrackOpacity: 0.6,
+    });
+  });
+
+  it('hands a visible Sentinel scene to a track video window and keeps a hidden one hidden', async () => {
+    const controller = createTestServices().mapLayers;
+    if (controller === null) return;
+    controller.attach(new FakeLayerMap() as unknown as MapLibreMap);
+    const applied = scene('video-scene');
+    await controller.applyScene(applied, new AbortController().signal);
+
+    expect(controller.createTrackVideoMapContent().sentinel).toEqual({
+      kind: 'scene',
+      scene: applied,
+    });
+    controller.setLayerVisibility('satellite-imagery', false);
+    expect(controller.createTrackVideoMapContent().sentinel).toBeNull();
+  });
+
+  it('applies the main map mosaic in a track video window', async () => {
+    const main = createTestServices().mapLayers;
+    if (main === null) return;
+    main.attach(new FakeLayerMap() as unknown as MapLibreMap);
+    const scenes = [
+      scene('newest', [44, 42, 45, 43], '2026-07-20T10:00:00.000Z'),
+      scene('older', [45, 42, 46, 43], '2026-07-19T10:00:00.000Z'),
+    ];
+    main.beginMosaic('2026-07-20', mosaicViewport);
+    await main.applyMosaic(
+      scenes,
+      mosaicViewport,
+      '2026-07-20',
+      new AbortController().signal,
+    );
+    const { sentinel } = structuredClone(main.createTrackVideoMapContent());
+    expect(sentinel).toEqual({
+      kind: 'mosaic',
+      scenes,
+      viewport: mosaicViewport,
+      selectedDate: '2026-07-20',
+    });
+
+    resetMapLayerStore();
+    const recorder = createTestServices().mapLayers;
+    if (recorder === null) return;
+    const recorderMap = new FakeLayerMap();
+    recorder.attach(recorderMap as unknown as MapLibreMap);
+    await expect(
+      recorder.applyTrackVideoSentinel(sentinel, new AbortController().signal),
+    ).resolves.toEqual({ status: 'success' });
+    expect(mapLayerStore.getState().appliedMosaic).toMatchObject({
+      status: 'ready',
+      selectedDate: '2026-07-20',
+      sceneKeys: ['sentinel-2-l2a:newest', 'sentinel-2-l2a:older'],
+    });
+    expect(recorderMap.sources.has(`${sentinelMosaicIdPrefixes.source}1`)).toBe(true);
+  });
+
   it('renders and gates a multicolor imported-track grade zebra', async () => {
     const services = createTestServices();
     const controller = services.mapLayers;

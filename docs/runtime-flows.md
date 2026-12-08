@@ -670,22 +670,30 @@ Supabase client and gives the layer controller a preferences repository that loa
 never saves, and `main.tsx` renders `TrackVideoRecorderPage` instead of the workspace.
 The page announces itself on the `trail-planner-track-video` `BroadcastChannel`, and the
 opener answers once with the job (camera, terrain mode, sun minute, time zone, file
-name, and the cloneable route) and closes its channel. Without an answer within 10 s, as
-after the opener's tab closed or the window reloaded, the page reports that the
-recording details did not arrive. The page restores the stored layer choices before
-mounting the map, so the map's first draw consumes the sun-shadow session start before
+name, the cloneable route, and `MapLibreLayerController.createTrackVideoMapContent()`)
+and closes its channel. Without an answer within 10 s, as after the opener's tab closed
+or the window reloaded, the page reports that the recording details did not arrive. The
+map content is what the main controller draws from memory: layer visibility with the
+relief the weather map hides shown again, both opacities including unreleased drags,
+track geometry and endpoints, time labels, grade highlight, saved and track markers,
+both border-zone owners, and the Sentinel scene or mosaic while Sentinel imagery is
+visible. Pointer-driven overlays and the weather map are not part of it. The page
+restores the stored layer choices and then calls `showTrackVideoMapContent`, which
+replaces them in the window's store and fields, before mounting the map, so `attach`
+draws the content and the map's first draw consumes the sun-shadow session start before
 the job's minute is set. The map is created non-interactive with its pixel ratio and
 without resize tracking, because `resize` and `setPixelRatio` fire an untagged
 `movestart` that would stop the recording. The whole page takes its frames from
 `keepPageDrawingInBackground` from the start, the same scheduler with its own
 `requestAnimationFrame`, because MapLibre already waits for a frame while it creates the
 map and loads its style, before the recording loop could take over; a window minimized
-early therefore still starts. The page then enters 3D when asked, retrying a failed
-switch after `terrainRetryDelaysMs` like the workspace's 3D control, sets the sun
-minute, draws the route's segments, and calls the same `recordTrackVideo` with the
-frame's `overlayBottomShare`, the share of the frame height `MapVideoRecorder` keeps
-clear under the plate (14 % for 9:16). It downloads the MP4, shows that briefly, and
-closes itself; a failure stays on screen.
+early therefore still starts. Once the map has started, `applyTrackVideoSentinel`
+applies the scene, or begins and applies the mosaic, and a failure stops the recording
+with its problem code. The page then enters 3D when asked, retrying a failed switch
+after `terrainRetryDelaysMs` like the workspace's 3D control, sets the sun minute, and
+calls the same `recordTrackVideo` with the frame's `overlayBottomShare`, the share of
+the frame height `MapVideoRecorder` keeps clear under the plate (14 % for 9:16). It
+downloads the MP4, shows that briefly, and closes itself; a failure stays on screen.
 
 After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
 from the hiker over ±40° with points a squared share of the 300 m reach apart, and the

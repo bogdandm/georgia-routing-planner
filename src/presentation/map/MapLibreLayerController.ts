@@ -658,6 +658,39 @@ export interface SatelliteComparisonOverlays {
   readonly terrain: TerrainOverlaySnapshot;
 }
 
+/** The Sentinel imagery a track video window applies: one scene or one date's mosaic. */
+export type TrackVideoSentinelImagery =
+  | { readonly kind: 'scene'; readonly scene: SatelliteScene }
+  | {
+      readonly kind: 'mosaic';
+      readonly scenes: readonly SatelliteScene[];
+      readonly viewport: SatelliteSearchViewport;
+      readonly selectedDate: string;
+    };
+
+/**
+ * What the main map draws, as structured-cloneable data for a track video window. The
+ * weather map and the pointer-driven overlays (trace point, point selection, climb focus,
+ * planned lines, route-search trace) are left out; `sentinel` is null while the imagery
+ * is hidden.
+ */
+export interface TrackVideoMapContent {
+  readonly visibility: Readonly<Record<LogicalMapLayerId, boolean>>;
+  readonly openStreetMapOpacity: number;
+  readonly importedTrackOpacity: number;
+  readonly importedTrackGeometry: MultiLineString;
+  readonly importedTrackEndpoints: readonly ImportedTrackEndpoint[];
+  readonly importedTrackTimeLabels: readonly ImportedTrackTimeLabel[];
+  readonly importedTrackHighlightSegments: readonly ImportedTrackHighlightSegment[];
+  readonly savedMarkers: readonly SavedMarker[];
+  readonly trackMarkers: readonly TrackMapMarker[];
+  readonly borderZones: {
+    readonly track: BorderZoneCollection | null;
+    readonly viewport: BorderZoneCollection | null;
+  };
+  readonly sentinel: TrackVideoSentinelImagery | null;
+}
+
 function copyImportedTrackHighlightSegments(
   segments: readonly ImportedTrackHighlightSegment[] | null,
 ): readonly ImportedTrackHighlightSegment[] {
@@ -3158,18 +3191,12 @@ export class MapLibreLayerController {
     // Rendering mode is a durable user choice, not a property of one successful scene.
     // Save it before a potentially long local render so reload preserves the selection.
     this.persistStableState();
-    const mosaicScenes =
-      this.#mosaicApplicationScenes ??
-      [...this.#mosaicEntries.values()].map((entry) => entry.scene);
-    if (
-      mosaicScenes.length > 0 &&
-      this.#mosaicViewport !== null &&
-      this.#mosaicSelectedDate !== null
-    ) {
+    const mosaic = this.currentMosaic();
+    if (mosaic !== null) {
       return this.runMosaicApplication(
-        mosaicScenes,
-        this.#mosaicViewport,
-        this.#mosaicSelectedDate,
+        mosaic.scenes,
+        mosaic.viewport,
+        mosaic.selectedDate,
         signal,
         true,
       );
@@ -3189,6 +3216,29 @@ export class MapLibreLayerController {
       });
     }
     return result;
+  }
+
+  /** The mosaic being applied, else the drawn one; null without a mosaic. */
+  private currentMosaic(): Extract<
+    TrackVideoSentinelImagery,
+    { kind: 'mosaic' }
+  > | null {
+    const scenes =
+      this.#mosaicApplicationScenes ??
+      [...this.#mosaicEntries.values()].map((entry) => entry.scene);
+    if (
+      scenes.length === 0 ||
+      this.#mosaicViewport === null ||
+      this.#mosaicSelectedDate === null
+    ) {
+      return null;
+    }
+    return {
+      kind: 'mosaic',
+      scenes,
+      viewport: this.#mosaicViewport,
+      selectedDate: this.#mosaicSelectedDate,
+    };
   }
 
   public getTerrainOverlayPreferences(): TerrainOverlayPreferences {
@@ -3220,6 +3270,68 @@ export class MapLibreLayerController {
         isolinesVisible: visibility['elevation-isolines'],
       },
     };
+  }
+
+  /** Reads what the main map draws, for a track video window; see `TrackVideoMapContent`. */
+  public createTrackVideoMapContent(): TrackVideoMapContent {
+    const { openStreetMapOpacity, importedTrackOpacity } = mapLayerStore.getState();
+    const visibility = this.visibilityWithoutWeatherMap();
+    const scene = this.#appliedScene;
+    return {
+      visibility,
+      openStreetMapOpacity,
+      importedTrackOpacity,
+      importedTrackGeometry: this.#importedTrackGeometry,
+      importedTrackEndpoints: this.#importedTrackEndpoints,
+      importedTrackTimeLabels: this.#importedTrackTimeLabels,
+      importedTrackHighlightSegments: this.#importedTrackHighlightSegments,
+      savedMarkers: this.#savedMarkers,
+      trackMarkers: this.#trackMarkers,
+      borderZones: { ...this.#borderZones },
+      sentinel: !visibility['satellite-imagery']
+        ? null
+        : (this.currentMosaic() ?? (scene === null ? null : { kind: 'scene', scene })),
+    };
+  }
+
+  /**
+   * Shows the main map's `content` in a track video window's controller. Call it after
+   * `restorePersistedState` and before `attach`, which draws it; the visibility and
+   * opacities replace the stored ones in this window's store.
+   */
+  public showTrackVideoMapContent(content: TrackVideoMapContent): void {
+    mapLayerStore.setState({
+      visibility: content.visibility,
+      openStreetMapOpacity: content.openStreetMapOpacity,
+      importedTrackOpacity: content.importedTrackOpacity,
+    });
+    this.#importedTrackGeometry = content.importedTrackGeometry;
+    this.#importedTrackEndpoints = content.importedTrackEndpoints;
+    this.#currentGeoJsonSources.delete(mapSourceIds.importedTrack);
+    this.#currentGeoJsonSources.delete(mapSourceIds.importedTrackEndpoints);
+    this.setImportedTrackTimeLabels(content.importedTrackTimeLabels);
+    this.setImportedTrackHighlight(content.importedTrackHighlightSegments);
+    this.setSavedMarkers(content.savedMarkers);
+    this.setTrackMarkers(content.trackMarkers);
+    this.setBorderZones('track', content.borderZones.track);
+    this.setBorderZones('viewport', content.borderZones.viewport);
+  }
+
+  /** Applies the main map's Sentinel scene or mosaic once the window's map has started. */
+  public async applyTrackVideoSentinel(
+    sentinel: TrackVideoSentinelImagery | null,
+    signal: AbortSignal,
+  ): Promise<SatelliteImageryCommandResult> {
+    if (sentinel === null) return { status: 'success' };
+    if (sentinel.kind === 'scene') return this.applyScene(sentinel.scene, signal);
+    const begun = this.beginMosaic(sentinel.selectedDate, sentinel.viewport);
+    if (begun.status !== 'success') return begun;
+    return this.applyMosaic(
+      sentinel.scenes,
+      sentinel.viewport,
+      sentinel.selectedDate,
+      signal,
+    );
   }
 
   public setTerrainOverlayPreferences(
@@ -4015,15 +4127,17 @@ export class MapLibreLayerController {
     });
   }
 
+  /** The layer visibility as chosen, with the relief the weather map hides shown again. */
+  private visibilityWithoutWeatherMap(): Readonly<Record<LogicalMapLayerId, boolean>> {
+    const { visibility } = mapLayerStore.getState();
+    return this.#weatherSuppressedTerrainVisibility === null
+      ? visibility
+      : { ...visibility, ...this.#weatherSuppressedTerrainVisibility };
+  }
+
   private persistStableState(): void {
     const state = mapLayerStore.getState();
-    const visibility =
-      this.#weatherSuppressedTerrainVisibility === null
-        ? state.visibility
-        : {
-            ...state.visibility,
-            ...this.#weatherSuppressedTerrainVisibility,
-          };
+    const visibility = this.visibilityWithoutWeatherMap();
     const {
       openStreetMapOpacity,
       importedTrackOpacity,

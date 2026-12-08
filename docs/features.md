@@ -1083,18 +1083,22 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   described above; **16:9**, **1:1**, **4:5**, and **9:16** (marked with the Instagram
   icon, captioned **Instagram Stories**) open a separate window of that shape, centered
   on the app, that records 1920 × 1080, 1080 × 1080, 1080 × 1350, or 1080 × 1920 video
-  on its own. That window shows only the map with the stored layer choices, the current
-  camera, 2D or 3D mode, sun minute, lighting choice, and the track's line, without
-  markers, time labels, highlights, Sentinel scenes, mosaics, the weather map, or border
-  zones. A bar across its bottom shows the progress, the blinking recording light with
-  **Recording the track video. Do not close this window until it finishes.**, and the
-  percent done with the time left; the window downloads the video itself and closes, or
-  keeps a failure on screen. The app's panel is not involved once the window opens; a
-  blocked pop-up is reported there. Each such recording opens its own window, so several
-  can record at once. A recording window that never receives its recording details, as
-  after a reload, says so after 10 seconds. In 9:16 the stats plate sits above the
-  bottom 14 % of the frame, where Instagram Stories draw their own controls. The
-  recording window neither signs in nor syncs, and never saves layer choices.
+  on its own. That window shows only the map, with the current camera, 2D or 3D mode,
+  sun minute, and lighting choice, and draws what the main map shows: its layers and
+  opacities, the Sentinel scene or mosaic, the tracks with their time labels and grade
+  colors, saved and track markers, and border zones. It leaves out the weather map,
+  whose relief hiding would remove the sun shadows, and what follows the pointer: the
+  profile trace point, selected track points, the focused climb, route plans, and the
+  ruler. A failed Sentinel scene or mosaic stops the recording. A bar across its bottom
+  shows the progress, the blinking recording light with **Recording the track video. Do
+  not close this window until it finishes.**, and the percent done with the time left;
+  the window downloads the video itself and closes, or keeps a failure on screen. The
+  app's panel is not involved once the window opens; a blocked pop-up is reported there.
+  Each such recording opens its own window, so several can record at once. A recording
+  window that never receives its recording details, as after a reload, says so after 10
+  seconds. In 9:16 the stats plate sits above the bottom 14 % of the frame, where
+  Instagram Stories draw their own controls. The recording window neither signs in nor
+  syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
 - **Ruler:** the last button of that group toggles a session-only measurement; pressing

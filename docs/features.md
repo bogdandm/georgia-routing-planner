@@ -1112,10 +1112,10 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   segment only.
 - **Street View:** the button after the ruler toggles a session-only Street View mode.
   While it is on, a raster layer above roads and paths but below user tracks shows
-  Google coverage: Google's blue lines for car imagery, and user photospheres redrawn
-  from Google's faint rings as solid teal discs with a white rim. A primary map click
-  looks up the nearest panorama within 250 m and opens Google's embedded viewer in a
-  modal without a title bar, inset 6 px from the viewport edges like the floating
+  Google coverage: thin teal lines for car imagery from zoom 13, and user photospheres
+  redrawn from Google's faint rings as solid teal discs with a white rim. A primary map
+  click looks up the nearest panorama within 250 m and opens Google's embedded viewer in
+  a modal without a title bar, inset 6 px from the viewport edges like the floating
   sidebar and full screen on smartphones. A close button floats over the panorama beside
   the viewer's full-screen button; closing keeps the mode on. When no panorama is in
   range or the lookup fails, a short notice says so. Street View and the ruler are

@@ -1,7 +1,7 @@
 /**
  * Google's keyless Street View coverage tiles, restyled off the main thread. They belong
- * to the same undocumented Google protocol as `googleStreetView.ts`, and the photosphere
- * emphasis below also depends on the tiles' current colors.
+ * to the same undocumented Google protocol as `googleStreetView.ts`, and the restyling
+ * below also depends on the tiles' current colors.
  */
 
 /**
@@ -24,11 +24,21 @@ const markerGrowth = 1;
 const rimGrowth = 3;
 const markerRgba = [18, 140, 175, 255] as const;
 const rimRgba = [255, 255, 255, 255] as const;
+/**
+ * Google draws car coverage from tile zoom 14 as opaque teal lines inside an opaque pale
+ * halo. Below it, it draws wide translucent bands that merge into blobs over towns and
+ * also cover areas where no deeper tile has a line, so a zoom-13 tile borrows its lines
+ * from its four zoom-14 tiles, and lower zooms keep only the photospheres.
+ */
+const streetLineZoom = 14;
+const lineRgb = [18, 158, 175] as const;
+const haloRed = 161;
 const keptDot = 3;
 
 /**
- * Fetches, restyles, and encodes one coverage tile for a `{ z, x, y }` worker request.
- * Rejects on an invalid request, an HTTP failure, or an abort.
+ * Fetches, restyles, and encodes one coverage tile for a `{ z, x, y }` worker request;
+ * a zoom-13 tile also fetches its four zoom-14 tiles for their lines. Rejects on an
+ * invalid request, an HTTP failure of any fetched tile, or an abort.
  */
 export async function renderGoogleStreetViewCoverageTile(
   request: unknown,
@@ -48,6 +58,47 @@ export async function renderGoogleStreetViewCoverageTile(
   ) {
     throw new Error('Invalid Street View coverage tile request.');
   }
+  if (z !== streetLineZoom - 1) {
+    const tile = await fetchTileImage(z, x, y, signal);
+    restyleGoogleStreetViewCoverage(
+      tile.data,
+      tile.width,
+      tile.height,
+      z >= streetLineZoom ? 'lines' : 'none',
+    );
+    return await createImageBitmap(tile);
+  }
+  const [tile, ...lineTiles] = await Promise.all([
+    fetchTileImage(z, x, y, signal),
+    ...[0, 1].flatMap((quadrantY) =>
+      [0, 1].map((quadrantX) =>
+        fetchTileImage(z + 1, 2 * x + quadrantX, 2 * y + quadrantY, signal),
+      ),
+    ),
+  ]);
+  restyleGoogleStreetViewCoverage(tile.data, tile.width, tile.height, 'none');
+  lineTiles.forEach((lineTile, index) => {
+    if (lineTile.width !== tile.width || lineTile.height !== tile.height) {
+      throw new Error('Street View coverage tiles of adjacent zooms differ in size.');
+    }
+    underlayHalvedStreetLines(
+      tile.data,
+      tile.width,
+      tile.height,
+      lineTile.data,
+      index % 2,
+      Math.floor(index / 2),
+    );
+  });
+  return await createImageBitmap(tile);
+}
+
+async function fetchTileImage(
+  z: number,
+  x: number,
+  y: number,
+  signal: AbortSignal,
+): Promise<ImageData> {
   const response = await fetch(
     googleStreetViewCoverageTileUrl
       .replace('{z}', String(z))
@@ -68,9 +119,7 @@ export async function renderGoogleStreetViewCoverageTile(
     if (context === null)
       throw new Error('Street View coverage canvas is unavailable.');
     context.drawImage(bitmap, 0, 0);
-    const image = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    emphasizeGoogleStreetViewPhotospheres(image.data, image.width, image.height);
-    return await createImageBitmap(image);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }
@@ -78,8 +127,8 @@ export async function renderGoogleStreetViewCoverageTile(
 
 /**
  * Google draws photosphere dots as translucent teal rings around a translucent pale
- * fill; street lines are opaque, or translucent bands without the ring color when
- * zoomed out.
+ * fill; street lines are opaque, or translucent bands without the ring color below
+ * {@link streetLineZoom}.
  */
 function isPhotospherePixel(pixels: Uint8ClampedArray, offset: number): boolean {
   const alpha = pixels[offset + 3] ?? 0;
@@ -95,14 +144,28 @@ function isPhotospherePixel(pixels: Uint8ClampedArray, offset: number): boolean 
 }
 
 /**
- * Redraws the faint photosphere dots of one scale-2 coverage tile, in place, as solid
- * discs with a white rim, and leaves the street lines as Google draws them. If Google
- * changes the dot colors, no dot matches and the tile stays as it was.
+ * Opacity of the street line at one pixel of a tile from {@link streetLineZoom}, with
+ * the halo removed: full on the teal core, partial on its antialiased blend into the
+ * halo by how close the red channel is to the core's, and none on the halo, on
+ * translucent pixels, and on any color redder than the halo.
  */
-export function emphasizeGoogleStreetViewPhotospheres(
+function streetLineAlpha(pixels: Uint8ClampedArray, offset: number): number {
+  if ((pixels[offset + 3] ?? 0) < 240) return 0;
+  const core = (haloRed - (pixels[offset] ?? 0)) / (haloRed - lineRgb[0]);
+  return Math.round(255 * Math.min(1, Math.max(0, core)));
+}
+
+/**
+ * Restyles one scale-2 coverage tile in place: the faint photosphere dots become solid
+ * discs with a white rim, and the rest becomes the street lines without their halo
+ * (`'lines'`, for tiles from {@link streetLineZoom}) or transparent (`'none'`). If
+ * Google changes the dot colors, no dot matches and only the street rule applies.
+ */
+export function restyleGoogleStreetViewCoverage(
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
+  streets: 'lines' | 'none',
 ): void {
   const pixelCount = width * height;
   // 0: other pixel, 1: unvisited dot pixel, 2: visited, keptDot: part of a kept dot.
@@ -113,7 +176,63 @@ export function emphasizeGoogleStreetViewPhotospheres(
     state[index] = 1;
     hasDotPixel = true;
   }
+  if (hasDotPixel) markKeptDots(state, width, height);
+  for (let offset = 0; offset < pixelCount * 4; offset += 4) {
+    const alpha = streets === 'lines' ? streetLineAlpha(pixels, offset) : 0;
+    if (alpha === 0) {
+      pixels.fill(0, offset, offset + 4);
+    } else {
+      pixels.set(lineRgb, offset);
+      pixels[offset + 3] = alpha;
+    }
+  }
   if (!hasDotPixel) return;
+  paintAroundDots(pixels, state, width, height, rimGrowth, rimRgba);
+  paintAroundDots(pixels, state, width, height, markerGrowth, markerRgba);
+}
+
+/**
+ * Draws the street lines of `lines`, a tile one zoom deeper with the same size, at half
+ * size into quarter (`quadrantX`, `quadrantY`) of `pixels`, under the photosphere discs
+ * already there. Each target pixel takes the strongest line opacity of its 2×2 source
+ * pixels, so halved lines keep a solid core instead of fading into the base map.
+ */
+export function underlayHalvedStreetLines(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  lines: Uint8ClampedArray,
+  quadrantX: number,
+  quadrantY: number,
+): void {
+  const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const sourceRow = width * 4;
+  for (let y = 0; y < halfHeight; y += 1) {
+    for (let x = 0; x < halfWidth; x += 1) {
+      const target =
+        ((quadrantY * halfHeight + y) * width + quadrantX * halfWidth + x) * 4;
+      if (pixels[target + 3] !== 0) continue;
+      const source = (2 * y * width + 2 * x) * 4;
+      const alpha = Math.max(
+        streetLineAlpha(lines, source),
+        streetLineAlpha(lines, source + 4),
+        streetLineAlpha(lines, source + sourceRow),
+        streetLineAlpha(lines, source + sourceRow + 4),
+      );
+      if (alpha === 0) continue;
+      pixels.set(lineRgb, target);
+      pixels[target + 3] = alpha;
+    }
+  }
+}
+
+/**
+ * Keeps each 8-connected run of dot pixels large enough to be a photosphere dot, with
+ * the pixels it encloses, as {@link keptDot}.
+ */
+function markKeptDots(state: Uint8Array, width: number, height: number): void {
+  const pixelCount = width * height;
   // Breadth-first queue of the current 8-connected component, reused per component.
   const members = new Int32Array(pixelCount);
   for (let start = 0; start < pixelCount; start += 1) {
@@ -160,8 +279,6 @@ export function emphasizeGoogleStreetViewPhotospheres(
     }
     fillDotHoles(state, width, height, minX, minY, maxX, maxY);
   }
-  paintAroundDots(pixels, state, width, height, rimGrowth, rimRgba);
-  paintAroundDots(pixels, state, width, height, markerGrowth, markerRgba);
 }
 
 /**

@@ -23,8 +23,8 @@ function defaultWorkerFactory(): WorkerRpcEndpoint {
 
 /**
  * Registers MapLibre's `street-view-coverage` protocol. A worker, started with the
- * first coverage tile, fetches Google's tile and returns it with the photosphere dots
- * emphasized, so the pixel work never blocks the map.
+ * first coverage tile, fetches Google's tiles and returns them restyled (see
+ * `renderGoogleStreetViewCoverageTile`), so the pixel work never blocks the map.
  */
 export class MapLibreStreetViewCoverageProtocol {
   #rpc: WorkerRpcClient | null = null;

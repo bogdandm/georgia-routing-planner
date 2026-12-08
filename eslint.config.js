@@ -147,6 +147,8 @@ export default tseslint.config(
       'src/presentation/map/MapViewControls.tsx',
       'src/presentation/map/SunShadowControl.tsx',
       'src/presentation/map/MapCaptureControl.tsx',
+      'src/presentation/map/TrackVideoRecorderPage.tsx',
+      'src/presentation/map/VideoRecordingProgress.tsx',
       'src/presentation/map/MapShareDialog.tsx',
       'src/presentation/map/StreetViewDialog.tsx',
       'src/presentation/map/ElevationGradeLegend.tsx',

@@ -56,7 +56,11 @@ import type {
   PlanningPreview,
 } from '@/presentation/map/MapFacade';
 import { synchronizeMapAttributionDisclosure } from '@/presentation/map/mapAttributionControl';
-import { MapLibreFacade } from '@/presentation/map/MapLibreFacade';
+import {
+  MapLibreFacade,
+  mapProviderOptions,
+  terrainRetryDelaysMs,
+} from '@/presentation/map/MapLibreFacade';
 import { MapLibreControlTooltip } from '@/presentation/map/MapLibreControlTooltip';
 import { SettledCameraPersistence } from '@/presentation/map/SettledCameraPersistence';
 import {
@@ -87,10 +91,12 @@ import { geodesicDistanceMeters } from '@/domain/tracks/trackCalculations';
 import { instantToZonedWallTime } from '@/domain/time/zonedWallTime';
 import { routeElapsedSeconds } from '@/application/weather/TrackWeatherForecast';
 import {
-  formatTrackDistance,
-  formatTrackElevation,
-} from '@/presentation/tracks/trackFormatters';
-import { trackVideoFilename, trackVideoSegments } from '@/presentation/map/trackVideo';
+  trackVideoFilename,
+  trackVideoLabels,
+  trackVideoSegments,
+  type TrackVideoRouteData,
+} from '@/presentation/map/trackVideo';
+import { openTrackVideoWindow } from '@/presentation/map/trackVideoWindow';
 import {
   applyTrackPathDrag,
   nearestTrackPathDragTarget,
@@ -182,7 +188,6 @@ const unavailableMapStyle: StyleSpecification = {
 };
 
 const cameraRestoreTimeoutMs = 2_000;
-const terrainRetryDelaysMs = [1_000, 3_000] as const;
 /** How long the sun panel stays after the last key release once the time keys showed it. */
 const sunShadowPeekHideDelayMs = 1_000;
 /**
@@ -691,19 +696,7 @@ export function MapWorkspace({
           cameraPersistence.schedule(view);
         },
         mapProviderConfiguration.status === 'valid'
-          ? {
-              terrain: mapProviderConfiguration.value.terrain,
-              sourceLayers: {
-                peaks: mapProviderConfiguration.value.vector.sourceLayers.peaks,
-                places: mapProviderConfiguration.value.vector.sourceLayers.places,
-                pois: mapProviderConfiguration.value.vector.sourceLayers.pois,
-                waterNames:
-                  mapProviderConfiguration.value.vector.sourceLayers.waterNames,
-              },
-              requestTimeoutMs: mapProviderConfiguration.value.policy.requestTimeoutMs,
-              equivalentErrorWindowMs:
-                mapProviderConfiguration.value.policy.equivalentErrorWindowMs,
-            }
+          ? mapProviderOptions(mapProviderConfiguration.value)
           : undefined,
         mapDiagnostics,
         mapLayers ?? undefined,
@@ -2025,6 +2018,49 @@ export function MapWorkspace({
   const trackRoute = tracksWorkspace?.activeTimingRoute ?? null;
   const trackMetrics = tracksWorkspace?.activeStatsMetrics ?? null;
   const trackLighting = tracksWorkspace?.activeTrackLighting ?? null;
+  // The open track's video, recorded in place or in a popup window; null while shadows
+  // are off or no single timed track is open.
+  const trackVideo =
+    mapLayers === null ||
+    !sunShadowShown ||
+    tracksWorkspace === null ||
+    trackRoute === null ||
+    trackMetrics === null ||
+    trackLighting === null ||
+    trackLighting.finishMs <= trackLighting.startMs
+      ? null
+      : (lightingChanges: boolean) => {
+          // The same route timing as the track's lighting: start, date, and pace.
+          const { elapsed, recorded } = routeElapsedSeconds(
+            trackRoute.points,
+            trackMetrics,
+            tracksWorkspace.activeTrackWeatherTimeline,
+          );
+          const route: TrackVideoRouteData = {
+            points: trackRoute.points,
+            elapsedSeconds: elapsed,
+            recordedTime: recorded,
+            startMs: trackLighting.startMs,
+            ascentMeters: trackMetrics.ascentMeters,
+            segments: trackVideoSegments(
+              tracksWorkspace.activeProfile,
+              trackRoute.points,
+            ),
+            fixedSunInstantMs: lightingChanges ? null : sunShadow.instantMs,
+          };
+          const active = tracksWorkspace.active;
+          const filename = trackVideoFilename(
+            active === null
+              ? ''
+              : active.kind === 'saved'
+                ? active.summary.name
+                : active.name,
+            trackLighting.date,
+            trackLighting.startMs,
+            trackLighting.timeZone,
+          );
+          return { route, timeZone: trackLighting.timeZone, filename };
+        };
   const mapCapture: MapCaptureControlProps = {
     // The PNG promise goes straight into the clipboard item, so the write keeps the
     // click's user activation while the next frame is read and encoded.
@@ -2056,68 +2092,37 @@ export function MapWorkspace({
             downloadFile(`sun-shadows-${day}.mp4`, 'video/mp4', video);
           },
     onRecordTrackVideo:
-      mapLayers === null ||
-      !sunShadowShown ||
-      tracksWorkspace === null ||
-      trackRoute === null ||
-      trackMetrics === null ||
-      trackLighting === null ||
-      trackLighting.finishMs <= trackLighting.startMs
+      trackVideo === null
         ? null
         : async (signal, onProgress, lightingChanges) => {
-            // The same route timing as the track's lighting: start, date, and pace.
-            const { elapsed, recorded } = routeElapsedSeconds(
-              trackRoute.points,
-              trackMetrics,
-              tracksWorkspace.activeTrackWeatherTimeline,
-            );
-            const clock = new Intl.DateTimeFormat(i18n.locale, {
-              timeZone: trackLighting.timeZone,
-              /* eslint-disable lingui/no-unlocalized-strings -- Intl option tokens. */
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-              /* eslint-enable lingui/no-unlocalized-strings */
-            });
+            const { route, timeZone, filename } = trackVideo(lightingChanges);
             const video = await facade.recordTrackVideo(
               {
-                points: trackRoute.points,
-                elapsedSeconds: elapsed,
-                recordedTime: recorded,
-                startMs: trackLighting.startMs,
-                ascentMeters: trackMetrics.ascentMeters,
-                segments: trackVideoSegments(
-                  tracksWorkspace.activeProfile,
-                  trackRoute.points,
-                ),
+                ...route,
                 terrain: terrainSampler,
-                fixedSunInstantMs: lightingChanges ? null : sunShadow.instantMs,
-                labels: {
-                  time: (instantMs) => clock.format(instantMs),
-                  distance: (meters) => formatTrackDistance(meters, i18n),
-                  ascent: (meters) => formatTrackElevation(meters, i18n),
-                },
+                labels: trackVideoLabels(i18n, timeZone),
+                overlayBottomShare: 0,
               },
               signal,
               onProgress,
             );
-            const active = tracksWorkspace.active;
-            downloadFile(
-              trackVideoFilename(
-                active === null
-                  ? ''
-                  : active.kind === 'saved'
-                    ? active.summary.name
-                    : active.name,
-                trackLighting.date,
-                trackLighting.startMs,
-                trackLighting.timeZone,
-              ),
-              // eslint-disable-next-line lingui/no-unlocalized-strings -- MIME type.
-              'video/mp4',
-              video,
-            );
+            // eslint-disable-next-line lingui/no-unlocalized-strings -- MIME type.
+            downloadFile(filename, 'video/mp4', video);
+          },
+    onOpenTrackVideoWindow:
+      trackVideo === null
+        ? null
+        : (aspect, lightingChanges) => {
+            const { route, timeZone, filename } = trackVideo(lightingChanges);
+            openTrackVideoWindow({
+              aspect,
+              camera: facade.getCamera(),
+              terrainMode: facade.getDiagnosticsSnapshot().terrainMode,
+              sunInstantMs: sunShadow.instantMs,
+              timeZone,
+              filename,
+              route,
+            });
           },
   };
 

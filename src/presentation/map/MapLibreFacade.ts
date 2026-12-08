@@ -161,6 +161,24 @@ interface MapProviderOptions {
   readonly equivalentErrorWindowMs: number;
 }
 
+export function mapProviderOptions(
+  configuration: MapProviderConfiguration,
+): MapProviderOptions {
+  const { peaks, places, pois, waterNames } = configuration.vector.sourceLayers;
+  return {
+    terrain: configuration.terrain,
+    sourceLayers: { peaks, places, pois, waterNames },
+    requestTimeoutMs: configuration.policy.requestTimeoutMs,
+    equivalentErrorWindowMs: configuration.policy.equivalentErrorWindowMs,
+  };
+}
+
+/**
+ * Waits before each new attempt after a failed switch to 3D: one missed DEM tile fails
+ * the switch, and most failures are brief network errors.
+ */
+export const terrainRetryDelaysMs: readonly number[] = [1_000, 3_000];
+
 interface FailureBucket {
   readonly failure: MapSourceFailure;
   readonly lastLoggedAtMs: number;
@@ -1088,7 +1106,12 @@ export class MapLibreFacade implements MapFacade {
           : null;
       const plan = planTrackVideo(route, camera, terrain, ground);
       videoSignal.throwIfAborted();
-      return await layers.recordTrackVideo(plan, videoSignal, onProgress);
+      return await layers.recordTrackVideo(
+        plan,
+        videoSignal,
+        onProgress,
+        route.overlayBottomShare,
+      );
     } catch (error) {
       // Detaching the map aborts with a plain error; every stop is an `AbortError`.
       if (videoSignal.aborted && !(error instanceof DOMException)) {

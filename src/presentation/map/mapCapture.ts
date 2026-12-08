@@ -87,6 +87,175 @@ export function readWhenMapIdle<T>(
 }
 
 /**
+ * Keeps the screen on until the returned release is called: a phone that dims its screen
+ * hides the page, which stops map frames and stalls the recording. The browser drops the
+ * lock while the page is hidden, so it is taken again when the page shows. Best effort:
+ * without the API, or when the browser refuses (battery saver), the recording runs as is.
+ */
+export function keepScreenOn(): () => void {
+  if (!('wakeLock' in navigator)) return () => undefined;
+  let lock: WakeLockSentinel | null = null;
+  let released = false;
+  const acquire = () => {
+    if (document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').then(
+      (sentinel) => {
+        if (released) {
+          void sentinel.release();
+          return;
+        }
+        // A hide and show before an earlier request settled overlaps two requests;
+        // only the newest lock is kept, so the release frees every one.
+        void lock?.release();
+        lock = sentinel;
+      },
+      () => undefined,
+    );
+  };
+  document.addEventListener('visibilitychange', acquire);
+  acquire();
+  return () => {
+    released = true;
+    document.removeEventListener('visibilitychange', acquire);
+    void lock?.release();
+  };
+}
+
+/** About one display frame: how often waiting animation frames are checked on. */
+const frameCheckMs = 16;
+
+interface FrameScheduler {
+  readonly requestAnimationFrame: (callback: FrameRequestCallback) => number;
+  readonly cancelAnimationFrame: (id: number) => void;
+}
+
+/**
+ * Frames from `browser`, or from a worker's timer, which the browser does not throttle
+ * like the page's own, for a request still waiting one check later. A minimized,
+ * covered, or background window gets few or no browser frames; while it gets them,
+ * they come first.
+ */
+function backgroundFrameScheduler(
+  browser: FrameScheduler,
+): FrameScheduler & { readonly stop: () => void } {
+  let nextId = 0;
+  const waiting = new Map<
+    number,
+    {
+      readonly callback: FrameRequestCallback;
+      readonly browserId: number;
+      checked: boolean;
+    }
+  >();
+  const run = (id: number, time: number) => {
+    const frame = waiting.get(id);
+    if (frame === undefined) return;
+    waiting.delete(id);
+    frame.callback(time);
+  };
+  const source = `setInterval(() => postMessage(0), ${String(frameCheckMs)});`;
+  const worker = new Worker(`data:text/javascript,${encodeURIComponent(source)}`);
+  worker.onmessage = () => {
+    // A copy: frames run here may ask for the next ones, which wait for a later check.
+    for (const [id, frame] of [...waiting]) {
+      if (!frame.checked) {
+        frame.checked = true;
+        continue;
+      }
+      browser.cancelAnimationFrame(frame.browserId);
+      run(id, performance.now());
+    }
+  };
+  return {
+    requestAnimationFrame: (callback) => {
+      nextId += 1;
+      const id = nextId;
+      const browserId = browser.requestAnimationFrame((time) => {
+        run(id, time);
+      });
+      waiting.set(id, { callback, browserId, checked: false });
+      return id;
+    },
+    cancelAnimationFrame: (id) => {
+      const frame = waiting.get(id);
+      if (frame === undefined) return;
+      waiting.delete(id);
+      browser.cancelAnimationFrame(frame.browserId);
+    },
+    // Frames still waiting keep their browser request and run with the browser's frame.
+    stop: () => {
+      worker.terminate();
+    },
+  };
+}
+
+/**
+ * Keeps MapLibre's animation frames coming while the browser holds them back, until the
+ * returned stop is called. MapLibre waits for a frame not only to draw but also to finish
+ * loading a source whose tiles changed, such as each new sun-shadow minute, so a
+ * recording in a minimized or covered window would stall until it shows again. MapLibre
+ * asks the map's owner window for frames, so the map gets an owner whose frames come from
+ * `backgroundFrameScheduler`.
+ */
+export function keepDrawingInBackground(map: MapLibreMap): () => void {
+  const owner = map._ownerWindow;
+  const frames = backgroundFrameScheduler({
+    requestAnimationFrame: (callback) => owner.requestAnimationFrame(callback),
+    cancelAnimationFrame: (id) => {
+      owner.cancelAnimationFrame(id);
+    },
+  });
+  const frameOwner = new Proxy(owner, {
+    get(target, property) {
+      if (property === 'requestAnimationFrame') return frames.requestAnimationFrame;
+      if (property === 'cancelAnimationFrame') return frames.cancelAnimationFrame;
+      const value: unknown = Reflect.get(target, property, target);
+      if (typeof value !== 'function') return value;
+      // Window methods must run on the real window.
+      const bound: unknown = value.bind(target);
+      return bound;
+    },
+  });
+  // `_ownerWindow` is a prototype getter; the instance's own value shadows it.
+  Object.defineProperty(map, '_ownerWindow', { configurable: true, value: frameOwner });
+  return () => {
+    frames.stop();
+    Reflect.deleteProperty(map, '_ownerWindow');
+  };
+}
+
+/**
+ * Gives the whole page `backgroundFrameScheduler` frames until the returned stop is
+ * called. The recorder window uses it from its start, since MapLibre asks for frames
+ * while it creates the map, before `keepDrawingInBackground` could take over.
+ */
+export function keepPageDrawingInBackground(page: Window): () => void {
+  const browserFrames: FrameScheduler = {
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  };
+  const frames = backgroundFrameScheduler(browserFrames);
+  page.requestAnimationFrame = frames.requestAnimationFrame;
+  page.cancelAnimationFrame = frames.cancelAnimationFrame;
+  return () => {
+    frames.stop();
+    // `window` holds these methods itself, so they are put back, not deleted.
+    page.requestAnimationFrame = browserFrames.requestAnimationFrame;
+    page.cancelAnimationFrame = browserFrames.cancelAnimationFrame;
+  };
+}
+
+/** The remaining time is estimated once this much of the recording lies behind it. */
+const minimumEstimateMs = 3_000;
+
+/** Time left of a recording at its pace so far; null until there is enough to judge it. */
+export function videoRemainingMs(progress: number, elapsedMs: number): number | null {
+  return progress > 0 && elapsedMs >= minimumEstimateMs
+    ? (elapsedMs * (1 - progress)) / progress
+    : null;
+}
+
+/**
  * Longest side of a recorded video frame in either orientation: a canvas with a longer
  * side is scaled down to it, and a smaller canvas keeps its own size.
  */
@@ -123,6 +292,11 @@ export class MapVideoRecorder {
   readonly #context: CanvasRenderingContext2D;
   readonly #width: number;
   readonly #height: number;
+  /**
+   * Share of the frame height kept clear below the plate, where apps draw their own
+   * controls (Instagram Stories).
+   */
+  readonly #overlayBottomShare: number;
   #elapsedMs = 0;
   #videoFrames = 0;
 
@@ -139,9 +313,11 @@ export class MapVideoRecorder {
     width: number,
     height: number,
     quality: Mediabunny.Quality,
+    overlayBottomShare: number,
   ) {
     this.#width = width;
     this.#height = height;
+    this.#overlayBottomShare = overlayBottomShare;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -158,11 +334,13 @@ export class MapVideoRecorder {
 
   /**
    * Rejects with `MapVideoEncoderUnsupportedError` when the browser cannot encode the
-   * frame size, before any frame is drawn.
+   * frame size, before any frame is drawn. `overlayBottomShare` of the frame height stays
+   * clear below the overlay plate.
    */
   public static async start(
     sourceWidth: number,
     sourceHeight: number,
+    overlayBottomShare: number,
   ): Promise<MapVideoRecorder> {
     // Dynamic, not static: the encoder is about 200 kB that only a recording needs, so
     // Vite splits it out of the startup bundle and loads it with the first recording.
@@ -202,6 +380,7 @@ export class MapVideoRecorder {
       width,
       height,
       quality,
+      overlayBottomShare,
     );
     await recorder.#output.start();
     return recorder;
@@ -266,7 +445,11 @@ export class MapVideoRecorder {
     const plateWidth = padding * 2 + textWidth + (charted ? chartGap + chartWidth : 0);
     const plateHeight = padding * 2 + textHeight;
     const left = margin;
-    const top = this.#height - margin - plateHeight;
+    const top =
+      this.#height -
+      margin -
+      Math.round(this.#height * this.#overlayBottomShare) -
+      plateHeight;
 
     context.fillStyle = 'rgba(0, 0, 0, 0.5)';
     context.beginPath();

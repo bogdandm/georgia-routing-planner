@@ -63,6 +63,13 @@ export const terrainShadowTileRequestSchema = z
         softEdgeSigmaPixels: z.number().min(0).max(10),
       })
       .strict(),
+    /**
+     * Where the computed mask is kept. `shared` masks join the compressed LRU cache for
+     * any later view. `transient` masks, of a recorded video that shows each minute only
+     * briefly, stay uncompressed in a small cache for its next frames and its own
+     * lookahead, so they never compress older masks on the tile's path.
+     */
+    maskCache: z.enum(['shared', 'transient']),
   })
   .strict()
   .refine(

@@ -34,7 +34,7 @@ msgid "{name}, {distance} m away"
 msgstr "{name}, {distance} м отсюда"
 
 #. js-lingui-id: VXT2dF
-#: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/VideoRecordingProgress.tsx
 msgid "{percent} · {remaining} left"
 msgstr "{percent} · осталось {remaining}"
 
@@ -72,6 +72,16 @@ msgstr "После"
 #: src/presentation/map/TerrainLightingTuningPanel.tsx
 msgid "Ambient & twilight"
 msgstr "Рассеянный свет и сумерки"
+
+#. js-lingui-id: gxTI4e
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "As on screen"
+msgstr "Как на экране"
+
+#. js-lingui-id: iKM2jY
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "Aspect ratio"
+msgstr "Соотношение сторон"
 
 #. js-lingui-id: EmSrGB
 #: src/presentation/map/TerrainLightingTuningPanel.tsx
@@ -311,6 +321,11 @@ msgstr "Скрыть легенду уклона трека"
 msgid "Include in link"
 msgstr "Добавить в ссылку"
 
+#. js-lingui-id: Piihu0
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "Instagram Stories"
+msgstr "Истории Instagram"
+
 #. js-lingui-id: VBKJhe
 #: src/presentation/map/MapViewControls.tsx
 msgid "Layers tab"
@@ -510,12 +525,17 @@ msgid "Record a video of the day"
 msgstr "Записать видео дня"
 
 #. js-lingui-id: Md1tAF
-#: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/VideoRecordingProgress.tsx
 msgid "Recording progress"
 msgstr "Ход записи"
 
+#. js-lingui-id: pF8zwL
+#: src/presentation/map/TrackVideoRecorderPage.tsx
+msgid "Recording the track video. Do not close this window until it finishes."
+msgstr "Идёт запись видео трека. Не закрывайте это окно, пока запись не закончится."
+
 #. js-lingui-id: YGSzvb
-#: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/VideoRecordingProgress.tsx
 msgid "Recording…"
 msgstr "Запись…"
 
@@ -641,6 +661,11 @@ msgstr "Сделать скриншот"
 msgid "Terrain elevation"
 msgstr "Высота рельефа"
 
+#. js-lingui-id: 2SrD8e
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "The browser blocked the recording window. Allow pop-ups for this site and try again."
+msgstr "Браузер заблокировал окно записи. Разрешите всплывающие окна для этого сайта и попробуйте снова."
+
 #. js-lingui-id: 9xVYMD
 #: src/presentation/map/MapWorkspace.tsx
 msgid "The current camera could not be saved. Map interaction is still available."
@@ -661,6 +686,11 @@ msgstr "Не удалось скопировать изображение кар
 msgid "The map is in 2D."
 msgstr "Карта в режиме 2D."
 
+#. js-lingui-id: 20r_kl
+#: src/presentation/map/TrackVideoRecorderPage.tsx
+msgid "The map is not available."
+msgstr "Карта недоступна."
+
 #. js-lingui-id: IxTd0L
 #: src/presentation/map/MapWorkspace.tsx
 msgid "The map layer could not be changed. Try again."
@@ -671,6 +701,11 @@ msgstr "Не удалось сменить слой карты. Повторит
 #: src/presentation/map/SatelliteCompareMaps.tsx
 msgid "The map provider configuration is invalid. The basemap was not started. Check the deployment configuration or open developer diagnostics."
 msgstr "Конфигурация поставщика карты недействительна. Базовая карта не запущена. Проверьте конфигурацию развёртывания или откройте диагностику разработчика."
+
+#. js-lingui-id: e7YpAA
+#: src/presentation/map/TrackVideoRecorderPage.tsx
+msgid "The recording details did not arrive. Start the recording again from the map."
+msgstr "Данные для записи не пришли. Запустите запись снова с карты."
 
 #. js-lingui-id: O7OY3m
 #: src/presentation/map/MapCaptureControl.tsx
@@ -694,11 +729,13 @@ msgstr "Не удалось восстановить общий спутнико
 
 #. js-lingui-id: sthMCw
 #: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/TrackVideoRecorderPage.tsx
 msgid "The video could not be recorded."
 msgstr "Не удалось записать видео."
 
 #. js-lingui-id: UCdi11
 #: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/TrackVideoRecorderPage.tsx
 msgid "The video was downloaded."
 msgstr "Видео скачано."
 
@@ -709,6 +746,7 @@ msgstr "Этот браузер не может рассчитать тени: �
 
 #. js-lingui-id: WIzz3H
 #: src/presentation/map/MapCaptureControl.tsx
+#: src/presentation/map/TrackVideoRecorderPage.tsx
 msgid "This browser cannot encode H.264 video at {width} × {height} pixels."
 msgstr "Браузер не может кодировать видео H.264 размером {width} × {height} пикселей."
 

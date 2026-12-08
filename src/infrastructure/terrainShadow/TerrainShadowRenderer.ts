@@ -62,6 +62,11 @@ const maximumCachedMaskBytes = 1280 * 1024 * 1024;
  */
 const maximumUncompressedMasks = 32;
 /**
+ * Uncompressed `transient` masks (2 MiB each) of a recorded video: the tiles in view for
+ * its current minute and the next few its lookahead computes.
+ */
+const maximumTransientMasks = 48;
+/**
  * Cast-shadow visibility (per tile and minute) and sky view (per tile) textures kept on
  * the GPU, so new shade-pass lighting redraws only the shade pass of the tiles in view:
  * 48 × (266 KiB + 16 KiB) ≈ 13 MiB.
@@ -270,8 +275,19 @@ interface MaskComputation {
   waiters: number;
   /** `full` once any waiter asks for it; read when the mask is stored. */
   precision: ShadeMaskPrecision;
+  /** Whether the mask joins the shared cache: once any waiter's request asks for it. */
+  shared: boolean;
   /** Whether a waiter already reported the computation's metrics. */
   reported: boolean;
+}
+
+/**
+ * A `transient` mask and, once a recording's lookahead colored it, its tile for the first
+ * render with the same colors; null before that and once taken.
+ */
+interface TransientMask {
+  readonly mask: ShadeMask;
+  tile: { readonly bitmap: ImageBitmap; readonly colorizerKey: string } | null;
 }
 
 /** Decoded DEM tile; `texture === null` is a 404 tile treated as sea level 0 m. */
@@ -913,6 +929,8 @@ export class TerrainShadowRenderer {
   readonly #maskComputations = new Map<string, MaskComputation>();
   readonly #masks = new Map<string, CachedMask>();
   #cachedMaskBytes = 0;
+  /** `transient` masks by mask key, least recently used first; never compressed. */
+  readonly #transientMasks = new Map<string, TransientMask>();
   /** Keys of uncompressed `#masks` entries, oldest first. */
   readonly #uncompressedMasks = new Set<string>();
   #compressionScheduled = false;
@@ -942,6 +960,9 @@ export class TerrainShadowRenderer {
     request: TerrainShadowTileRequest,
     signal: AbortSignal,
   ): Promise<TerrainShadowTileResult> {
+    throwIfAborted(signal);
+    const lookedAhead = this.takeLookaheadTile(request);
+    if (lookedAhead !== null) return lookedAhead;
     this.#activeTiles += 1;
     try {
       return await this.colorize(
@@ -987,9 +1008,10 @@ export class TerrainShadowRenderer {
   }
 
   /**
-   * Computes and caches the shade mask of `request` without producing a bitmap. Day
-   * playback frames are stored at `playback` precision; a cached mask of either
+   * Computes and keeps the shade mask of `request` without producing a bitmap. Day
+   * playback frames are stored shared at `playback` precision; a cached mask of either
    * precision is reused as is, so playback frames are later shown without recomputing.
+   * A recorded video's lookahead keeps its masks `transient` for its next frames.
    */
   public async prefetch(
     request: TerrainShadowTileRequest,
@@ -998,7 +1020,8 @@ export class TerrainShadowRenderer {
     throwIfAborted(signal);
     if (this.#disposed) throw new Error('The terrain shadow renderer was disposed.');
     const night = isTerrainShadowNightTile(request, request.instantMs);
-    if (this.cachedMask(terrainShadowMaskKey(request, night)) !== undefined) {
+    const maskKey = terrainShadowMaskKey(request, night);
+    if (this.cachedMask(maskKey) !== undefined || this.#transientMasks.has(maskKey)) {
       // Prefetch only needs presence/metrics, not two expanded tile-sized float arrays.
       return this.metrics({
         computeMs: 0,
@@ -1010,16 +1033,54 @@ export class TerrainShadowRenderer {
     }
     this.#activeTiles += 1;
     try {
-      const { metrics, gpuStages } = await this.ensureMask(
-        request,
-        signal,
-        'playback',
-        false,
-      );
+      const result = await this.ensureMask(request, signal, 'playback', false);
+      if (request.maskCache === 'transient') {
+        // A recording's next frames: coloring now leaves their render only a handover.
+        const colored = await this.colorize(request, result);
+        this.keepLookaheadTile(maskKey, request, colored.bitmap);
+        return colored.metrics;
+      }
+      const { metrics, gpuStages } = result;
       return { ...metrics, stages: { ...metrics.stages, ...(await gpuStages) } };
     } finally {
       this.endActiveTile();
     }
+  }
+
+  /** Hands the lookahead tile to the first render of its mask with the same colors. */
+  private takeLookaheadTile(
+    request: TerrainShadowTileRequest,
+  ): TerrainShadowTileResult | null {
+    if (request.z < terrainShadowReliefMinZoom) return null;
+    const night = isTerrainShadowNightTile(request, request.instantMs);
+    const entry = this.#transientMasks.get(terrainShadowMaskKey(request, night));
+    if (entry?.tile?.colorizerKey !== shadeColorizerKey(request)) return null;
+    const { tile } = entry;
+    entry.tile = null;
+    return {
+      bitmap: tile.bitmap,
+      metrics: this.metrics({
+        computeMs: 0,
+        demFetchMs: 0,
+        cacheHit: true,
+        demTilesFetched: 0,
+        stages: {},
+      }),
+    };
+  }
+
+  private keepLookaheadTile(
+    maskKey: string,
+    request: TerrainShadowTileRequest,
+    bitmap: ImageBitmap,
+  ): void {
+    const entry = this.#transientMasks.get(maskKey);
+    // Evicted, or already colored by another lookahead: nothing would take this one.
+    if (entry?.tile !== null) {
+      bitmap.close();
+      return;
+    }
+    entry.tile = { bitmap, colorizerKey: shadeColorizerKey(request) };
   }
 
   private async colorize(
@@ -1142,7 +1203,13 @@ export class TerrainShadowRenderer {
     // night frame of a tile shares one cached mask.
     const maskKey = terrainShadowMaskKey(request, night);
     const cached = this.cachedMask(maskKey);
-    if (cached === undefined) return null;
+    if (cached === undefined) {
+      const transient = this.#transientMasks.get(maskKey);
+      if (transient === undefined) return null;
+      this.#transientMasks.delete(maskKey);
+      this.#transientMasks.set(maskKey, transient);
+      return { mask: transient.mask, metrics: hitMetrics(0), gpuStages: null };
+    }
     if ('mask' in cached)
       return { mask: cached.mask, metrics: hitMetrics(0), gpuStages: null };
     const startedAt = performance.now();
@@ -1181,7 +1248,7 @@ export class TerrainShadowRenderer {
         night,
         maskKey,
         controller.signal,
-        () => created.precision,
+        () => created,
         gated,
       ).finally(() => {
         if (this.#maskComputations.get(maskKey) === created) {
@@ -1195,12 +1262,14 @@ export class TerrainShadowRenderer {
         controller,
         waiters: 0,
         precision,
+        shared: request.maskCache === 'shared',
         reported: false,
       };
       this.#maskComputations.set(maskKey, created);
       computation = created;
     }
     if (precision === 'full') computation.precision = 'full';
+    if (request.maskCache === 'shared') computation.shared = true;
     computation.waiters += 1;
     try {
       const result = await untilAborted(computation.promise, signal);
@@ -1237,7 +1306,7 @@ export class TerrainShadowRenderer {
     night: boolean,
     maskKey: string,
     signal: AbortSignal,
-    precision: () => ShadeMaskPrecision,
+    stored: () => Pick<MaskComputation, 'shared' | 'precision'>,
     gated: boolean,
   ): Promise<ShadeMaskResult> {
     const gpu = this.ensureGpu();
@@ -1363,7 +1432,9 @@ export class TerrainShadowRenderer {
       // another precision, and the first stored mask of a key wins.
       throwIfAborted(signal);
       const storeStartedAt = performance.now();
-      this.storeMask(maskKey, job.mask, precision());
+      const storage = stored();
+      if (storage.shared) this.storeMask(maskKey, job.mask, storage.precision);
+      else this.storeTransientMask(maskKey, job.mask);
       const finishedAt = performance.now();
       return {
         mask: job.mask,
@@ -1412,6 +1483,8 @@ export class TerrainShadowRenderer {
     this.#inflightDem.clear();
     this.#demTiles.clear();
     this.#masks.clear();
+    for (const entry of this.#transientMasks.values()) entry.tile?.bitmap.close();
+    this.#transientMasks.clear();
     // Computations of the lost context fail on their own; later requests start afresh.
     this.#maskComputations.clear();
     this.#uncompressedMasks.clear();
@@ -1563,6 +1636,18 @@ export class TerrainShadowRenderer {
     }
   }
 
+  /** Keeps a `transient` mask, dropping the least recently used beyond the limit. */
+  private storeTransientMask(key: string, mask: ShadeMask): void {
+    this.#transientMasks.get(key)?.tile?.bitmap.close();
+    this.#transientMasks.delete(key);
+    this.#transientMasks.set(key, { mask, tile: null });
+    for (const [oldestKey, oldest] of this.#transientMasks) {
+      if (this.#transientMasks.size <= maximumTransientMasks) break;
+      oldest.tile?.bitmap.close();
+      this.#transientMasks.delete(oldestKey);
+    }
+  }
+
   /** Replaces an uncompressed mask by its DEFLATE form in place, keeping its LRU slot. */
   private compressMask(key: string): void {
     this.#uncompressedMasks.delete(key);
@@ -1641,6 +1726,10 @@ export class TerrainShadowRenderer {
     for (const colorizer of this.#shadeColorizers.values()) {
       colorizerBytes += colorizer.sources.byteLength;
     }
+    let lookaheadTiles = 0;
+    for (const entry of this.#transientMasks.values()) {
+      if (entry.tile !== null) lookaheadTiles += 1;
+    }
     return {
       ...tile,
       memoryBytes:
@@ -1649,8 +1738,11 @@ export class TerrainShadowRenderer {
         this.#visibilities.size * visibilityBytes +
         this.#skyViews.size * skyViewBytes +
         this.#cachedMaskBytes +
+        this.#transientMasks.size * shadeMaskBytes +
+        // A colored RGBA8 tile: four bytes per pixel, like a float.
+        lookaheadTiles * tileBytes +
         colorizerBytes,
-      cachedMasks: this.#masks.size,
+      cachedMasks: this.#masks.size + this.#transientMasks.size,
       cachedDemTiles: this.#demTiles.size,
     };
   }

@@ -342,29 +342,36 @@ describe('MapLibreTerrainShadowTileProvider', () => {
     provider.dispose();
   });
 
-  it('never drafts a full-quality playback tile, even outside the camera history', async () => {
-    const { provider, worker } = createProvider();
-    const url = provider
-      .createTileUrl(instantMs, true)
-      .replace('{z}', '12')
-      .replace('{x}', '2541')
-      .replace('{y}', '1514');
-    const tile = loadTile(url);
-    await vi.waitFor(() => {
-      expect(worker.requests).toHaveLength(1);
-    });
-    expect(worker.requests[0]?.method).toBe('terrain-shadow.render-tile');
-    worker.respond(0, { bitmap: new FakeImageBitmap(), metrics: renderedMetrics });
-    await tile;
-    expect(
-      provider.takeDraftTile(provider.createTileUrl(instantMs, true), {
-        z: 12,
-        x: 2541,
-        y: 1514,
-      }),
-    ).toBe(false);
-    provider.dispose();
-  });
+  it.each([
+    ['full', 'shared'],
+    ['recording', 'transient'],
+  ] as const)(
+    'never drafts a %s tile, even outside the camera history, and keeps its mask %s',
+    async (quality, maskCache) => {
+      const { provider, worker } = createProvider();
+      const url = provider
+        .createTileUrl(instantMs, quality)
+        .replace('{z}', '12')
+        .replace('{x}', '2541')
+        .replace('{y}', '1514');
+      const tile = loadTile(url);
+      await vi.waitFor(() => {
+        expect(worker.requests).toHaveLength(1);
+      });
+      expect(worker.requests[0]?.method).toBe('terrain-shadow.render-tile');
+      expect(worker.requests[0]?.payload).toMatchObject({ maskCache });
+      worker.respond(0, { bitmap: new FakeImageBitmap(), metrics: renderedMetrics });
+      await tile;
+      expect(
+        provider.takeDraftTile(provider.createTileUrl(instantMs, quality), {
+          z: 12,
+          x: 2541,
+          y: 1514,
+        }),
+      ).toBe(false);
+      provider.dispose();
+    },
+  );
 
   it.each([
     ['in', '11/1270/757', 12, 2541, 1514],

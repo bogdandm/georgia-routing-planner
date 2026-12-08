@@ -49,7 +49,7 @@ import type { OpenMeteoSpatialMetadata } from '@/infrastructure/weather/loadOpen
 import {
   googleStreetViewAttribution,
   googleStreetViewCoverageMaxZoom,
-} from '@/infrastructure/streetView/googleStreetView';
+} from '@/infrastructure/streetView/googleStreetViewCoverage';
 import { streetViewCoverageTileUrl } from '@/presentation/map/StreetViewCoverageProtocol';
 import type { TerrainComputeQueueState } from '@/infrastructure/elevation/TerrainComputeBackend';
 import type { SatelliteSearchViewport } from '@/domain/satellite/SatelliteSearchCriteria';

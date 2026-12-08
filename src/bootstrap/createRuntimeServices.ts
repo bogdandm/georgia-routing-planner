@@ -217,7 +217,7 @@ export function createRuntimeServices(): RuntimeServices {
           mapProviderConfiguration.value.policy.requestTimeoutMs,
         )
       : null;
-  const streetViewCoverageProtocol = new MapLibreStreetViewCoverageProtocol(httpClient);
+  const streetViewCoverageProtocol = new MapLibreStreetViewCoverageProtocol();
   const mapLayers =
     mapProviderConfiguration.status === 'valid' &&
     contourTiles !== null &&

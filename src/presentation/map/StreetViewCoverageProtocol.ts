@@ -1,24 +1,38 @@
-import type { KyInstance } from 'ky';
 import { addProtocol, removeProtocol, type AddProtocolAction } from 'maplibre-gl';
 
 import {
-  emphasizeGoogleStreetViewPhotospheres,
-  googleStreetViewCoverageTileUrl,
-} from '@/infrastructure/streetView/googleStreetView';
+  type WorkerRpcEndpoint,
+  WorkerRpcClient,
+} from '@/infrastructure/runtime/WorkerRpc';
+import { googleStreetViewCoverageRenderMethod } from '@/infrastructure/streetView/googleStreetViewCoverage';
 
 const protocolId = 'street-view-coverage';
 
 /** Raster tile template served by {@link MapLibreStreetViewCoverageProtocol}. */
 export const streetViewCoverageTileUrl = `${protocolId}://{z}/{x}/{y}`;
 
+function defaultWorkerFactory(): WorkerRpcEndpoint {
+  return new Worker(
+    new URL(
+      '../../infrastructure/streetView/googleStreetViewCoverage.worker.ts',
+      import.meta.url,
+    ),
+    { type: 'module', name: 'street-view-coverage' },
+  );
+}
+
 /**
- * Registers MapLibre's `street-view-coverage` protocol: it loads Google's coverage tile
- * and returns it with the photosphere dots emphasized.
+ * Registers MapLibre's `street-view-coverage` protocol. A worker, started with the
+ * first coverage tile, fetches Google's tile and returns it with the photosphere dots
+ * emphasized, so the pixel work never blocks the map.
  */
 export class MapLibreStreetViewCoverageProtocol {
+  #rpc: WorkerRpcClient | null = null;
   #disposed = false;
 
-  public constructor(private readonly http: KyInstance) {
+  public constructor(
+    private readonly workerFactory: () => WorkerRpcEndpoint = defaultWorkerFactory,
+  ) {
     addProtocol(protocolId, this.loadTile);
   }
 
@@ -26,34 +40,23 @@ export class MapLibreStreetViewCoverageProtocol {
     if (this.#disposed) return;
     this.#disposed = true;
     removeProtocol(protocolId);
+    this.#rpc?.dispose();
+    this.#rpc = null;
   }
 
   private readonly loadTile: AddProtocolAction = async ({ url }, abortController) => {
     const address = /^street-view-coverage:\/\/(\d+)\/(\d+)\/(\d+)$/u.exec(url);
     if (address === null) throw new Error('Invalid Street View coverage tile address.');
-    const [, z = '', x = '', y = ''] = address;
-    const tile = await this.http
-      .get(
-        googleStreetViewCoverageTileUrl
-          .replace('{z}', z)
-          .replace('{x}', x)
-          .replace('{y}', y),
-        { signal: abortController.signal },
-      )
-      .blob();
-    const bitmap = await createImageBitmap(tile);
-    try {
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (context === null)
-        throw new Error('Street View coverage canvas is unavailable.');
-      context.drawImage(bitmap, 0, 0);
-      const image = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      emphasizeGoogleStreetViewPhotospheres(image.data, image.width, image.height);
-      // MapLibre takes a returned ImageBitmap as the tile image without re-decoding.
-      return { data: await createImageBitmap(image) };
-    } finally {
-      bitmap.close();
+    this.#rpc ??= new WorkerRpcClient(this.workerFactory());
+    const bitmap = await this.#rpc.request<unknown>(
+      googleStreetViewCoverageRenderMethod,
+      { z: Number(address[1]), x: Number(address[2]), y: Number(address[3]) },
+      abortController.signal,
+    );
+    if (typeof ImageBitmap === 'undefined' || !(bitmap instanceof ImageBitmap)) {
+      throw new Error('The Street View coverage worker returned no tile image.');
     }
+    // MapLibre takes a returned ImageBitmap as the tile image without re-decoding.
+    return { data: bitmap };
   };
 }

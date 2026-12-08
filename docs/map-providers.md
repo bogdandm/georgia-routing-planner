@@ -428,9 +428,10 @@ must not claim Google Maps Platform compliance. Evidence below was observed on
 | Viewer           | `https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1s<typedId>!2m2!1d<lat>!2d<lng>!3f<heading>!4f<pitch>!5f0.78`                            | No `X-Frame-Options`; renders car panoramas and photospheres. `typedId` is the base64url protobuf `{1: frameType, 2: panoId}`; a bare photosphere id renders black.                                                                                                                                                                                |
 
 Coverage tiles load only while the mode is on and credit `© Google`. MapLibre reads them
-through the `street-view-coverage://` protocol, which recognizes photosphere dots by
-their translucent teal ring and pale fill (street lines are opaque near street level and
-translucent bands of another color when zoomed out) and repaints them as solid discs. If
+through the `street-view-coverage://` protocol: a worker, started with the first tile,
+fetches each tile without diagnostics logging, recognizes photosphere dots by their
+translucent teal ring and pale fill (street lines are opaque from Google zoom 14 and
+translucent bands of another color below it), and repaints them as solid discs. If
 Google changes those colors, the dots stay as Google draws them. A coordinate reaches
 Google only after a primary map click in the mode: the lookup searches 250 m around it
 with a 10 s timeout and no retry, and sends no cookies. The embed loads in a

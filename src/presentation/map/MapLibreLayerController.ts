@@ -3276,7 +3276,8 @@ export class MapLibreLayerController {
   public createTrackVideoMapContent(): TrackVideoMapContent {
     const { openStreetMapOpacity, importedTrackOpacity } = mapLayerStore.getState();
     const visibility = this.visibilityWithoutWeatherMap();
-    const scene = this.#appliedScene;
+    // A scene still loading is the one the main map is about to show.
+    const scene = this.#stagingScene ?? this.#appliedScene;
     return {
       visibility,
       openStreetMapOpacity,

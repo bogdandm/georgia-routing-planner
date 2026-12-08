@@ -2612,10 +2612,11 @@ describe('MapLibreLayerController', () => {
     });
   });
 
-  it('hands a visible Sentinel scene to a track video window and keeps a hidden one hidden', async () => {
+  it('hands a visible Sentinel scene to a track video window, even one still loading, and keeps a hidden one hidden', async () => {
     const controller = createTestServices().mapLayers;
     if (controller === null) return;
-    controller.attach(new FakeLayerMap() as unknown as MapLibreMap);
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
     const applied = scene('video-scene');
     await controller.applyScene(applied, new AbortController().signal);
 
@@ -2625,6 +2626,19 @@ describe('MapLibreLayerController', () => {
     });
     controller.setLayerVisibility('satellite-imagery', false);
     expect(controller.createTrackVideoMapContent().sentinel).toBeNull();
+
+    map.sourceLoaded = false;
+    const loading = scene('loading-scene');
+    const stop = new AbortController();
+    const application = controller.applyScene(loading, stop.signal);
+    await vi.waitFor(() => {
+      expect(controller.createTrackVideoMapContent().sentinel).toEqual({
+        kind: 'scene',
+        scene: loading,
+      });
+    });
+    stop.abort();
+    await application;
   });
 
   it('applies the main map mosaic in a track video window', async () => {

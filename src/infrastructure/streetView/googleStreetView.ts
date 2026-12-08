@@ -51,16 +51,26 @@ const panoramaSchema = z.tuple(
   z.unknown(),
 );
 
+/** A panorama found by {@link findGoogleStreetViewPanorama}. */
+export interface StreetViewPanorama {
+  /** Keyless embed URL that opens the panorama looking along `heading`. */
+  readonly embedUrl: string;
+  readonly longitude: number;
+  readonly latitude: number;
+  /** Initial view direction in degrees clockwise from north. */
+  readonly heading: number;
+}
+
 /**
- * Finds the nearest panorama within {@link streetViewSearchRadiusMeters} and returns
- * its keyless embed URL, or null when Google has no imagery in range. Sends no Google
- * cookies; rejects on transport failure, a failed search status, or a changed shape.
+ * Finds the nearest panorama within {@link streetViewSearchRadiusMeters}, or null when
+ * Google has no imagery in range. Sends no Google cookies; rejects on transport failure,
+ * a failed search status, or a changed shape.
  */
-export async function findGoogleStreetViewEmbedUrl(
+export async function findGoogleStreetViewPanorama(
   http: KyInstance,
   coordinate: { readonly longitude: number; readonly latitude: number },
   signal: AbortSignal,
-): Promise<string | null> {
+): Promise<StreetViewPanorama | null> {
   const requestBody = [
     ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
     [
@@ -111,7 +121,12 @@ export async function findGoogleStreetViewEmbedUrl(
     orientation === null || orientation === undefined
       ? 0
       : Math.round((orientation[1] - 90) * 10) / 10;
-  return `https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1s${typedPanoramaId(frameType, panoId)}!2m2!1d${String(latitude)}!2d${String(longitude)}!3f${String(heading)}!4f${String(pitch)}!5f0.78`;
+  return {
+    embedUrl: `https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1s${typedPanoramaId(frameType, panoId)}!2m2!1d${String(latitude)}!2d${String(longitude)}!3f${String(heading)}!4f${String(pitch)}!5f0.78`,
+    longitude,
+    latitude,
+    heading,
+  };
 }
 
 /**

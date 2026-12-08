@@ -1117,13 +1117,16 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   click looks up the nearest panorama within 250 m and opens Google's embedded viewer in
   a modal without a title bar, inset 6 px from the viewport edges like the floating
   sidebar and full screen on smartphones. A close button floats over the panorama beside
-  the viewer's full-screen button; closing keeps the mode on. When no panorama is in
-  range or the lookup fails, a short notice says so. Street View and the ruler are
-  mutually exclusive, so turning one on ends the other. Like the ruler, it takes clicks
-  from route planning and an enabled weather map, while marker placement and a one-shot
-  weather pick keep precedence. Escape closes an open panorama until focus moves into
-  Google's viewer, whose keys the page cannot see; the close button always works. With
-  no panorama open, Escape ends the mode.
+  the viewer's full-screen button; closing keeps the mode on. A north-up mini map of the
+  basemap in the panorama's bottom-left corner marks the panorama with a teal dot and a
+  60° cone in the direction it opened, captioned **Initial view direction**: Google's
+  viewer reports neither later turns nor moves to other panoramas, so the mini map stays
+  on the opening view. When no panorama is in range or the lookup fails, a short notice
+  says so. Street View and the ruler are mutually exclusive, so turning one on ends the
+  other. Like the ruler, it takes clicks from route planning and an enabled weather map,
+  while marker placement and a one-shot weather pick keep precedence. Escape closes an
+  open panorama until focus moves into Google's viewer, whose keys the page cannot see;
+  the close button always works. With no panorama open, Escape ends the mode.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

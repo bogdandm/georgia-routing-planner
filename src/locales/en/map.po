@@ -321,6 +321,11 @@ msgstr "Hide track grade legend"
 msgid "Include in link"
 msgstr "Include in link"
 
+#. js-lingui-id: gOxNoW
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Initial view direction"
+msgstr "Initial view direction"
+
 #. js-lingui-id: Piihu0
 #: src/presentation/map/MapCaptureControl.tsx
 msgid "Instagram Stories"

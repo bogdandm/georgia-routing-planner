@@ -12,6 +12,7 @@ import {
 } from '@/domain/tracks/elevationProfile';
 import type { SatelliteScene } from '@/domain/satellite/SatelliteScene';
 import { SAVED_MARKER_SCHEMA_VERSION } from '@/domain/markers/savedMarker';
+import type { StreetViewPanorama } from '@/infrastructure/streetView/googleStreetView';
 import { activateAppLocale } from '@/presentation/localization/appI18n';
 import {
   placeTrackPathPoint,
@@ -2242,16 +2243,24 @@ describe('MapWorkspace', () => {
   it('opens the nearest Street View panorama per click until the ruler takes over', async () => {
     const user = userEvent.setup();
     const facade = new FakeMapFacade();
-    const embedUrl =
-      'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78';
-    const findStreetViewEmbedUrl = vi
+    const panorama: StreetViewPanorama = {
+      embedUrl:
+        'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78',
+      longitude: 44.6433129,
+      latitude: 42.6575746,
+      heading: 197.6,
+    };
+    const findStreetViewPanorama = vi
       .fn<
-        (coordinate: { longitude: number; latitude: number }) => Promise<string | null>
+        (coordinate: {
+          longitude: number;
+          latitude: number;
+        }) => Promise<StreetViewPanorama | null>
       >()
-      .mockResolvedValueOnce(embedUrl)
-      .mockResolvedValueOnce(embedUrl)
+      .mockResolvedValueOnce(panorama)
+      .mockResolvedValueOnce(panorama)
       .mockResolvedValueOnce(null);
-    const services = createTestServices({ findStreetViewEmbedUrl });
+    const services = createTestServices({ findStreetViewPanorama });
     const mapLayers = services.mapLayers;
     if (mapLayers === null) throw new Error('Expected map layer services.');
     const setCoverageVisible = vi.spyOn(mapLayers, 'setStreetViewCoverageVisible');
@@ -2275,14 +2284,20 @@ describe('MapWorkspace', () => {
     act(() => {
       facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });
     });
-    expect(findStreetViewEmbedUrl).toHaveBeenCalledWith(
+    expect(findStreetViewPanorama).toHaveBeenCalledWith(
       { longitude: 44.643, latitude: 42.657 },
       expect.any(AbortSignal),
     );
     const dialog = await screen.findByRole('dialog', { name: 'Street View' });
     expect(within(dialog).getByTitle('Google Street View panorama')).toHaveAttribute(
       'src',
-      embedUrl,
+      panorama.embedUrl,
+    );
+    // The mini map marks the panorama and the direction it opened in.
+    expect(within(dialog).getByText('Initial view direction')).toBeVisible();
+    expect(within(dialog).getByTestId('weather-map-marker')).toHaveAttribute(
+      'data-latitude',
+      String(panorama.latitude),
     );
 
     // The open panorama takes Escape itself; the mode stays on.
@@ -2330,10 +2345,14 @@ describe('MapWorkspace', () => {
   it('shows only the latest Street View lookup and ends the mode on Escape', async () => {
     const user = userEvent.setup();
     const facade = new FakeMapFacade();
-    let resolveFirstLookup: (embedUrl: string | null) => void = () => undefined;
-    const findStreetViewEmbedUrl = vi
+    let resolveFirstLookup: (panorama: StreetViewPanorama | null) => void = () =>
+      undefined;
+    const findStreetViewPanorama = vi
       .fn<
-        (coordinate: { longitude: number; latitude: number }) => Promise<string | null>
+        (coordinate: {
+          longitude: number;
+          latitude: number;
+        }) => Promise<StreetViewPanorama | null>
       >()
       .mockReturnValueOnce(
         new Promise((resolve) => {
@@ -2343,7 +2362,7 @@ describe('MapWorkspace', () => {
       .mockRejectedValueOnce(new Error('Synthetic lookup failure.'));
     renderWithI18n(
       <RuntimeServicesProvider
-        services={createTestServices({ findStreetViewEmbedUrl })}
+        services={createTestServices({ findStreetViewPanorama })}
       >
         <MapWorkspace facade={facade} mapCanvas={<div>Street View map</div>} />
       </RuntimeServicesProvider>,
@@ -2363,7 +2382,12 @@ describe('MapWorkspace', () => {
     ).toBeVisible();
     // The superseded first lookup answers late and must not open its panorama.
     await act(async () => {
-      resolveFirstLookup('https://www.google.com/maps/embed?pb=stale');
+      resolveFirstLookup({
+        embedUrl: 'https://www.google.com/maps/embed?pb=stale',
+        longitude: 44.6,
+        latitude: 42.6,
+        heading: 0,
+      });
       await Promise.resolve();
     });
     expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();

@@ -43,7 +43,10 @@ import { useStore } from 'zustand';
 import lookupTimeZone from '@photostructure/tz-lookup';
 
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
-import { streetViewSearchRadiusMeters } from '@/infrastructure/streetView/googleStreetView';
+import {
+  streetViewSearchRadiusMeters,
+  type StreetViewPanorama,
+} from '@/infrastructure/streetView/googleStreetView';
 import {
   defaultMapSharePreferences,
   type MapSharePreferences,
@@ -396,7 +399,7 @@ export function MapWorkspace({
     database,
     logger,
     elevationProvider,
-    findStreetViewEmbedUrl,
+    findStreetViewPanorama,
     mapCameraRepository,
     mapDiagnostics,
     mapLayers,
@@ -450,7 +453,7 @@ export function MapWorkspace({
   const [streetViewActive, setStreetViewActive] = useState(false);
   // Kept after closing until the dialog's exit transition ends.
   const [streetViewDialog, setStreetViewDialog] = useState<{
-    readonly embedUrl: string;
+    readonly panorama: StreetViewPanorama;
     readonly open: boolean;
   } | null>(null);
   const [streetViewNotice, setStreetViewNotice] = useState<
@@ -1153,14 +1156,14 @@ export function MapWorkspace({
       streetViewLookup.current?.abort();
       const controller = new AbortController();
       streetViewLookup.current = controller;
-      findStreetViewEmbedUrl(coordinate, controller.signal).then(
-        (embedUrl) => {
+      findStreetViewPanorama(coordinate, controller.signal).then(
+        (panorama) => {
           if (controller.signal.aborted) return;
-          if (embedUrl === null) {
+          if (panorama === null) {
             // eslint-disable-next-line lingui/no-unlocalized-strings -- Notice code.
             setStreetViewNotice('not-found');
           } else {
-            setStreetViewDialog({ embedUrl, open: true });
+            setStreetViewDialog({ panorama, open: true });
           }
         },
         () => {
@@ -1174,7 +1177,7 @@ export function MapWorkspace({
       streetViewLookup.current?.abort();
       streetViewLookup.current = null;
     };
-  }, [facade, findStreetViewEmbedUrl, streetViewActive]);
+  }, [facade, findStreetViewPanorama, streetViewActive]);
 
   useEffect(() => {
     facade.setPlanningPreview(planningPreview);
@@ -2699,7 +2702,9 @@ export function MapWorkspace({
         open={layerChangeFailed}
       />
       <StreetViewDialog
-        embedUrl={streetViewDialog?.embedUrl ?? null}
+        panorama={streetViewDialog?.panorama ?? null}
+        mapStyle={mapProviderConfiguration.status === 'valid' ? mapStyle : null}
+        mapLocale={mapLibreLocale}
         open={streetViewDialog?.open ?? false}
         fullScreen={smartphoneViewport}
         onClose={() => {

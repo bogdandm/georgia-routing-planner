@@ -321,6 +321,11 @@ msgstr "Скрыть легенду уклона трека"
 msgid "Include in link"
 msgstr "Добавить в ссылку"
 
+#. js-lingui-id: gOxNoW
+#: src/presentation/map/StreetViewDialog.tsx
+msgid "Initial view direction"
+msgstr "Направление при открытии"
+
 #. js-lingui-id: Piihu0
 #: src/presentation/map/MapCaptureControl.tsx
 msgid "Instagram Stories"

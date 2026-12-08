@@ -441,7 +441,9 @@ only after a primary map click in the mode: the lookup searches 250 m around it 
 10 s timeout and no retry, and sends no cookies. The embed loads in a credentialless
 iframe, so it gets no Google cookies either; Google's embed sends no
 `Cross-Origin-Resource-Policy` header, and the cross-origin isolated development and
-preview servers block it in an ordinary iframe.
+preview servers block it in an ordinary iframe. The embed posted no messages to the page
+on load or while the view was turned, and a cross-origin frame's address cannot be read,
+so the application knows only the position and heading the search returned.
 
 ## Rejected defaults
 

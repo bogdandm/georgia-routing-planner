@@ -1,7 +1,7 @@
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { findGoogleStreetViewEmbedUrl } from '@/infrastructure/streetView/googleStreetView';
+import { findGoogleStreetViewPanorama } from '@/infrastructure/streetView/googleStreetView';
 import { createTestServices } from '@test/helpers/createTestServices';
 import { mswServer } from '@test/setup/mswServer';
 
@@ -26,15 +26,15 @@ function answerSearch(response: JsonBodyType): {
   return captured;
 }
 
-function findEmbedUrl(coordinate: { longitude: number; latitude: number }) {
-  return findGoogleStreetViewEmbedUrl(
+function findPanorama(coordinate: { longitude: number; latitude: number }) {
+  return findGoogleStreetViewPanorama(
     createTestServices().httpClient,
     coordinate,
     new AbortController().signal,
   );
 }
 
-describe('findGoogleStreetViewEmbedUrl', () => {
+describe('findGoogleStreetViewPanorama', () => {
   it('opens a photosphere at its own position, looking at the horizon', async () => {
     const request = answerSearch([
       [0],
@@ -48,9 +48,15 @@ describe('findGoogleStreetViewEmbedUrl', () => {
       ],
     ]);
 
-    await expect(findEmbedUrl({ longitude: 44.745, latitude: 42.578 })).resolves.toBe(
-      'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAoSF0NJSE0wb2dLRUlDQWdJRDR3TGJsd2dF!2m2!1d42.5784732!2d44.7446667!3f93.4!4f90!5f0.78',
-    );
+    await expect(
+      findPanorama({ longitude: 44.745, latitude: 42.578 }),
+    ).resolves.toEqual({
+      embedUrl:
+        'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAoSF0NJSE0wb2dLRUlDQWdJRDR3TGJsd2dF!2m2!1d42.5784732!2d44.7446667!3f93.4!4f90!5f0.78',
+      longitude: 44.7446667,
+      latitude: 42.5784732,
+      heading: 93.4,
+    });
     expect(request.contentType).toBe('application/json+protobuf');
     expect((request.body as unknown[])[1]).toEqual([[null, null, 42.578, 44.745], 250]);
   });
@@ -77,15 +83,21 @@ describe('findGoogleStreetViewEmbedUrl', () => {
       ],
     ]);
 
-    await expect(findEmbedUrl({ longitude: 44.643, latitude: 42.657 })).resolves.toBe(
-      'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78',
-    );
+    await expect(
+      findPanorama({ longitude: 44.643, latitude: 42.657 }),
+    ).resolves.toEqual({
+      embedUrl:
+        'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78',
+      longitude: 44.6433129,
+      latitude: 42.6575746,
+      heading: 197.6,
+    });
   });
 
   it('resolves to null when no panorama is within the search radius', async () => {
     answerSearch([[5, 'generic', 'Search returned no images.']]);
 
-    await expect(findEmbedUrl({ longitude: 44.5, latitude: 42.5 })).resolves.toBeNull();
+    await expect(findPanorama({ longitude: 44.5, latitude: 42.5 })).resolves.toBeNull();
   });
 
   it('rejects a panorama whose id does not match the expected shape', async () => {
@@ -101,6 +113,6 @@ describe('findGoogleStreetViewEmbedUrl', () => {
       ],
     ]);
 
-    await expect(findEmbedUrl({ longitude: 44.6, latitude: 42.6 })).rejects.toThrow();
+    await expect(findPanorama({ longitude: 44.6, latitude: 42.6 })).rejects.toThrow();
   });
 });

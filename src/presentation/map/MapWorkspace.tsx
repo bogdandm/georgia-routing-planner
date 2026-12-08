@@ -44,6 +44,10 @@ import lookupTimeZone from '@photostructure/tz-lookup';
 
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import {
+  streetViewSearchRadiusMeters,
+  type StreetViewPanorama,
+} from '@/infrastructure/streetView/googleStreetView';
+import {
   defaultMapSharePreferences,
   type MapSharePreferences,
 } from '@/application/map/MapSharePreferences';
@@ -67,6 +71,7 @@ import {
   MapViewControlsControl,
   type TerrainControlState,
 } from '@/presentation/map/MapViewControls';
+import { StreetViewDialog } from '@/presentation/map/StreetViewDialog';
 import type { SunShadowControlProps } from '@/presentation/map/SunShadowControl';
 import type { MapCaptureControlProps } from '@/presentation/map/MapCaptureControl';
 import { downloadFile } from '@/presentation/downloadFile';
@@ -394,6 +399,7 @@ export function MapWorkspace({
     database,
     logger,
     elevationProvider,
+    findStreetViewPanorama,
     mapCameraRepository,
     mapDiagnostics,
     mapLayers,
@@ -443,6 +449,17 @@ export function MapWorkspace({
     readonly TrackCoordinate[] | null
   >(null);
   const measurementActive = measurementPoints !== null;
+  // Session-only: shows Google coverage and turns primary clicks into panorama lookups.
+  const [streetViewActive, setStreetViewActive] = useState(false);
+  // Kept after closing until the dialog's exit transition ends.
+  const [streetViewDialog, setStreetViewDialog] = useState<{
+    readonly panorama: StreetViewPanorama;
+    readonly open: boolean;
+  } | null>(null);
+  const [streetViewNotice, setStreetViewNotice] = useState<
+    'not-found' | 'failed' | null
+  >(null);
+  const streetViewLookup = useRef<AbortController | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     readonly mouseX: number;
     readonly mouseY: number;
@@ -561,9 +578,11 @@ export function MapWorkspace({
     editablePath !== null &&
     (editablePath.movingAnchorId !== null || editablePath.insertion !== null);
   const trackEditingActive = editablePath !== null && !routePlanningActive;
-  // An enabled weather map yields clicks to the ruler; a one-shot weather pick does not.
+  // An enabled weather map yields clicks to the ruler and Street View; a one-shot weather
+  // pick does not.
   const weatherOwnsMapClicks =
-    weatherPointSelectionActive || (weatherMap.enabled && !measurementActive);
+    weatherPointSelectionActive ||
+    (weatherMap.enabled && !measurementActive && !streetViewActive);
   const placePathPoint = tracksWorkspace?.placePathPoint;
   const selectPathPointNear = tracksWorkspace?.selectPathPointNear;
   const hoverPathPointNear = tracksWorkspace?.hoverPathPointNear;
@@ -961,11 +980,13 @@ export function MapWorkspace({
           ? 'weather-point-selection'
           : measurementActive
             ? 'measurement'
-            : routePlanningActive
-              ? 'route-planning'
-              : trackEditingActive
-                ? 'track-editing'
-                : 'default';
+            : streetViewActive
+              ? 'street-view'
+              : routePlanningActive
+                ? 'route-planning'
+                : trackEditingActive
+                  ? 'track-editing'
+                  : 'default';
     facade.setInteractionMode(mode);
     if (mode !== 'default' && mode !== 'marker-placement') {
       facade.closePointInspection();
@@ -978,6 +999,7 @@ export function MapWorkspace({
     markerPlacement,
     measurementActive,
     routePlanningActive,
+    streetViewActive,
     trackEditingActive,
     weatherOwnsMapClicks,
   ]);
@@ -1120,6 +1142,44 @@ export function MapWorkspace({
   }, [mapLayers, measurementPoints]);
 
   useEffect(() => {
+    if (mapLayers === null || !streetViewActive) return undefined;
+    mapLayers.setStreetViewCoverageVisible(true);
+    return () => {
+      mapLayers.setStreetViewCoverageVisible(false);
+    };
+  }, [mapLayers, streetViewActive]);
+
+  useEffect(() => {
+    if (!streetViewActive) return undefined;
+    const unsubscribe = facade.subscribeStreetViewClicks((coordinate) => {
+      // A newer click supersedes a lookup that has not answered yet.
+      streetViewLookup.current?.abort();
+      const controller = new AbortController();
+      streetViewLookup.current = controller;
+      findStreetViewPanorama(coordinate, controller.signal).then(
+        (panorama) => {
+          if (controller.signal.aborted) return;
+          if (panorama === null) {
+            // eslint-disable-next-line lingui/no-unlocalized-strings -- Notice code.
+            setStreetViewNotice('not-found');
+          } else {
+            setStreetViewDialog({ panorama, open: true });
+          }
+        },
+        () => {
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- Notice code.
+          if (!controller.signal.aborted) setStreetViewNotice('failed');
+        },
+      );
+    });
+    return () => {
+      unsubscribe();
+      streetViewLookup.current?.abort();
+      streetViewLookup.current = null;
+    };
+  }, [facade, findStreetViewPanorama, streetViewActive]);
+
+  useEffect(() => {
     facade.setPlanningPreview(planningPreview);
     return () => {
       facade.setPlanningPreview(null);
@@ -1133,11 +1193,14 @@ export function MapWorkspace({
     };
   }, []);
 
+  // An open Street View dialog closes on Escape itself; the mode ends on the next one.
+  const streetViewEndsOnEscape = streetViewActive && streetViewDialog === null;
   useEffect(() => {
     if (
       markerPlacement === null &&
       !weatherPointSelectionActive &&
-      !measurementActive
+      !measurementActive &&
+      !streetViewEndsOnEscape
     ) {
       return;
     }
@@ -1147,15 +1210,22 @@ export function MapWorkspace({
       if (markerPlacement !== null || weatherPointSelectionActive) {
         cancelMarkerPlacement();
         cancelWeatherPointSelection();
-      } else {
+      } else if (measurementActive) {
         setMeasurementPoints(null);
+      } else {
+        setStreetViewActive(false);
       }
     };
     window.addEventListener('keydown', cancelOnEscape);
     return () => {
       window.removeEventListener('keydown', cancelOnEscape);
     };
-  }, [markerPlacement, measurementActive, weatherPointSelectionActive]);
+  }, [
+    markerPlacement,
+    measurementActive,
+    streetViewEndsOnEscape,
+    weatherPointSelectionActive,
+  ]);
   const mapStyle = useMemo(() => {
     if (mapProviderConfiguration.status !== 'valid') return unavailableMapStyle;
     return createHikingMapStyle(mapProviderConfiguration.value);
@@ -1908,8 +1978,14 @@ export function MapWorkspace({
     mapViewport,
     smartphoneViewport,
   ]);
+  // The ruler and Street View both own primary clicks, so turning one on ends the other.
   const handleMeasurementActiveChange = useCallback((active: boolean) => {
+    if (active) setStreetViewActive(false);
     setMeasurementPoints(active ? [] : null);
+  }, []);
+  const handleStreetViewActiveChange = useCallback((active: boolean) => {
+    if (active) setMeasurementPoints(null);
+    setStreetViewActive(active);
   }, []);
   // The time keys show the sun panel without focus until shortly after their release.
   const [sunShadowPeek, setSunShadowPeek] = useState(false);
@@ -2273,6 +2349,8 @@ export function MapWorkspace({
               weatherMapEnabled={weatherMap.enabled}
               measurementActive={measurementActive}
               onMeasurementActiveChange={handleMeasurementActiveChange}
+              streetViewActive={streetViewActive}
+              onStreetViewActiveChange={handleStreetViewActiveChange}
               sunShadow={sunShadowControl}
               mapCapture={mapCapture}
             />
@@ -2427,6 +2505,8 @@ export function MapWorkspace({
           weatherMapEnabled={weatherMap.enabled}
           measurementActive={measurementActive}
           onMeasurementActiveChange={handleMeasurementActiveChange}
+          streetViewActive={streetViewActive}
+          onStreetViewActiveChange={handleStreetViewActiveChange}
           sunShadow={sunShadowControl}
           mapCapture={mapCapture}
         />
@@ -2620,6 +2700,35 @@ export function MapWorkspace({
           setLayerChangeFailed(false);
         }}
         open={layerChangeFailed}
+      />
+      <StreetViewDialog
+        panorama={streetViewDialog?.panorama ?? null}
+        mapStyle={mapProviderConfiguration.status === 'valid' ? mapStyle : null}
+        mapLocale={mapLibreLocale}
+        open={streetViewDialog?.open ?? false}
+        fullScreen={smartphoneViewport}
+        onClose={() => {
+          setStreetViewDialog((current) =>
+            current === null ? null : { ...current, open: false },
+          );
+        }}
+        onExited={() => {
+          setStreetViewDialog(null);
+        }}
+      />
+      <Snackbar
+        autoHideDuration={4_000}
+        message={
+          streetViewNotice === 'not-found'
+            ? t`No Street View panorama within ${streetViewSearchRadiusMeters} m of this point.`
+            : streetViewNotice === 'failed'
+              ? t`Street View could not be loaded. Try again.`
+              : null
+        }
+        onClose={() => {
+          setStreetViewNotice(null);
+        }}
+        open={streetViewNotice !== null}
       />
     </Box>
   );

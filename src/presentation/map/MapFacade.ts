@@ -24,7 +24,8 @@ import type { TrackPathProjection } from '@/presentation/tracks/trackPathEditor'
 /**
  * `track-editing` keeps the normal cursor, never opens point inspection, and publishes
  * primary clicks and pointer hover through `subscribeTrackPointClicks` and
- * `subscribeTrackPointHover` instead of planning clicks.
+ * `subscribeTrackPointHover` instead of planning clicks. `street-view` publishes primary
+ * clicks through `subscribeStreetViewClicks` and never opens point inspection.
  */
 export type MapInteractionMode =
   | 'default'
@@ -32,7 +33,8 @@ export type MapInteractionMode =
   | 'route-planning'
   | 'measurement'
   | 'track-editing'
-  | 'weather-point-selection';
+  | 'weather-point-selection'
+  | 'street-view';
 
 /** Pointer position over the map while editing track points. */
 export interface TrackPointPointer {
@@ -84,6 +86,8 @@ export interface MapFacade {
   subscribeViewportMovement(listener: (event: MapViewportMovement) => void): () => void;
   /** Primary clicks while route planning or measuring; other modes never publish them. */
   subscribePlanningClicks(listener: (coordinate: MapCoordinate) => void): () => void;
+  /** Primary clicks in Street View mode; other modes never publish them. */
+  subscribeStreetViewClicks(listener: (coordinate: MapCoordinate) => void): () => void;
   /** Primary clicks while editing track points; other modes never publish them. */
   subscribeTrackPointClicks(listener: (click: TrackPointClick) => void): () => void;
   /** Primary clicks on a border-zone entry triangle, in every mode that handles clicks. */

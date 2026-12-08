@@ -59,6 +59,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={() => 'map'}
@@ -93,6 +95,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={() => 'map'}
@@ -126,6 +130,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onTerrainModeChange={vi.fn()}
@@ -198,6 +204,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={onLayerPresetChange}
@@ -232,6 +240,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={() => 'navigated'}
@@ -268,6 +278,8 @@ describe('MapViewControls', () => {
           onOpenComparison={null}
           measurementActive={false}
           onMeasurementActiveChange={vi.fn()}
+          streetViewActive={false}
+          onStreetViewActiveChange={vi.fn()}
           mapCapture={null}
           sunShadow={null}
           onLayerPresetChange={() => 'map'}
@@ -306,6 +318,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={() => 'map'}
@@ -344,6 +358,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={null}
         onLayerPresetChange={() => 'map'}
@@ -384,6 +400,8 @@ describe('MapViewControls', () => {
         onOpenComparison={null}
         measurementActive={false}
         onMeasurementActiveChange={vi.fn()}
+        streetViewActive={false}
+        onStreetViewActiveChange={vi.fn()}
         mapCapture={null}
         sunShadow={{
           enabled: false,
@@ -414,6 +432,7 @@ describe('MapViewControls', () => {
       'Choose map layer preset',
       'Sun shadows',
       'Measure distance',
+      'Street View',
     ]);
 
     unmount();

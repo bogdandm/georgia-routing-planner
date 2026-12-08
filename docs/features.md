@@ -56,7 +56,7 @@ contextual sidebar while the rail stays interactive. At 1900 CSS pixels and abov
 rail, sidebar, and detail pane form one floating surface above the full-viewport map.
 Changing sections or opening a pane never changes the map viewport. One right-side
 control column holds zoom, compass, geolocation, the 2D/3D selector, the quick map-layer
-chooser, the image comparison shortcut (desktop), and the ruler.
+chooser, the image comparison shortcut (desktop), the ruler, and Street View.
 
 Navigation collapses to the clickable Trail Planner logo, which keeps the same size and
 position in both states. With an active track, the collapsed state also shows the
@@ -686,7 +686,9 @@ Layers groups controls under source headings: Weather, Local GPX, Satellites, th
 terrain provider, and **OpenStreetMap via OpenFreeMap + OSM Shortbread**. Every map data
 source must appear under its provider heading, with an explicit control for each
 user-visible feature family outside the base canvas. Logical IDs map to allowlisted
-MapLibre layer IDs; native IDs never reach the UI.
+MapLibre layer IDs; native IDs never reach the UI. Google Street View coverage is the
+exception: it belongs to the Street View mode in the map controls and has no Layers
+control.
 
 - **Weather:** turning the weather map on routes to the Weather tab; turning it off and
   its opacity work here.
@@ -1097,17 +1099,34 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   recording window neither signs in nor syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
-- **Ruler:** the last button of that group toggles a session-only measurement; pressing
-  it again ends and discards the measurement. While it is on, primary map clicks add
-  numbered blue points joined by straight lines; it takes clicks from route planning and
-  an enabled weather map, while marker placement and a one-shot weather pick keep
-  precedence. There is no separate panel: a dashed line follows the cursor from the last
-  point, and a large label below the cursor shows the total distance through the cursor
-  and the terrain elevation difference between the first point and the cursor. On
-  coarse-pointer devices, which have no cursor, the label sits on the last tapped point
-  once there are two points and shows the measured total and the elevation difference
-  from the first point. Route planning uses the same cursor label with the distance of
-  the pending segment only.
+- **Ruler:** the next button toggles a session-only measurement; pressing it again ends
+  and discards the measurement. While it is on, primary map clicks add numbered blue
+  points joined by straight lines; it takes clicks from route planning and an enabled
+  weather map, while marker placement and a one-shot weather pick keep precedence. There
+  is no separate panel: a dashed line follows the cursor from the last point, and a
+  large label below the cursor shows the total distance through the cursor and the
+  terrain elevation difference between the first point and the cursor. On coarse-pointer
+  devices, which have no cursor, the label sits on the last tapped point once there are
+  two points and shows the measured total and the elevation difference from the first
+  point. Route planning uses the same cursor label with the distance of the pending
+  segment only.
+- **Street View:** the button after the ruler toggles a session-only Street View mode.
+  While it is on, a raster layer above roads and paths but below user tracks shows
+  Google coverage: thin teal lines for car imagery from zoom 13, and user photospheres
+  redrawn from Google's faint rings as solid teal discs with a white rim. A primary map
+  click looks up the nearest panorama within 250 m and opens Google's embedded viewer in
+  a modal without a title bar, inset 6 px from the viewport edges like the floating
+  sidebar and full screen on smartphones. A close button floats over the panorama beside
+  the viewer's full-screen button; closing keeps the mode on. A north-up mini map of the
+  basemap in the panorama's bottom-left corner marks the panorama with a teal dot and a
+  60° cone in the direction it opened, captioned **Initial view direction**: Google's
+  viewer reports neither later turns nor moves to other panoramas, so the mini map stays
+  on the opening view. When no panorama is in range or the lookup fails, a short notice
+  says so. Street View and the ruler are mutually exclusive, so turning one on ends the
+  other. Like the ruler, it takes clicks from route planning and an enabled weather map,
+  while marker placement and a one-shot weather pick keep precedence. Escape closes an
+  open panorama until focus moves into Google's viewer, whose keys the page cannot see;
+  the close button always works. With no panorama open, Escape ends the mode.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

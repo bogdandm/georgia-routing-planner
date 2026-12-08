@@ -59,6 +59,8 @@ function renderSunShadowControls(sunShadow: Partial<SunShadowControlProps>) {
       onOpenComparison={null}
       measurementActive={false}
       onMeasurementActiveChange={vi.fn()}
+      streetViewActive={false}
+      onStreetViewActiveChange={vi.fn()}
       onLayerPresetChange={() => 'map'}
       onTerrainModeChange={vi.fn()}
       terrainState="flat"

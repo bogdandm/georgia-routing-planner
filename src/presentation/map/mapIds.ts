@@ -29,6 +29,7 @@ export const mapSourceIds = {
   trackPointSelection: 'track-point-selection',
   savedMarkers: 'saved-markers',
   borderZones: 'border-zones',
+  streetViewCoverage: 'street-view-coverage',
 } as const;
 
 export const sentinelMosaicIdPrefixes = {
@@ -142,6 +143,10 @@ export const trackPointSelectionLayerIds = {
 
 export const savedMarkerLayerIds = {
   symbols: 'saved-marker-symbols',
+} as const;
+
+export const streetViewLayerIds = {
+  coverage: 'street-view-coverage',
 } as const;
 
 export function savedMarkerImageId(

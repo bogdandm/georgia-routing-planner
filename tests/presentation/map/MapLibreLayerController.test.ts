@@ -19,6 +19,7 @@ import {
   isSentinelDirectFallbackError,
   MapLibreLayerController,
 } from '@/presentation/map/MapLibreLayerController';
+import { streetViewCoverageTileUrl } from '@/presentation/map/StreetViewCoverageProtocol';
 import type { BorderZoneCollection } from '@/domain/borders/borderZones';
 import {
   basemapImageIds,
@@ -39,6 +40,7 @@ import {
   routeSearchLayerIds,
   sentinelMapLayerIds,
   sentinelMosaicIdPrefixes,
+  streetViewLayerIds,
   terrainOverlayLayerIds,
   trackPointSelectionLayerIds,
   weatherMapLayerIds,
@@ -2503,6 +2505,68 @@ describe('MapLibreLayerController', () => {
     await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({
       borderZones: false,
     });
+  });
+
+  it('draws Street View coverage above roads but below route plans and tracks, also after a style reload', () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    controller.setImportedTrackGeometry([
+      [
+        [
+          [44, 42],
+          [44.1, 42.1],
+        ],
+      ],
+    ]);
+    controller.setPlannedLineGeometry(
+      'route-plan',
+      [
+        {
+          kind: 'direct',
+          coordinates: [
+            [44.2, 42.2],
+            [44.3, 42.3],
+          ],
+        },
+      ],
+      [
+        [44.2, 42.2],
+        [44.3, 42.3],
+      ],
+    );
+    const expectCoverageBelowUserLines = () => {
+      const layerOrder = map.getLayersOrder();
+      const coverageIndex = layerOrder.indexOf(streetViewLayerIds.coverage);
+      expect(coverageIndex).toBeGreaterThan(layerOrder.indexOf(mapLayerIds.roads));
+      const routePlanLines = Object.values(routePlanLayerIds).filter((id) =>
+        map.layers.has(id),
+      );
+      expect(routePlanLines).not.toHaveLength(0);
+      for (const userLineId of [...routePlanLines, importedTrackLayerIds.casing]) {
+        expect(layerOrder.indexOf(userLineId)).toBeGreaterThan(coverageIndex);
+      }
+    };
+
+    controller.setStreetViewCoverageVisible(true);
+
+    expect(map.sources.get(mapSourceIds.streetViewCoverage)).toMatchObject({
+      type: 'raster',
+      tiles: [streetViewCoverageTileUrl],
+      maxzoom: 19,
+    });
+    expectCoverageBelowUserLines();
+
+    map.layers.delete(streetViewLayerIds.coverage);
+    map.sources.delete(mapSourceIds.streetViewCoverage);
+    map.fire('styledata', {});
+    expectCoverageBelowUserLines();
+
+    controller.setStreetViewCoverageVisible(false);
+    expect(map.layers.has(streetViewLayerIds.coverage)).toBe(false);
+    expect(map.sources.has(mapSourceIds.streetViewCoverage)).toBe(false);
   });
 
   it('renders and gates a multicolor imported-track grade zebra', async () => {

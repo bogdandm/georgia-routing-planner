@@ -131,6 +131,7 @@ interface CreateTestServicesOptions {
   readonly trailRouter?: TrailRouter | null;
   readonly pointWeatherForecast?: GetPointWeatherForecast;
   readonly weatherMap?: WeatherMapControllerConfiguration;
+  readonly findStreetViewPanorama?: RuntimeServices['findStreetViewPanorama'];
 }
 
 export function createTestServices(
@@ -252,6 +253,8 @@ export function createTestServices(
     idGenerator,
     logger,
     elevationProvider: testElevationProvider,
+    findStreetViewPanorama:
+      options.findStreetViewPanorama ?? (() => Promise.resolve(null)),
     terrainSampler: null,
     pointWeatherForecast,
     geocodingProviderConfiguration: {

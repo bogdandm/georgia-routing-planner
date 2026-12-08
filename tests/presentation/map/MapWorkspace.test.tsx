@@ -12,6 +12,7 @@ import {
 } from '@/domain/tracks/elevationProfile';
 import type { SatelliteScene } from '@/domain/satellite/SatelliteScene';
 import { SAVED_MARKER_SCHEMA_VERSION } from '@/domain/markers/savedMarker';
+import type { StreetViewPanorama } from '@/infrastructure/streetView/googleStreetView';
 import { activateAppLocale } from '@/presentation/localization/appI18n';
 import {
   placeTrackPathPoint,
@@ -130,15 +131,21 @@ vi.mock('react-map-gl/maplibre', () => ({
     children,
     latitude,
     longitude,
+    rotation,
+    rotationAlignment,
   }: {
     readonly children?: ReactNode;
     readonly latitude: number;
     readonly longitude: number;
+    readonly rotation?: number;
+    readonly rotationAlignment?: string;
   }) => (
     <div
       data-testid="weather-map-marker"
       data-latitude={latitude}
       data-longitude={longitude}
+      data-rotation={rotation}
+      data-rotation-alignment={rotationAlignment}
     >
       {children}
     </div>
@@ -2236,6 +2243,169 @@ describe('MapWorkspace', () => {
     // The open route plan's last waypoint anchors the cursor preview again.
     expect(facade.planningPreviews.at(-1)).toEqual({
       anchor: { longitude: 44.5, latitude: 42.5 },
+    });
+  });
+
+  it('opens the nearest Street View panorama per click until the ruler takes over', async () => {
+    const user = userEvent.setup();
+    const facade = new FakeMapFacade();
+    const panorama: StreetViewPanorama = {
+      embedUrl:
+        'https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1sCAISFmJmdzVRRTdKQnF3SFd2UHJrTjhHMVE!2m2!1d42.6575746!2d44.6433129!3f197.6!4f-0.8!5f0.78',
+      longitude: 44.6433129,
+      latitude: 42.6575746,
+      heading: 197.6,
+    };
+    const findStreetViewPanorama = vi
+      .fn<
+        (coordinate: {
+          longitude: number;
+          latitude: number;
+        }) => Promise<StreetViewPanorama | null>
+      >()
+      .mockResolvedValueOnce(panorama)
+      .mockResolvedValueOnce(panorama)
+      .mockResolvedValueOnce(null);
+    const services = createTestServices({ findStreetViewPanorama });
+    const mapLayers = services.mapLayers;
+    if (mapLayers === null) throw new Error('Expected map layer services.');
+    const setCoverageVisible = vi.spyOn(mapLayers, 'setStreetViewCoverageVisible');
+    renderWithI18n(
+      <RuntimeServicesProvider services={services}>
+        <MapWorkspace facade={facade} mapCanvas={<div>Street View map</div>} />
+      </RuntimeServicesProvider>,
+    );
+    await screen.findByText('Street View map');
+
+    await user.click(screen.getByRole('button', { name: 'Street View' }));
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('street-view');
+    });
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(true);
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });
+    });
+    expect(findStreetViewPanorama).toHaveBeenCalledWith(
+      { longitude: 44.643, latitude: 42.657 },
+      expect.any(AbortSignal),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Street View' });
+    expect(within(dialog).getByTitle('Google Street View panorama')).toHaveAttribute(
+      'src',
+      panorama.embedUrl,
+    );
+    // The mini map marks the panorama and the direction it opened in.
+    expect(within(dialog).getByText('Initial view direction')).toBeVisible();
+    const miniMapMarker = within(dialog).getByTestId('weather-map-marker');
+    expect(miniMapMarker).toHaveAttribute('data-latitude', String(panorama.latitude));
+    expect(miniMapMarker).toHaveAttribute('data-longitude', String(panorama.longitude));
+    expect(miniMapMarker).toHaveAttribute('data-rotation', String(panorama.heading));
+    expect(miniMapMarker).toHaveAttribute('data-rotation-alignment', 'map');
+
+    // The open panorama takes Escape itself; the mode stays on.
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });
+    });
+    const reopened = await screen.findByRole('dialog', { name: 'Street View' });
+    await user.click(within(reopened).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(facade.interactionModes.at(-1)).toBe('street-view');
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.5, latitude: 42.5 });
+    });
+    expect(
+      await screen.findByText('No Street View panorama within 250 m of this point.'),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Measure distance' }));
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(false);
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('measurement');
+    });
+  });
+
+  it('shows only the latest Street View lookup and ends the mode on Escape', async () => {
+    const user = userEvent.setup();
+    const facade = new FakeMapFacade();
+    let resolveFirstLookup: (panorama: StreetViewPanorama | null) => void = () =>
+      undefined;
+    const findStreetViewPanorama = vi
+      .fn<
+        (coordinate: {
+          longitude: number;
+          latitude: number;
+        }) => Promise<StreetViewPanorama | null>
+      >()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirstLookup = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error('Synthetic lookup failure.'));
+    renderWithI18n(
+      <RuntimeServicesProvider
+        services={createTestServices({ findStreetViewPanorama })}
+      >
+        <MapWorkspace facade={facade} mapCanvas={<div>Street View map</div>} />
+      </RuntimeServicesProvider>,
+    );
+    await screen.findByText('Street View map');
+    await user.click(screen.getByRole('button', { name: 'Street View' }));
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('street-view');
+    });
+
+    act(() => {
+      facade.emitStreetViewClick({ longitude: 44.6, latitude: 42.6 });
+      facade.emitStreetViewClick({ longitude: 44.7, latitude: 42.7 });
+    });
+    expect(
+      await screen.findByText('Street View could not be loaded. Try again.'),
+    ).toBeVisible();
+    // The superseded first lookup answers late and must not open its panorama.
+    await act(async () => {
+      resolveFirstLookup({
+        embedUrl: 'https://www.google.com/maps/embed?pb=stale',
+        longitude: 44.6,
+        latitude: 42.6,
+        heading: 0,
+      });
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('default');
     });
   });
 

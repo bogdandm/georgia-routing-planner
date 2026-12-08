@@ -22,7 +22,8 @@ const minimumEdgeDotArea = 16;
 /** The disc grows 1 px past Google's ring; the white rim adds 2 px more. */
 const markerGrowth = 1;
 const rimGrowth = 3;
-const markerRgba = [18, 140, 175, 255] as const;
+/** Photosphere disc color, shared with the Street View mini map marker. */
+export const photosphereMarkerRgba = [18, 140, 175, 255] as const;
 const rimRgba = [255, 255, 255, 255] as const;
 /**
  * Google draws car coverage from tile zoom 14 as opaque teal lines inside an opaque pale
@@ -188,7 +189,7 @@ export function restyleGoogleStreetViewCoverage(
   }
   if (!hasDotPixel) return;
   paintAroundDots(pixels, state, width, height, rimGrowth, rimRgba);
-  paintAroundDots(pixels, state, width, height, markerGrowth, markerRgba);
+  paintAroundDots(pixels, state, width, height, markerGrowth, photosphereMarkerRgba);
 }
 
 /**

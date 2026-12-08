@@ -131,15 +131,21 @@ vi.mock('react-map-gl/maplibre', () => ({
     children,
     latitude,
     longitude,
+    rotation,
+    rotationAlignment,
   }: {
     readonly children?: ReactNode;
     readonly latitude: number;
     readonly longitude: number;
+    readonly rotation?: number;
+    readonly rotationAlignment?: string;
   }) => (
     <div
       data-testid="weather-map-marker"
       data-latitude={latitude}
       data-longitude={longitude}
+      data-rotation={rotation}
+      data-rotation-alignment={rotationAlignment}
     >
       {children}
     </div>
@@ -2295,10 +2301,11 @@ describe('MapWorkspace', () => {
     );
     // The mini map marks the panorama and the direction it opened in.
     expect(within(dialog).getByText('Initial view direction')).toBeVisible();
-    expect(within(dialog).getByTestId('weather-map-marker')).toHaveAttribute(
-      'data-latitude',
-      String(panorama.latitude),
-    );
+    const miniMapMarker = within(dialog).getByTestId('weather-map-marker');
+    expect(miniMapMarker).toHaveAttribute('data-latitude', String(panorama.latitude));
+    expect(miniMapMarker).toHaveAttribute('data-longitude', String(panorama.longitude));
+    expect(miniMapMarker).toHaveAttribute('data-rotation', String(panorama.heading));
+    expect(miniMapMarker).toHaveAttribute('data-rotation-alignment', 'map');
 
     // The open panorama takes Escape itself; the mode stays on.
     await user.keyboard('{Escape}');

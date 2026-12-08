@@ -5,6 +5,8 @@ import type { StyleSpecification } from 'maplibre-gl';
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre';
 
 import type { StreetViewPanorama } from '@/infrastructure/streetView/googleStreetView';
+import { photosphereMarkerRgba } from '@/infrastructure/streetView/googleStreetViewCoverage';
+import { createBasemapImage } from '@/presentation/map/basemapSymbols';
 import { synchronizeMapAttributionDisclosure } from '@/presentation/map/mapAttributionControl';
 
 // Chrome's credentialless iframes are not in React's DOM typings yet.
@@ -17,17 +19,28 @@ declare module 'react' {
 
 /** The photosphere disc color of the coverage layer. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS color.
-const markerColor = '#128caf';
+const markerColor = `rgb(${photosphereMarkerRgba.slice(0, 3).join(' ')})`;
 
 /**
- * Starts the mini map's credits collapsed: MapLibre collapses compact attribution only
- * after a drag, which a non-interactive map never gets. Module-level, so React attaches
- * it once per map instead of on every render.
+ * Prepares a mini map once MapLibre created it. Basemap icons and fill and line
+ * patterns are generated on first use, as on the main map. Compact attribution starts
+ * collapsed: MapLibre collapses it only after a drag, which a non-interactive map never
+ * gets. Module-level, so React attaches it once per map instead of on every render.
  */
 function attachMiniMap(mapRef: MapRef | null): (() => void) | undefined {
-  return mapRef === null
-    ? undefined
-    : synchronizeMapAttributionDisclosure(mapRef.getMap());
+  if (mapRef === null) return undefined;
+  const map = mapRef.getMap();
+  let attached = true;
+  map.setMissingStyleImageResolver(async (imageId) => {
+    const resolved = await createBasemapImage(imageId);
+    if (resolved === null || !attached || map.hasImage(imageId)) return;
+    map.addImage(imageId, resolved.image, { pixelRatio: resolved.pixelRatio });
+  });
+  const stopAttributionSync = synchronizeMapAttributionDisclosure(map);
+  return () => {
+    attached = false;
+    stopAttributionSync();
+  };
 }
 
 /**
@@ -138,8 +151,17 @@ export function StreetViewDialog({
               rotation={panorama.heading}
               rotationAlignment="map"
             >
-              {/* A 60° view cone pointing up (north) before the marker rotation. */}
-              <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+              {/*
+                A 60° view cone pointing up (north) before the marker rotation; a block,
+                so no text line box shifts its centre off the dot.
+              */}
+              <svg
+                width="96"
+                height="96"
+                viewBox="0 0 96 96"
+                aria-hidden="true"
+                style={{ display: 'block' }}
+              >
                 <path
                   d="M48 48 L26 9.9 A44 44 0 0 1 70 9.9 Z"
                   fill={markerColor}

@@ -305,7 +305,7 @@ describe('planTrackVideo', () => {
     expect(ratio).toBeLessThan(1.9);
   });
 
-  it('shows a stop where GPS jitters in place as a brief rest, the clock running on', () => {
+  it('shows a stop where GPS jitters in place as a rest of at most 1 s, the clock running on', () => {
     const walkIn = Array.from(
       { length: 10 },
       (_, index) => [43.1 + 0.002 * index, 42.7] as const,
@@ -342,9 +342,10 @@ describe('planTrackVideo', () => {
         frame.sunInstantMs > startMs + (stopStartSeconds + 120) * 1_000 &&
         frame.sunInstantMs < startMs + (stopEndSeconds - 120) * 1_000,
     );
-    // The hour plays in about 0.6 s, the hiker held where the stop began.
-    expect(resting.length).toBeGreaterThan(10);
-    expect(resting.length).toBeLessThanOrEqual(19);
+    // The hour would take 1.8 s at 2000×; it plays in 1 s, so its middle 56 minutes in
+    // 0.93 s, the hiker held where the stop began.
+    expect(resting.length).toBeGreaterThanOrEqual(26);
+    expect(resting.length).toBeLessThanOrEqual(30);
     for (const frame of resting) expect(frame.position).toEqual(stopCenter);
     const clockSteps = frames
       .slice(1)
@@ -370,15 +371,16 @@ describe('planTrackVideo', () => {
         frame.sunInstantMs > gapStartMs + 5 * 60_000 &&
         frame.sunInstantMs < gapStartMs + 55 * 60_000,
     );
-    // The hour plays as the usual short rest, held where the recorder paused.
-    expect(crossing.length).toBeGreaterThan(10);
-    expect(crossing.length).toBeLessThanOrEqual(19);
+    // The 59-minute rest plays in 1 s, its middle 50 minutes in 0.84 s, held where the
+    // recorder paused.
+    expect(crossing.length).toBeGreaterThanOrEqual(23);
+    expect(crossing.length).toBeLessThanOrEqual(27);
     for (const frame of crossing) expect(frame.position).toEqual(restingAt);
     // Then the 164 m are walked over several frames, not jumped.
     expect(Math.max(...frameMoves(plan))).toBeLessThan(40);
   });
 
-  it('rests on a paused recorder shorter than a GPS stop', () => {
+  it('closes the route up around a pause shorter than 15 minutes', () => {
     const coordinates = Array.from(
       { length: 21 },
       (_, index) => [43.1 + 0.002 * (index > 10 ? index - 1 : index), 42.7] as const,
@@ -390,20 +392,21 @@ describe('planTrackVideo', () => {
     const resting = frames.filter(
       (frame) => frame.position[0] === coordinates[10]?.[0],
     );
-    // 0.2 s of rest while the clock runs over the pause.
-    expect(resting.length).toBeGreaterThanOrEqual(5);
-    const restClock =
-      (resting.at(-1)?.sunInstantMs ?? 0) - (resting[0]?.sunInstantMs ?? 0);
-    expect(restClock).toBeGreaterThanOrEqual(60_000);
+    expect(resting.length).toBeLessThanOrEqual(1);
+    // The clock jumps over the pause between two frames.
+    const clockSteps = frames
+      .slice(1)
+      .map((frame, index) => frame.sunInstantMs - (frames[index]?.sunInstantMs ?? 0));
+    expect(Math.max(...clockSteps)).toBeGreaterThanOrEqual(120_000);
   });
 
-  it('finds a three-minute stay that begins between stop-scan anchors', () => {
+  it('plays a 15-minute stay that begins between stop-scan anchors', () => {
     // One point a second: walking 30 m a second, arriving at t = 11, staying exactly
-    // three minutes, then walking on.
+    // fifteen minutes, then walking on.
     const coordinates: (readonly [number, number])[] = [];
     const elapsed: number[] = [];
-    for (let second = 0; second <= 260; second += 1) {
-      const walked = Math.min(second, 11) + Math.max(0, second - 191);
+    for (let second = 0; second <= 980; second += 1) {
+      const walked = Math.min(second, 11) + Math.max(0, second - 911);
       coordinates.push([43.1 + 0.00037 * walked, 42.7]);
       elapsed.push(second);
     }
@@ -413,9 +416,10 @@ describe('planTrackVideo', () => {
     const resting = frames.filter((frame) => frame.position[0] === stayAt);
     const restClock =
       (resting.at(-1)?.sunInstantMs ?? 0) - (resting[0]?.sunInstantMs ?? 0);
-    // Without the stop the stay's three minutes pass within a frame or two.
-    expect(resting.length).toBeGreaterThanOrEqual(5);
-    expect(restClock).toBeGreaterThanOrEqual(120_000);
+    // Measured from a later anchor, the stay would fall short of 15 minutes and pass
+    // within a frame.
+    expect(resting.length).toBeGreaterThanOrEqual(10);
+    expect(restClock).toBeGreaterThanOrEqual(10 * 60_000);
   });
 
   it('ends on the real finish after a final stop', () => {

@@ -169,8 +169,10 @@ function instruction(draft: TrackPathDraft, i18n: I18n): string | null {
 }
 
 /**
- * One fixed slot for routing, elevation, saving, failures, and the next action; empty
- * while a saved track is edited without work in progress.
+ * Routing, elevation, saving, failures, and the next action. Hints and progress keep
+ * to one line, so placing points never moves the controls below; only a failure
+ * expands it, because its message must stay readable. Empty while a saved track is
+ * edited without work in progress.
  */
 export function RoutePlanStatus({
   draft,
@@ -208,24 +210,10 @@ export function RoutePlanStatus({
         : progress?.phase === 'building-graph'
           ? progress.graphProgress * 100
           : undefined;
-    content = (
-      <Stack spacing={0.75}>
-        <Typography variant="body2">{label}</Typography>
-        <LinearProgress
-          aria-label={label}
-          variant={value === undefined ? 'indeterminate' : 'determinate'}
-          value={value}
-        />
-      </Stack>
-    );
+    content = <StatusProgress label={label} value={value} />;
   } else if (draft.status === 'saving') {
     const label = draft.variant === 'plan' ? t`Saving route…` : t`Saving track…`;
-    content = (
-      <Stack spacing={0.75}>
-        <Typography variant="body2">{label}</Typography>
-        <LinearProgress aria-label={label} />
-      </Stack>
-    );
+    content = <StatusProgress label={label} value={undefined} />;
   } else if (draft.status === 'elevation-enriching') {
     const completedFraction =
       elevationProgress !== null && elevationProgress.totalSamples > 0
@@ -242,16 +230,7 @@ export function RoutePlanStatus({
       label = t`Loading elevation: ${percent}`;
     }
     const value = completedFraction === null ? undefined : completedFraction * 100;
-    content = (
-      <Stack spacing={0.75}>
-        <Typography variant="body2">{label}</Typography>
-        <LinearProgress
-          aria-label={label}
-          variant={value === undefined ? 'indeterminate' : 'determinate'}
-          value={value}
-        />
-      </Stack>
-    );
+    content = <StatusProgress label={label} value={value} />;
   } else if (draft.failure !== null) {
     content = <Alert severity="warning">{failureMessage(draft.failure, i18n)}</Alert>;
   } else if (draft.status === 'elevation-failed') {
@@ -266,14 +245,38 @@ export function RoutePlanStatus({
     const text = instruction(draft, i18n);
     if (text === null) return null;
     content = (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="text.secondary" noWrap>
         {text}
       </Typography>
     );
   }
   return (
-    <Stack aria-live="polite" role="status" sx={{ minHeight: 40 }}>
+    <Stack aria-live="polite" role="status">
       {content}
+    </Stack>
+  );
+}
+
+/** Label and bar share one line, so progress is as tall as the hints it replaces. */
+function StatusProgress({
+  label,
+  value,
+}: {
+  readonly label: string;
+  /** Percent; undefined shows indeterminate progress. */
+  readonly value: number | undefined;
+}): ReactElement {
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Typography variant="body2" noWrap>
+        {label}
+      </Typography>
+      <LinearProgress
+        aria-label={label}
+        variant={value === undefined ? 'indeterminate' : 'determinate'}
+        value={value}
+        sx={{ flex: 1, minWidth: '20%' }}
+      />
     </Stack>
   );
 }
@@ -292,25 +295,31 @@ export function RoutePlanControls({
   const saving = draft.status === 'saving';
   return (
     <Stack spacing={2}>
-      <TextField
-        size="small"
-        label={t`Track name`}
-        value={draft.name}
-        disabled={saving}
-        onChange={(event) => {
-          onNameChange(event.target.value);
-        }}
-        slotProps={{ htmlInput: { maxLength: 200 } }}
-      />
-      <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
+      {/* The Apply link belongs to both name fields, so they sit closer together. */}
+      <Stack spacing={1}>
+        <TextField
+          size="small"
+          label={t`Track name`}
+          value={draft.name}
+          disabled={saving}
+          onChange={(event) => {
+            onNameChange(event.target.value);
+          }}
+          slotProps={{ htmlInput: { maxLength: 200 } }}
+        />
+        <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
+      </Stack>
       {presetControl}
       <RoutePlanStatus draft={draft} elevationProgress={elevationProgress} />
-      {/* Labels never break inside a button; a too-narrow pane moves a whole button. */}
+      {/* Undo and Clear start on the fields' left edge and round trip ends on their
+          right edge: the outer negative margins cancel the small text buttons' 5 px
+          inline padding. Labels never break inside a button; a too-narrow pane moves
+          round trip to its own line, still on the right. */}
       <Stack
         direction="row"
         spacing={1}
         useFlexGap
-        sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', whiteSpace: 'nowrap' }}
+        sx={{ flexWrap: 'wrap', whiteSpace: 'nowrap' }}
       >
         <Tooltip
           describeChild
@@ -323,6 +332,7 @@ export function RoutePlanControls({
               startIcon={<UndoOutlinedIcon />}
               disabled={!canUndoTrackPath(draft)}
               onClick={onUndo}
+              sx={{ ml: -0.625 }}
             >
               <Trans>Undo</Trans>
             </Button>
@@ -343,6 +353,7 @@ export function RoutePlanControls({
           startIcon={<UTurnLeftOutlinedIcon />}
           disabled={!canRoundTripTrackPath(draft)}
           onClick={onRoundTrip}
+          sx={{ ml: 'auto', mr: -0.625 }}
         >
           <Trans>Create round trip</Trans>
         </Button>

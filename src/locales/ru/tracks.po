@@ -395,12 +395,12 @@ msgstr "Нажмите на карту, чтобы добавить точки"
 #. js-lingui-id: XWJtTP
 #: src/presentation/tracks/RoutePlanControls.tsx
 msgid "Click the map to choose the next point."
-msgstr "Нажмите на карту, чтобы выбрать следующую точку."
+msgstr "Выберите на карте следующую точку."
 
 #. js-lingui-id: -7TJ06
 #: src/presentation/tracks/RoutePlanControls.tsx
 msgid "Click the map to choose the route start."
-msgstr "Нажмите на карту, чтобы выбрать начало маршрута."
+msgstr "Выберите на карте начало маршрута."
 
 #. js-lingui-id: CvFBNF
 #: src/presentation/tracks/TrackPointsSection.tsx
@@ -1404,7 +1404,7 @@ msgstr "Построение маршрута"
 #. js-lingui-id: e_FNZf
 #: src/presentation/tracks/RoutePlanControls.tsx
 msgid "Route ready. Click the map to add another point."
-msgstr "Маршрут готов. Нажмите на карту, чтобы добавить ещё одну точку."
+msgstr "Маршрут готов. Добавьте точку на карте."
 
 #. js-lingui-id: aSXLtp
 #: src/presentation/tracks/TrackWeatherSection.tsx

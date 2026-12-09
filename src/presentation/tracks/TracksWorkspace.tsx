@@ -7126,34 +7126,6 @@ export function TrackDetailsPane({
             check={activeBorderZones}
             revealCount={borderZoneWarningReveals}
           />
-          {active.kind === 'route-plan' ? (
-            <RoutePlanControls
-              draft={active}
-              naming={routePlanNaming}
-              elevationProgress={elevationProgress}
-              onClear={clearRoutePlan}
-              onNameChange={setActiveName}
-              onRoundTrip={() => {
-                editActivePath(roundTripTrackPath);
-              }}
-              onUndo={undoPathEdit}
-              presetControl={
-                <HikingTimePresetSelect
-                  label={t`Hiking time preset`}
-                  settings={presetSettings}
-                  value={activeTrackWeatherTimeline.presetId}
-                  onChange={(presetId) => {
-                    updateActiveTrackWeatherTimeline({
-                      ...activeTrackWeatherTimeline,
-                      presetId,
-                    });
-                  }}
-                  allowDefault
-                  estimates={activePresetEstimates}
-                />
-              }
-            />
-          ) : null}
           {active.kind === 'saved' && active.edit !== null ? (
             <RoutePlanStatus
               draft={active.edit}
@@ -7162,25 +7134,27 @@ export function TrackDetailsPane({
           ) : null}
           {active.kind === 'preview' ? (
             <Stack spacing={2}>
-              <TextField
-                size="small"
-                label={t`Track name`}
-                value={active.name}
-                onChange={(event) => {
-                  setActiveName(event.target.value);
-                }}
-                slotProps={{ htmlInput: { maxLength: 200 } }}
-              />
-              <GeneratedTrackName
-                naming={
-                  active.preparationStatus === 'preparing'
-                    ? PREPARING_TRACK_NAMING
-                    : active.preparationStatus === 'failed'
-                      ? UNAVAILABLE_TRACK_NAMING
-                      : active
-                }
-                onApply={setActiveName}
-              />
+              <Stack spacing={1}>
+                <TextField
+                  size="small"
+                  label={t`Track name`}
+                  value={active.name}
+                  onChange={(event) => {
+                    setActiveName(event.target.value);
+                  }}
+                  slotProps={{ htmlInput: { maxLength: 200 } }}
+                />
+                <GeneratedTrackName
+                  naming={
+                    active.preparationStatus === 'preparing'
+                      ? PREPARING_TRACK_NAMING
+                      : active.preparationStatus === 'failed'
+                        ? UNAVAILABLE_TRACK_NAMING
+                        : active
+                  }
+                  onApply={setActiveName}
+                />
+              </Stack>
               {active.preparationStatus === 'failed' ? (
                 <Alert severity="warning">{i18n._(active.preparationError)}</Alert>
               ) : null}
@@ -7275,10 +7249,11 @@ export function TrackDetailsPane({
             </>
           ) : null}
           {/* Every collapsible section is a direct DOM child here, fragments included,
-              so each one after the first gets a divider with 8 px on either side. The
-              divider spans the whole panel: the section bleeds through the panel's
-              16 px padding and pads its content back. Flex gap keeps those margins,
-              which Stack's margin spacing would reset. */}
+              so each one after the first gets a divider with 8 px on either side; a
+              route plan's controls come first, so Track details is divided from them
+              like any later section. The divider spans the whole panel: the section
+              bleeds through the panel's 16 px padding and pads its content back. Flex
+              gap keeps those margins, which Stack's margin spacing would reset. */}
           <Stack
             spacing={1}
             useFlexGap
@@ -7293,6 +7268,34 @@ export function TrackDetailsPane({
               },
             }}
           >
+            {active.kind === 'route-plan' ? (
+              <RoutePlanControls
+                draft={active}
+                naming={routePlanNaming}
+                elevationProgress={elevationProgress}
+                onClear={clearRoutePlan}
+                onNameChange={setActiveName}
+                onRoundTrip={() => {
+                  editActivePath(roundTripTrackPath);
+                }}
+                onUndo={undoPathEdit}
+                presetControl={
+                  <HikingTimePresetSelect
+                    label={t`Hiking time preset`}
+                    settings={presetSettings}
+                    value={activeTrackWeatherTimeline.presetId}
+                    onChange={(presetId) => {
+                      updateActiveTrackWeatherTimeline({
+                        ...activeTrackWeatherTimeline,
+                        presetId,
+                      });
+                    }}
+                    allowDefault
+                    estimates={activePresetEstimates}
+                  />
+                }
+              />
+            ) : null}
             <Box component="section">
               <TrackSectionHeading
                 title={t`Track details`}

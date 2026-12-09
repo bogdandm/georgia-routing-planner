@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,7 +74,7 @@ describe('RoutePlanControls', () => {
     expect(commit.onSave).toHaveBeenCalledOnce();
   });
 
-  it('uses the one fixed status slot for routing, elevation, and saving', () => {
+  it('shows routing, elevation, and saving in the one status region', () => {
     const routed = routedDraft('route-plan:status');
     const status = renderWithI18n(
       <>
@@ -83,7 +83,7 @@ describe('RoutePlanControls', () => {
       </>,
     ).getByRole('status');
 
-    expect(status).toHaveStyle({ minHeight: '40px' });
+    expect(within(status).getAllByRole('progressbar')).toHaveLength(1);
     expect(screen.getAllByRole('progressbar')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     // A pending routed leg would be routed again for the return.

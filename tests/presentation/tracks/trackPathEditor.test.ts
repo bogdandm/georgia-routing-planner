@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ElevationProvider } from '@/application/ports/ElevationProvider';
 import type { TrailRouteLeg, TrailRouteSuccess } from '@/application/ports/TrailRouter';
+import { prepareImportedTrack } from '@/application/tracks/prepareImportedTrack';
 import { storedTrackElevationProfile } from '@/domain/tracks/elevationProfile';
 import type { TrackCoordinate, TrackPoint } from '@/domain/tracks/gpx';
 import { calculateTrackMetrics } from '@/domain/tracks/trackCalculations';
 import {
   applyTrackPathDrag,
   beginTrackPathSave,
+  canRoundTripTrackPath,
   canSaveTrackPath,
   completeTrackPathRequest,
   deleteTrackPathAnchors,
   endTrackPathInsertion,
+  finishTrackPathElevation,
   nearestTrackPathAnchor,
   nearestTrackPathDragTarget,
   previewTrackPathDrag,
   placeTrackPathPoint,
+  roundTripTrackPath,
   setTrackPathInsertionMode,
   setTrackPathLegMode,
   startRoutePlan,
@@ -283,6 +288,112 @@ describe('track path editor', () => {
     plan = routeAll(placeTrackPathPoint(plan, B));
     plan = endTrackPathInsertion(startTrackPathInsertion(plan, -1));
     expect(plan.insertion?.afterAnchorId).toBe(plan.path.anchors.at(-1)?.id);
+  });
+
+  it('appends the same route back to the start without repeating the turnaround', () => {
+    let plan = placeTrackPathPoint(startRoutePlan('plan', 'New route'), A);
+    expect(canRoundTripTrackPath(plan)).toBe(false);
+    plan = placeTrackPathPoint(plan, B);
+    // A pending leg would be routed again for the return, so it must settle first.
+    expect(canRoundTripTrackPath(plan)).toBe(false);
+    plan = routeAll(placeTrackPathPoint(plan, C));
+    // The return mirrors the outbound elevation, so that must settle too.
+    expect(canRoundTripTrackPath(plan)).toBe(false);
+    plan = finishTrackPathElevation(plan, plan.requestGeneration, null);
+    expect(canRoundTripTrackPath(plan)).toBe(true);
+    const outbound = (trackPathSaveContent(plan)?.trackPoints[0] ?? []).map(
+      (point) => point.coordinate,
+    );
+
+    const roundTrip = roundTripTrackPath(plan);
+
+    expect(roundTrip.path.anchors.map((anchor) => anchor.point.coordinate)).toEqual([
+      A,
+      B,
+      C,
+      B,
+      A,
+    ]);
+    expect(new Set(roundTrip.path.anchors.map((anchor) => anchor.id)).size).toBe(5);
+    expect(roundTrip.pendingRequest).toBeNull();
+    // Without outbound elevation the return has none either; nothing is resampled.
+    expect(roundTrip.status).toBe('elevation-failed');
+    expect(roundTrip.insertion?.afterAnchorId).toBe(roundTrip.path.anchors.at(-1)?.id);
+    const saved = trackPathSaveContent(roundTrip)?.trackPoints;
+    expect(saved).toHaveLength(1);
+    expect(saved?.[0]?.map((point) => point.coordinate)).toEqual([
+      ...outbound,
+      ...outbound.toReversed().slice(1),
+    ]);
+    expect(roundTrip.geometry?.metrics.distanceMeters).toBeCloseTo(
+      2 * (plan.geometry?.metrics.distanceMeters ?? 0),
+    );
+    expect(canSaveTrackPath(roundTrip)).toBe(true);
+
+    expect(canRoundTripTrackPath(roundTrip)).toBe(false);
+    expect(roundTripTrackPath(roundTrip)).toBe(roundTrip);
+    expect(undoTrackPathEdit(roundTrip).path).toBe(plan.path);
+  });
+
+  it('mirrors the outbound elevation so a short round trip keeps its turnaround climb', async () => {
+    // 14 m uphill: one 30 m resampling of the 28 m round trip would sample the start
+    // twice, miss the turnaround, and come out flat.
+    const turnaround: TrackCoordinate = [A[0], A[1] + 14 / 111_195];
+    const metersPerDegree = 100_000;
+    const dem: ElevationProvider = {
+      sample: () => Promise.resolve({ status: 'unavailable' }),
+      sampleMany: (coordinates) =>
+        Promise.resolve(
+          coordinates.map((coordinate) => ({
+            status: 'available' as const,
+            meters: 1_000 + (coordinate.latitude - A[1]) * metersPerDegree,
+          })),
+        ),
+    };
+    let plan = setTrackPathInsertionMode(startRoutePlan('plan', 'New route'), 'line');
+    plan = placeTrackPathPoint(placeTrackPathPoint(plan, A), turnaround);
+    const prepared = await prepareImportedTrack(
+      plan.geometry?.segments ?? [],
+      dem,
+      new AbortController().signal,
+      {
+        preserveGeometry: true,
+        sampleIntervalMeters: 30,
+        maximumElevationSamples: 5_000,
+      },
+    );
+    plan = finishTrackPathElevation(
+      plan,
+      plan.requestGeneration,
+      trackPathElevationFromPrepared('plan', prepared),
+    );
+    const outbound = plan.elevation;
+    if (outbound === null) throw new Error('Expected outbound elevation.');
+
+    const roundTrip = roundTripTrackPath(plan);
+
+    expect(roundTrip.status).toBe('elevation-ready');
+    const elevations = roundTrip.elevation?.trackPoints[0]?.map(
+      (point) => point.elevationMeters,
+    );
+    const outboundElevations =
+      outbound.trackPoints[0]?.map((point) => point.elevationMeters) ?? [];
+    expect(elevations).toEqual([
+      ...outboundElevations,
+      ...outboundElevations.toReversed().slice(1),
+    ]);
+    expect(roundTrip.elevation?.profile.maximumMeters).toBeCloseTo(
+      outbound.profile.maximumMeters,
+    );
+    expect(roundTrip.elevation?.profile.minimumMeters).toBeCloseTo(
+      outbound.profile.minimumMeters,
+    );
+    const climb =
+      (outbound.metrics.ascentMeters ?? 0) + (outbound.metrics.descentMeters ?? 0);
+    expect(climb).toBeGreaterThan(0);
+    expect(roundTrip.elevation?.metrics.ascentMeters).toBeCloseTo(climb);
+    expect(roundTrip.elevation?.metrics.descentMeters).toBeCloseTo(climb);
+    expect(trackPathSaveContent(roundTrip)).toBe(roundTrip.elevation);
   });
 
   it('measures, selects and hit-tests anchors along the drawn path', () => {

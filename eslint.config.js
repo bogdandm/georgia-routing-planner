@@ -150,6 +150,7 @@ export default tseslint.config(
       'src/presentation/map/TrackVideoRecorderPage.tsx',
       'src/presentation/map/VideoRecordingProgress.tsx',
       'src/presentation/map/MapShareDialog.tsx',
+      'src/presentation/map/StreetViewDialog.tsx',
       'src/presentation/map/ElevationGradeLegend.tsx',
       'src/presentation/map/MapLibrePointInspector.ts',
       'src/presentation/map/MapPointInspectorContent.tsx',

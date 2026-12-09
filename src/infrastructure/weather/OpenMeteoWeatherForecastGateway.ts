@@ -42,6 +42,7 @@ const hourlyVariables = [
   'showers',
   'snowfall',
   'precipitation_type',
+  'snow_depth',
   'weather_code',
   'cloud_cover',
   'visibility',
@@ -103,6 +104,7 @@ const hourlySchema = z
     showers: finiteNumberArray,
     snowfall: finiteNumberArray,
     precipitation_type: z.array(z.number().int().nullable()),
+    snow_depth: finiteNumberArray,
     weather_code: z.array(z.number().int()),
     cloud_cover: finiteNumberArray,
     visibility: finiteNumberArray,
@@ -124,14 +126,15 @@ const forecastUnitsSchema = z
     weather_code: z.literal('wmo code'),
     cloud_cover: z.literal('%'),
     visibility: z.literal('m'),
-    wind_speed_10m: z.literal('km/h'),
-    wind_gusts_10m: z.literal('km/h'),
+    wind_speed_10m: z.literal('m/s'),
+    wind_gusts_10m: z.literal('m/s'),
     is_day: z.literal(''),
   })
   .loose();
 
 const hourlyUnitsSchema = forecastUnitsSchema.extend({
   precipitation_type: z.literal(''),
+  snow_depth: z.literal('m'),
 });
 
 const forecastSchema = z
@@ -225,8 +228,8 @@ function normalizeCurrent(response: ForecastResponse): CurrentWeatherForecast {
     weatherCode: current.weather_code,
     cloudCoverPercent: current.cloud_cover,
     visibilityMeters: current.visibility,
-    windSpeedKmh: current.wind_speed_10m,
-    windGustsKmh: current.wind_gusts_10m,
+    windSpeedMetresPerSecond: current.wind_speed_10m,
+    windGustsMetresPerSecond: current.wind_gusts_10m,
     isDay: current.is_day === 1,
   };
 }
@@ -290,11 +293,12 @@ function normalizeHourly(response: ForecastResponse): readonly HourlyWeatherFore
         snowfallCm,
         weatherCode,
       ),
+      snowDepthCm: hourlyValueAt(response.hourly.snow_depth, index) * 100,
       weatherCode,
       cloudCoverPercent: hourlyValueAt(response.hourly.cloud_cover, index),
       visibilityMeters: hourlyValueAt(response.hourly.visibility, index),
-      windSpeedKmh: hourlyValueAt(response.hourly.wind_speed_10m, index),
-      windGustsKmh: hourlyValueAt(response.hourly.wind_gusts_10m, index),
+      windSpeedMetresPerSecond: hourlyValueAt(response.hourly.wind_speed_10m, index),
+      windGustsMetresPerSecond: hourlyValueAt(response.hourly.wind_gusts_10m, index),
       isDay: hourlyValueAt(response.hourly.is_day, index) === 1,
     };
   });
@@ -394,7 +398,7 @@ export class OpenMeteoWeatherForecastGateway implements WeatherForecastGateway {
       forecast_days: '8',
       timeformat: 'iso8601',
       temperature_unit: 'celsius',
-      wind_speed_unit: 'kmh',
+      wind_speed_unit: 'ms',
       precipitation_unit: 'mm',
       current: currentVariables.join(','),
       hourly: hourlyVariables.join(','),

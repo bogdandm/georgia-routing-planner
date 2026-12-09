@@ -35,6 +35,23 @@ export function formatWeatherVisibilityKilometres(
   return formatWholeWeatherNumber(valueInMeters / 1_000, i18n);
 }
 
+export function formatWeatherSnowDepthCentimetresValue(
+  value: number,
+  i18n: I18n,
+): string {
+  return formatWholeWeatherNumber(value, i18n);
+}
+
+/** Summaries show snow depth only when it rounds to at least one whole centimetre. */
+export function hasVisibleWeatherSnowDepth(centimetres: number): boolean {
+  return Math.round(centimetres) > 0;
+}
+
+export function formatWeatherSnowDepthCentimetres(value: number, i18n: I18n): string {
+  const centimetres = formatWeatherSnowDepthCentimetresValue(value, i18n);
+  return i18n._(msg`${centimetres} cm`);
+}
+
 export function formatWeatherMillimetres(value: number, i18n: I18n): string {
   const millimetres = formatWeatherMillimetresValue(value, i18n);
   return i18n._(msg`${millimetres} mm`);

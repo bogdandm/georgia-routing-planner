@@ -55,8 +55,8 @@ async function syntheticForecast(startIndex = 0): Promise<PointWeatherForecast> 
       cloudCoverPercent: cloudCoverPercent[index] ?? hour.cloudCoverPercent,
       visibilityMeters: visibilityMeters[index] ?? hour.visibilityMeters,
       snowfallCm: index === 4 ? 0.2 : 0,
-      windSpeedKmh: (windMetresPerSecond[index] ?? 5) * 3.6,
-      windGustsKmh: (gustMetresPerSecond[index - 4] ?? 8) * 3.6,
+      windSpeedMetresPerSecond: windMetresPerSecond[index] ?? 5,
+      windGustsMetresPerSecond: gustMetresPerSecond[index - 4] ?? 8,
     }));
   const current = hourly[0];
   if (current === undefined) throw new Error('Synthetic forecast requires 24 hours.');

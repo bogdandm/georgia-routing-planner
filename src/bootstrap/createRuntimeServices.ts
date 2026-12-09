@@ -51,6 +51,10 @@ import { AppDatabase } from '@/infrastructure/persistence/AppDatabase';
 import { BrowserStorageUsageReader } from '@/infrastructure/runtime/BrowserStorageUsageReader';
 import { WebCryptoTrackContentHasher } from '@/infrastructure/runtime/WebCryptoTrackContentHasher';
 import { EarthSearchSatelliteCatalogGateway } from '@/infrastructure/stac/EarthSearchSatelliteCatalogGateway';
+import {
+  findGoogleStreetViewPanorama,
+  type StreetViewPanorama,
+} from '@/infrastructure/streetView/googleStreetView';
 import { OpenMeteoWeatherForecastGateway } from '@/infrastructure/weather/OpenMeteoWeatherForecastGateway';
 import { loadOpenMeteoSpatialMetadata } from '@/infrastructure/weather/loadOpenMeteoSpatialMetadata';
 import { MapViewportSnapshotStore } from '@/presentation/map/MapViewportSnapshotStore';
@@ -59,6 +63,7 @@ import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGene
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
 import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
+import { MapLibreStreetViewCoverageProtocol } from '@/presentation/map/StreetViewCoverageProtocol';
 import { trackVideoRecorderJobId } from '@/presentation/map/trackVideoWindow';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseTrackShareService } from '@/infrastructure/supabase/SupabaseTrackShareService';
@@ -78,6 +83,11 @@ export interface RuntimeServices {
   readonly idGenerator: IdGenerator;
   readonly logger: DiagnosticLogger;
   readonly elevationProvider: ElevationProvider | null;
+  /** The nearest Google panorama; null when none is in range. */
+  readonly findStreetViewPanorama: (
+    coordinate: { readonly longitude: number; readonly latitude: number },
+    signal: AbortSignal,
+  ) => Promise<StreetViewPanorama | null>;
   /** The same DEM as `elevationProvider`, loaded for CPU sunlight marches. */
   readonly terrainSampler: TerrainSamplerSource | null;
   readonly pointWeatherForecast: GetPointWeatherForecast;
@@ -215,6 +225,7 @@ export function createRuntimeServices(): RuntimeServices {
           mapProviderConfiguration.value.policy.requestTimeoutMs,
         )
       : null;
+  const streetViewCoverageProtocol = new MapLibreStreetViewCoverageProtocol();
   const mapLayers =
     mapProviderConfiguration.status === 'valid' &&
     contourTiles !== null &&
@@ -391,6 +402,7 @@ export function createRuntimeServices(): RuntimeServices {
       trailRouter?.dispose();
       mapLayers?.dispose();
       pointFeaturesProtocol?.dispose();
+      streetViewCoverageProtocol.dispose();
       userData.dispose();
       database.close();
     },
@@ -399,6 +411,8 @@ export function createRuntimeServices(): RuntimeServices {
     idGenerator,
     logger,
     elevationProvider,
+    findStreetViewPanorama: (coordinate, signal) =>
+      findGoogleStreetViewPanorama(httpClient, coordinate, signal),
     terrainSampler: elevationProvider,
     pointWeatherForecast,
     geocodingProviderConfiguration: geocodingConfiguration,

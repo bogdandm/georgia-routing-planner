@@ -56,7 +56,7 @@ contextual sidebar while the rail stays interactive. At 1900 CSS pixels and abov
 rail, sidebar, and detail pane form one floating surface above the full-viewport map.
 Changing sections or opening a pane never changes the map viewport. One right-side
 control column holds zoom, compass, geolocation, the 2D/3D selector, the quick map-layer
-chooser, the image comparison shortcut (desktop), and the ruler.
+chooser, the image comparison shortcut (desktop), the ruler, and Street View.
 
 Navigation collapses to the clickable Trail Planner logo, which keeps the same size and
 position in both states. With an active track, the collapsed state also shows the
@@ -272,13 +272,24 @@ prefer the fastest hiking time over the shortest distance, so they avoid needles
 climbs; without terrain data they fall back to distance only. Consecutive legs waiting
 for the router, such as both sides of an inserted point, are routed in one request on
 one graph. A pending routed leg reports tile download, graph construction, route terrain
-loading, and search progress while further clicks queue behind it. **Undo** and Mod+Z
-(Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
+loading, and search progress while further clicks queue behind it. That status keeps
+hints and progress to one line, so placing points does not move the pane; only a routing
+or elevation failure expands it. Below it, **Undo** and **Clear** start one row of route
+edits and **Create round trip** ends it, each an icon with its label; the track-level
+**Discard** and **Save** are pinned to the bottom of the pane, as in saved-track
+editing. **Create round trip** appends the plan's points and legs in reverse after its
+last point, so the route returns to the start along the same geometry without routing
+again; the turnaround point is not repeated, and the returning points stay editable like
+any others. The return mirrors the outbound terrain elevation instead of sampling it
+again, so the turnaround keeps its height, and gain and loss each become the outbound
+gain plus loss. It is unavailable before the plan has two points, while a leg waits for
+the router or the elevation loads, and when the plan already ends at its start. **Undo**
+and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
 [keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the last
-edit, including an insertion, move, deletion, mode switch, or **Clear**. Routing has a
-one-minute limit; a failed request undoes the edit that needed it and names the points
-without a nearby trail. Missing provider topology shows an unavailable state; there is
-no backend or fallback routing service. Topology rules are in
+edit, including an insertion, move, deletion, mode switch, round trip, or **Clear**.
+Routing has a one-minute limit; a failed request undoes the edit that needed it and
+names the points without a nearby trail. Missing provider topology shows an unavailable
+state; there is no backend or fallback routing service. Topology rules are in
 [runtime flows](./runtime-flows.md#browser-route-planning).
 
 After each accepted edit the browser samples terrain and recomputes metrics and the
@@ -342,12 +353,14 @@ name, canonical elevation, and aligned timestamps. GPX also writes track markers
 `<wpt>` elements before `<trk>`; KML is geometry-only.
 
 **Create reversed track** saves the track walked the other way as a new track named
-"_name_ (reversed)" in the same folder, then opens it. Segment and point order flip,
-track markers are copied, and start and end landmarks swap. Gain and loss swap exactly,
-and the estimate follows the new direction. Recorded time carries over only when the
-track is completely flat (known source and DEM gain and loss are all zero): timestamps
-mirror around the recording window, keeping duration and pauses. Otherwise timestamps
-are dropped and the duration becomes an **Estimated time**.
+"_name_ (reversed)" in the same folder, then opens it. Reversing a track whose name
+already carries the reversed suffix, in any app language, removes the suffix instead of
+adding another. Segment and point order flip, track markers are copied, and start and
+end landmarks swap. Gain and loss swap exactly, and the estimate follows the new
+direction. Recorded time carries over only when the track is completely flat (known
+source and DEM gain and loss are all zero): timestamps mirror around the recording
+window, keeping duration and pauses. Otherwise timestamps are dropped and the duration
+becomes an **Estimated time**.
 
 With usable elevation, the map colors every non-flat climb/descent grade subsegment of
 the active track, leaving flat spans blue; chart hover stays panel-only. Hovering or
@@ -686,7 +699,9 @@ Layers groups controls under source headings: Weather, Local GPX, Satellites, th
 terrain provider, and **OpenStreetMap via OpenFreeMap + OSM Shortbread**. Every map data
 source must appear under its provider heading, with an explicit control for each
 user-visible feature family outside the base canvas. Logical IDs map to allowlisted
-MapLibre layer IDs; native IDs never reach the UI.
+MapLibre layer IDs; native IDs never reach the UI. Google Street View coverage is the
+exception: it belongs to the Street View mode in the map controls and has no Layers
+control.
 
 - **Weather:** turning the weather map on routes to the Weather tab; turning it off and
   its opacity work here.
@@ -904,8 +919,15 @@ The seven-day outlook shows one card per date with Day and Night rows. Night `D`
 from the end of daylight on `D` to the start of daylight on `D+1`, so local midnight
 never splits a night; an eighth fetched date completes the last night. Each row shows
 the dominant sky, precipitation pattern, temperature, wind, and gust ranges in m/s, and
-the precipitation total. Activating a row opens a non-modal floating 24-hour table for
-that period that closes on Escape, outside click, or panel scroll.
+the precipitation total. The **Now · next 3 h** summary and Day and Night rows,
+including the track **By elevation** cards but not **Along the route** checkpoints, also
+show the period's greatest snow depth (Open-Meteo hourly `snow_depth`, in whole
+centimetres) when it rounds to at least 1 cm. Temperatures and metric values in these
+cards stay on one line; a temperature too wide for its column is drawn in a smaller font
+instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
+condition. Condition text wraps only between words and hyphenates a word too long for
+its column in the interface language. Activating a row opens a non-modal floating
+24-hour table for that period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the
@@ -1101,17 +1123,35 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   syncs, and never saves layer choices.
 - **Image comparison:** on desktop, the compare button below the camera button opens the
   Satellite comparison grid from any section (see [Comparison](#comparison)).
-- **Ruler:** the last button of that group toggles a session-only measurement; pressing
-  it again ends and discards the measurement. While it is on, primary map clicks add
-  numbered blue points joined by straight lines; it takes clicks from route planning and
-  an enabled weather map, while marker placement and a one-shot weather pick keep
-  precedence. There is no separate panel: a dashed line follows the cursor from the last
-  point, and a large label below the cursor shows the total distance through the cursor
-  and the terrain elevation difference between the first point and the cursor. On
-  coarse-pointer devices, which have no cursor, the label sits on the last tapped point
-  once there are two points and shows the measured total and the elevation difference
-  from the first point. Route planning uses the same cursor label with the distance of
-  the pending segment only.
+- **Ruler:** the next button toggles a session-only measurement; pressing it again ends
+  and discards the measurement. While it is on, primary map clicks add numbered blue
+  points joined by straight lines; it takes clicks from route planning and an enabled
+  weather map, while marker placement and a one-shot weather pick keep precedence. There
+  is no separate panel: a dashed line follows the cursor from the last point, and a
+  large label below the cursor shows the total distance through the cursor and the
+  terrain elevation difference between the first point and the cursor. On coarse-pointer
+  devices, which have no cursor, the label sits on the last tapped point once there are
+  two points and shows the measured total and the elevation difference from the first
+  point. Route planning uses the same cursor label with the distance of the pending
+  segment only.
+- **Street View:** the button after the ruler toggles a session-only Street View mode.
+  While it is on, a raster layer above roads and paths but below user tracks shows
+  Google coverage: thin teal lines for car imagery from zoom 13, and user photospheres
+  redrawn from Google's faint rings as solid teal discs with a white rim. A primary map
+  click looks up the nearest panorama within 250 m and opens Google's embedded viewer in
+  a modal without a title bar, inset 6 px from the viewport edges like the floating
+  sidebar and full screen on smartphones. A close button floats over the panorama beside
+  the viewer's full-screen button; closing keeps the mode on. A north-up mini map of the
+  basemap in the panorama's bottom-left corner marks the panorama with a teal dot and a
+  60° cone in the direction it opened, captioned **Initial view direction**: Google's
+  viewer reports neither later turns nor moves to other panoramas, so the mini map stays
+  on the opening view. When no panorama is in range or the lookup fails, a short notice
+  says so. Street View and the ruler are mutually exclusive, so turning one on ends the
+  other. Like the ruler, it takes clicks from route planning and an enabled weather map,
+  while marker placement and a one-shot weather pick keep precedence. Escape closes an
+  open panorama until focus moves into Google's viewer, whose keys the page cannot see;
+  the close button always works. A separate Escape on the map ends the mode and hides
+  the coverage layer, even while the panorama is fading out.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

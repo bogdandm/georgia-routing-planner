@@ -278,6 +278,37 @@ describe('TrackWeatherSection', () => {
     expect(execute).toHaveBeenCalledTimes(8);
   });
 
+  it('shows snow depth on elevation day cards but not on route checkpoints', async () => {
+    const forecastPoint = services.pointWeatherForecast.execute.bind(
+      services.pointWeatherForecast,
+    );
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockImplementation(
+      async (...args) => {
+        const forecast = await forecastPoint(...args);
+        return {
+          ...forecast,
+          hourly: forecast.hourly.map((hour) => ({ ...hour, snowDepthCm: 30 })),
+          days: forecast.days.map((day) => ({
+            ...day,
+            day: { ...day.day, snowDepthMaxCm: 30 },
+            night: { ...day.night, snowDepthMaxCm: 30 },
+          })),
+        };
+      },
+    );
+    renderSection(expandedPreferences);
+
+    const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
+    expect(
+      await within(highest).findByLabelText('Day snow depth up to 30 centimetres'),
+    ).toHaveTextContent('30 cm');
+    const route = screen.getByRole('list', { name: 'Forecast along the route' });
+    expect(
+      await within(route).findAllByRole('article', { name: /forecast$/ }),
+    ).toHaveLength(3);
+    expect(within(route).queryByLabelText(/snow depth/u)).not.toBeInTheDocument();
+  });
+
   it('adjusts route timing with weather closed and uses it when forecasts open', async () => {
     const execute = vi.spyOn(services.pointWeatherForecast, 'execute');
     const user = userEvent.setup();

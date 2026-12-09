@@ -12,8 +12,8 @@ export interface WeatherForecastValues {
   readonly weatherCode: number;
   readonly cloudCoverPercent: number;
   readonly visibilityMeters: number;
-  readonly windSpeedKmh: number;
-  readonly windGustsKmh: number;
+  readonly windSpeedMetresPerSecond: number;
+  readonly windGustsMetresPerSecond: number;
   readonly isDay: boolean;
 }
 
@@ -24,6 +24,8 @@ export interface CurrentWeatherForecast extends WeatherForecastValues {
 export interface HourlyWeatherForecast extends WeatherForecastValues {
   readonly time: string;
   readonly precipitationType: number;
+  /** Snow depth on the ground, converted from the provider's metres. */
+  readonly snowDepthCm: number;
 }
 
 export interface WeatherForecastData {

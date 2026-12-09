@@ -27,11 +27,13 @@ export type ForecastElevationSource =
 export interface PointWeatherForecastPeriod {
   readonly temperatureMinCelsius: number;
   readonly temperatureMaxCelsius: number;
-  readonly windSpeedMinKmh: number;
-  readonly windSpeedMaxKmh: number;
-  readonly windGustsMinKmh: number;
-  readonly windGustsMaxKmh: number;
+  readonly windSpeedMinMetresPerSecond: number;
+  readonly windSpeedMaxMetresPerSecond: number;
+  readonly windGustsMinMetresPerSecond: number;
+  readonly windGustsMaxMetresPerSecond: number;
   readonly precipitationMm: number;
+  /** Deepest hourly snow cover in the period. */
+  readonly snowDepthMaxCm: number;
   readonly status: WeatherPeriodStatus;
 }
 
@@ -93,17 +95,18 @@ export function summarizeWeatherPeriod(
     throw invalidResponse('The forecast weather period has no hourly samples.');
   }
   const temperatures = hours.map((hour) => hour.temperatureCelsius);
-  const windSpeeds = hours.map((hour) => hour.windSpeedKmh);
-  const windGusts = hours.map((hour) => hour.windGustsKmh);
+  const windSpeeds = hours.map((hour) => hour.windSpeedMetresPerSecond);
+  const windGusts = hours.map((hour) => hour.windGustsMetresPerSecond);
   const status = aggregateWeatherPeriodStatus(hours, kind);
   return {
     temperatureMinCelsius: Math.min(...temperatures),
     temperatureMaxCelsius: Math.max(...temperatures),
-    windSpeedMinKmh: Math.min(...windSpeeds),
-    windSpeedMaxKmh: Math.max(...windSpeeds),
-    windGustsMinKmh: Math.min(...windGusts),
-    windGustsMaxKmh: Math.max(...windGusts),
+    windSpeedMinMetresPerSecond: Math.min(...windSpeeds),
+    windSpeedMaxMetresPerSecond: Math.max(...windSpeeds),
+    windGustsMinMetresPerSecond: Math.min(...windGusts),
+    windGustsMaxMetresPerSecond: Math.max(...windGusts),
     precipitationMm: status.debug.precipTotal,
+    snowDepthMaxCm: Math.max(...hours.map((hour) => hour.snowDepthCm)),
     status,
   };
 }

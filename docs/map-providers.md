@@ -412,6 +412,39 @@ make each resource owner's metadata and access conditions authoritative. The app
 performs ordinary interactive viewing only: no download service, bulk retrieval, proxy,
 retry, or offline archive. Attribution credits NAPR/NSDI and links to the catalog layer.
 
+## Google Street View
+
+The session-only Street View mode (`src/infrastructure/streetView/googleStreetView.ts`)
+uses three keyless endpoints of Google's own web clients. They are undocumented, are not
+the Maps Platform Street View API, have no SLA, and can change without notice, so they
+are code constants rather than configuration entries. The application sends no key and
+must not claim Google Maps Platform compliance. Evidence below was observed on
+2026-12-07.
+
+| Purpose          | Endpoint                                                                                                                                    | Evidence                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coverage tiles   | `https://www.google.com/maps/vt?pb=…!2ssvv…!5f2…` (full template in the module)                                                             | PNG with CORS `*` and `max-age=3600`; `!5f2` returns 512 px scale-2 tiles. Content at z5–z19 and empty from z20, so the source stops at z19. Shortened `pb` variants return empty tiles; the `mts1…lyrs=svv` variant lacks photospheres. The `cc` and `svl` options select no subset: every tested variant returned the same tile or an empty one. |
+| Nearest panorama | `POST https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch`, `application/json+protobuf` | Works without a key; the preflight allows `content-type` and the response reflects the request origin. Status 5 means no panorama within the radius.                                                                                                                                                                                               |
+| Viewer           | `https://www.google.com/maps/embed?pb=!4v0!6m8!1m7!1s<typedId>!2m2!1d<lat>!2d<lng>!3f<heading>!4f<pitch>!5f0.78`                            | No `X-Frame-Options`; renders car panoramas and photospheres. `typedId` is the base64url protobuf `{1: frameType, 2: panoId}`; a bare photosphere id renders black.                                                                                                                                                                                |
+
+Coverage tiles load only while the mode is on and credit `© Google`. MapLibre reads them
+through the `street-view-coverage://` protocol: a worker, started with the first tile,
+fetches tiles without diagnostics logging and restyles them. From Google zoom 14, street
+lines are an opaque teal core inside an opaque pale halo; the worker drops the halo and
+keeps the core. Below zoom 14, Google draws translucent bands that merge into blobs over
+towns and also cover areas where zooms 14–17 have no line, so a zoom-13 tile takes its
+lines from its four zoom-14 tiles at half size (five requests per tile), and lower zooms
+show no lines. At every zoom, the worker recognizes photosphere dots by their
+translucent teal ring and pale fill and repaints them as solid discs. If Google changes
+those colors, the dots and any recolored lines disappear. A coordinate reaches Google
+only after a primary map click in the mode: the lookup searches 250 m around it with a
+10 s timeout and no retry, and sends no cookies. The embed loads in a credentialless
+iframe, so it gets no Google cookies either; Google's embed sends no
+`Cross-Origin-Resource-Policy` header, and the cross-origin isolated development and
+preview servers block it in an ordinary iframe. The embed posted no messages to the page
+on load or while the view was turned, and a cross-origin frame's address cannot be read,
+so the application knows only the position and heading the search returned.
+
 ## Rejected defaults
 
 - Public `tile.openstreetmap.org` raster tiles: the application uses vector OSM data.
@@ -486,11 +519,12 @@ Point, marker, and map-point forecasts use the anonymous generic endpoint
 (`src/infrastructure/weather/OpenMeteoWeatherForecastGateway.ts`). IFS HRES is ECMWF's 9
 km global deterministic model; the run time comes from the model's `meta.json`, and a
 metadata failure never substitutes the fetch time. Requests send the coordinate,
-`timezone=auto`, `forecast_days=8`, Celsius/km/h/mm units, allowlisted `current` and
+`timezone=auto`, `forecast_days=8`, Celsius, m/s and mm units, allowlisted `current` and
 `hourly` fields, and, when a local DEM sample exists, `elevation` for downscaling. They
 omit `daily` and `precipitation_probability`. The generic endpoint returns null
 `precipitation_type`, so the phase is derived from precipitation, rain, showers,
-snowfall, and WMO codes. Coordinates and responses are not persisted or logged.
+snowfall, and WMO codes. Hourly `snow_depth` arrives in metres (validated by its unit)
+and is converted to centimetres. Coordinates and responses are not persisted or logged.
 
 Forecast and `meta.json` requests retry HTTP 429, 500, 502, 503, and 504 up to three
 times with jittered exponential backoff from 1 s, or after the provider's `Retry-After`
@@ -532,3 +566,5 @@ release:
 3. Confirm desktop attribution stays visible and keyboard reachable in 2D and 3D.
 4. Simulate vector and DEM failure separately and confirm the documented behavior.
 5. Recheck provider policy, schema version, source-layer list, and attribution text.
+6. Turn on Street View and confirm coverage lines and solid photosphere discs appear and
+   a click on a line opens its panorama.

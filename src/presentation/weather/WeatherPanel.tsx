@@ -1,6 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import AirOutlinedIcon from '@mui/icons-material/AirOutlined';
 
 import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined';
@@ -16,6 +17,8 @@ import {
   Skeleton,
   Stack,
   Typography,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import {
   useCallback,
@@ -61,8 +64,11 @@ import {
 } from '@/presentation/weather/weatherConditionLabels';
 import {
   formatWeatherMillimetres,
+  formatWeatherSnowDepthCentimetres,
+  formatWeatherSnowDepthCentimetresValue,
   formatWeatherTemperatureRange,
   formatWeatherWindMetresPerSecond,
+  hasVisibleWeatherSnowDepth,
 } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
@@ -191,21 +197,50 @@ function forecastDate(date: string): Date {
 }
 
 function formatWindRange(
-  minimumKilometresPerHour: number,
-  maximumKilometresPerHour: number,
+  minimumMetresPerSecond: number,
+  maximumMetresPerSecond: number,
   i18n: I18n,
 ): string {
-  const minimum = formatWeatherWindMetresPerSecond(
-    minimumKilometresPerHour / 3.6,
-    i18n,
-  );
-  const maximum = formatWeatherWindMetresPerSecond(
-    maximumKilometresPerHour / 3.6,
-    i18n,
-  );
+  const minimum = formatWeatherWindMetresPerSecond(minimumMetresPerSecond, i18n);
+  const maximum = formatWeatherWindMetresPerSecond(maximumMetresPerSecond, i18n);
   return minimum === maximum
     ? i18n._(msg`${minimum} m/s`)
     : i18n._(msg`${minimum}…${maximum} m/s`);
+}
+
+/**
+ * One-line temperature that keeps the base font size set by `sx` and shrinks only when
+ * the column is too narrow for the whole string. The inner box is the size container
+ * (`cqi`), and `1em` is the base font; `0.64em` per character is a slightly generous
+ * average width for the bold tabular digits, signs, `…`, and `°C` in temperature ranges.
+ */
+function FittedTemperature({
+  ariaLabel,
+  sx,
+  text,
+}: {
+  readonly ariaLabel: string;
+  readonly sx: SxProps<Theme>;
+  readonly text: string;
+}) {
+  const fittedEms = (text.length * 0.64).toFixed(2);
+  return (
+    <Box sx={sx}>
+      <Box sx={{ containerType: 'inline-size' }}>
+        <Typography
+          variant="inherit"
+          aria-label={ariaLabel}
+          sx={{
+            fontSize: `min(1em, calc(100cqi / ${fittedEms}))`,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {text}
+        </Typography>
+      </Box>
+    </Box>
+  );
 }
 
 function errorMessage(code: PointWeatherForecastErrorCode): MessageDescriptor {
@@ -521,7 +556,7 @@ function LoadingForecast() {
   );
 }
 
-type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation';
+type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation' | 'snowDepth';
 
 interface PeriodDisplayValues {
   readonly temperature: string;
@@ -532,6 +567,9 @@ interface PeriodDisplayValues {
   readonly gustsLabel: string;
   readonly precipitation: string;
   readonly precipitationLabel: string;
+  /** Null when the period has no snow cover of at least one whole centimetre. */
+  readonly snowDepth: string | null;
+  readonly snowDepthLabel: string;
   readonly condition: string;
 }
 
@@ -544,22 +582,26 @@ function periodDisplayValues(
   const minimumTemperature = Math.round(period.temperatureMinCelsius).toString();
   const maximumTemperature = Math.round(period.temperatureMaxCelsius).toString();
   const minimumWind = formatWeatherWindMetresPerSecond(
-    period.windSpeedMinKmh / 3.6,
+    period.windSpeedMinMetresPerSecond,
     i18n,
   );
   const maximumWind = formatWeatherWindMetresPerSecond(
-    period.windSpeedMaxKmh / 3.6,
+    period.windSpeedMaxMetresPerSecond,
     i18n,
   );
   const minimumGusts = formatWeatherWindMetresPerSecond(
-    period.windGustsMinKmh / 3.6,
+    period.windGustsMinMetresPerSecond,
     i18n,
   );
   const maximumGusts = formatWeatherWindMetresPerSecond(
-    period.windGustsMaxKmh / 3.6,
+    period.windGustsMaxMetresPerSecond,
     i18n,
   );
   const millimetres = new Intl.NumberFormat(i18n.locale).format(period.precipitationMm);
+  const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
+    period.snowDepthMaxCm,
+    i18n,
+  );
   return {
     temperature: formatWeatherTemperatureRange(
       period.temperatureMinCelsius,
@@ -569,16 +611,30 @@ function periodDisplayValues(
     temperatureLabel: i18n._(
       msg`${label} temperature ${minimumTemperature} to ${maximumTemperature} degrees Celsius`,
     ),
-    wind: formatWindRange(period.windSpeedMinKmh, period.windSpeedMaxKmh, i18n),
+    wind: formatWindRange(
+      period.windSpeedMinMetresPerSecond,
+      period.windSpeedMaxMetresPerSecond,
+      i18n,
+    ),
     windLabel: i18n._(
       msg`${label} wind ${minimumWind} to ${maximumWind} metres per second`,
     ),
-    gusts: formatWindRange(period.windGustsMinKmh, period.windGustsMaxKmh, i18n),
+    gusts: formatWindRange(
+      period.windGustsMinMetresPerSecond,
+      period.windGustsMaxMetresPerSecond,
+      i18n,
+    ),
     gustsLabel: i18n._(
       msg`${label} gusts ${minimumGusts} to ${maximumGusts} metres per second`,
     ),
     precipitation: formatWeatherMillimetres(period.precipitationMm, i18n),
     precipitationLabel: i18n._(msg`${label} precipitation ${millimetres} millimetres`),
+    snowDepth: hasVisibleWeatherSnowDepth(period.snowDepthMaxCm)
+      ? formatWeatherSnowDepthCentimetres(period.snowDepthMaxCm, i18n)
+      : null,
+    snowDepthLabel: i18n._(
+      msg`${label} snow depth up to ${snowDepthCentimetres} centimetres`,
+    ),
     condition: i18n._(describeWeatherPeriodCondition(period.status.primary)),
   };
 }
@@ -598,6 +654,8 @@ function WeatherMetricIcon({
       <AirOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : kind === 'gusts' ? (
       <SpeedOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
+    ) : kind === 'snowDepth' ? (
+      <AcUnitOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : (
       <WaterDropOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     );
@@ -657,7 +715,7 @@ function CurrentMetricRow({
       sx={{
         minHeight: 16,
         display: 'grid',
-        gridTemplateColumns: '16px minmax(0, 1fr) max-content',
+        gridTemplateColumns: '16px minmax(min-content, 1fr) max-content',
         columnGap: 0.5,
         alignItems: 'center',
         color: kind === 'precipitation' ? 'info.dark' : 'text.primary',
@@ -786,27 +844,29 @@ function CurrentSummary({
             flex: 1,
             '@media (max-width: 319px)': {
               flex: 'initial',
+              alignSelf: 'stretch',
               alignItems: 'center',
               textAlign: 'center',
             },
           }}
         >
-          <Typography
-            aria-label={values.temperatureLabel}
+          <FittedTemperature
+            ariaLabel={values.temperatureLabel}
+            text={values.temperature}
             sx={{
+              alignSelf: 'stretch',
               fontSize: '1.5rem',
               fontWeight: 750,
               lineHeight: 1.15,
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
               '@media (max-width: 239px)': {
                 fontSize: '1.25rem',
               },
             }}
+          />
+          <Typography
+            variant="body2"
+            sx={{ minWidth: 0, lineHeight: 1.25, hyphens: 'auto' }}
           >
-            {values.temperature}
-          </Typography>
-          <Typography variant="body2" sx={{ minWidth: 0, lineHeight: 1.25 }}>
             {values.condition}
           </Typography>
         </Stack>
@@ -830,6 +890,14 @@ function CurrentSummary({
           value={values.precipitation}
           ariaLabel={values.precipitationLabel}
         />
+        {values.snowDepth === null ? null : (
+          <CurrentMetricRow
+            kind="snowDepth"
+            label={t`Snow depth`}
+            value={values.snowDepth}
+            ariaLabel={values.snowDepthLabel}
+          />
+        )}
       </Stack>
     </Box>
   );
@@ -851,6 +919,7 @@ function SummaryPeriod({
       component="article"
       aria-label={t`${label} forecast`}
       sx={{
+        containerType: 'inline-size',
         minWidth: 0,
         flex: 1,
         display: 'flex',
@@ -881,6 +950,12 @@ function SummaryPeriod({
             columnGap: 1,
             rowGap: 0.5,
             alignItems: 'start',
+            // Too narrow for temperature and metrics side by side: metrics go below.
+            '@container (width < 260px)': {
+              gridTemplateColumns: '44px minmax(0, 1fr)',
+              gridTemplateAreas:
+                '"label label" "graphic temperature" "graphic condition" "graphic metrics"',
+            },
           },
         }}
       >
@@ -927,15 +1002,14 @@ function SummaryPeriod({
             },
           }}
         >
-          <Typography
-            variant="body2"
-            aria-label={values.temperatureLabel}
+          <FittedTemperature
+            ariaLabel={values.temperatureLabel}
+            text={values.temperature}
             sx={{
               gridArea: 'temperature',
+              typography: 'body2',
               fontWeight: 700,
               lineHeight: 1.25,
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
               '@media (max-width: 479px)': {
                 fontSize: '1.35rem',
                 lineHeight: 1.15,
@@ -944,9 +1018,7 @@ function SummaryPeriod({
                 fontSize: '1.15rem',
               },
             }}
-          >
-            {values.temperature}
-          </Typography>
+          />
           <Typography
             variant="body2"
             sx={{
@@ -954,6 +1026,7 @@ function SummaryPeriod({
               display: 'none',
               minWidth: 0,
               lineHeight: 1.25,
+              hyphens: 'auto',
               '@media (max-width: 479px)': {
                 display: 'block',
                 alignSelf: 'start',
@@ -971,6 +1044,9 @@ function SummaryPeriod({
                 flexDirection: 'column',
                 alignSelf: 'start',
                 justifySelf: 'end',
+                '@container (width < 260px)': {
+                  justifySelf: 'start',
+                },
               },
             }}
           >
@@ -1022,6 +1098,14 @@ function SummaryPeriod({
                 value={values.precipitation}
                 ariaLabel={values.precipitationLabel}
               />
+              {values.snowDepth === null ? null : (
+                <CompactMetricValue
+                  kind="snowDepth"
+                  label={t`${label} snow depth`}
+                  value={values.snowDepth}
+                  ariaLabel={values.snowDepthLabel}
+                />
+              )}
             </Box>
           </Box>
         </Box>
@@ -1033,7 +1117,9 @@ function SummaryPeriod({
 /**
  * One forecast period row. With `onOpen` it is a button; `openLabel` names its action
  * and defaults to opening the 24-hour table. `stacked` always places the condition under
- * the temperature, the layout narrow viewports use, for rows in narrow containers.
+ * the temperature, the layout narrow viewports use, for rows in narrow containers. Rows
+ * narrower than the stacked layout needs move precipitation and wind below the condition.
+ * `showSnowDepth` adds the period's snow depth; only Day and Night rows opt in.
  */
 export function DailyPeriodRow({
   dateLabel,
@@ -1042,6 +1128,7 @@ export function DailyPeriodRow({
   onOpen,
   openLabel,
   period,
+  showSnowDepth = false,
   stacked = false,
 }: {
   readonly dateLabel: string;
@@ -1050,6 +1137,7 @@ export function DailyPeriodRow({
   readonly onOpen?: (triggerElement: HTMLElement) => void;
   readonly openLabel?: string;
   readonly period: PointWeatherForecastPeriod;
+  readonly showSnowDepth?: boolean;
   readonly stacked?: boolean;
 }) {
   const { i18n, t } = useLingui();
@@ -1060,6 +1148,15 @@ export function DailyPeriodRow({
     gridTemplateAreas:
       '"icon temperature precipitation metrics" "icon condition precipitation metrics"',
     rowGap: 0,
+  } as const;
+  /**
+   * Below this row width the stacked temperature column would be only a few pixels, so
+   * every block takes the full width beside the icon.
+   */
+  const narrowGrid = {
+    gridTemplateColumns: '36px minmax(0, 1fr)',
+    gridTemplateAreas:
+      '"icon temperature" "icon condition" "icon precipitation" "icon metrics"',
   } as const;
   const rowSx = {
     width: '100%',
@@ -1076,6 +1173,7 @@ export function DailyPeriodRow({
     textAlign: 'left',
     ...(stacked ? stackedGrid : {}),
     '@media (max-width: 479px)': stackedGrid,
+    '@container (width < 252px)': narrowGrid,
   } as const;
   /* eslint-enable lingui/no-unlocalized-strings */
   const content = (
@@ -1083,27 +1181,23 @@ export function DailyPeriodRow({
       <Box sx={{ gridArea: 'icon', display: 'grid', placeItems: 'center' }}>
         <PeriodGraphic isDay={isDay} label={label} period={period} size={36} />
       </Box>
-      <Typography
-        variant="caption"
-        aria-label={values.temperatureLabel}
+      <FittedTemperature
+        ariaLabel={values.temperatureLabel}
+        text={values.temperature}
         sx={{
           gridArea: 'temperature',
           fontSize: '0.75rem',
           fontWeight: 700,
           lineHeight: 1.25,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: 'nowrap',
         }}
-      >
-        {values.temperature}
-      </Typography>
+      />
       <Typography
         variant="caption"
         sx={{
           gridArea: 'condition',
           minWidth: 0,
           whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
+          hyphens: 'auto',
           fontSize: '0.68rem',
           lineHeight: 1.2,
         }}
@@ -1118,6 +1212,15 @@ export function DailyPeriodRow({
           ariaLabel={values.precipitationLabel}
           compact
         />
+        {!showSnowDepth || values.snowDepth === null ? null : (
+          <CompactMetricValue
+            kind="snowDepth"
+            label={t`${label} snow depth`}
+            value={values.snowDepth}
+            ariaLabel={values.snowDepthLabel}
+            compact
+          />
+        )}
       </Box>
       <Stack spacing={0} sx={{ gridArea: 'metrics', minWidth: 0 }}>
         <CompactMetricValue
@@ -1138,7 +1241,11 @@ export function DailyPeriodRow({
     </>
   );
   return (
-    <Box component="article" aria-label={t`${label} forecast`}>
+    <Box
+      component="article"
+      aria-label={t`${label} forecast`}
+      sx={{ containerType: 'inline-size' }}
+    >
       {onOpen === undefined ? (
         <Box sx={rowSx}>{content}</Box>
       ) : (
@@ -1212,10 +1319,15 @@ function ForecastSummary({
   );
 }
 
-/** Outlined forecast card with a labelled left column, as in the 7-day forecast. */
+/**
+ * Outlined forecast card with a labelled left column, as in the 7-day forecast.
+ * `sharedHeaderColumn` takes both columns from a parent grid through `subgrid`, so a list
+ * can size every header to its widest title; `headerWidth` is then ignored.
+ */
 export function WeatherForecastCard({
   children,
   headerWidth = 52,
+  sharedHeaderColumn = false,
   highlighted = false,
   label,
   subtitle,
@@ -1223,6 +1335,7 @@ export function WeatherForecastCard({
 }: {
   readonly children: ReactNode;
   readonly headerWidth?: number;
+  readonly sharedHeaderColumn?: boolean;
   readonly highlighted?: boolean;
   readonly label: string;
   readonly subtitle: string;
@@ -1236,7 +1349,10 @@ export function WeatherForecastCard({
       aria-label={label}
       sx={{
         display: 'grid',
-        gridTemplateColumns: `${headerWidth.toString()}px minmax(0, 1fr)`,
+        gridColumn: sharedHeaderColumn ? '1 / -1' : undefined,
+        gridTemplateColumns: sharedHeaderColumn
+          ? 'subgrid'
+          : `${headerWidth.toString()}px minmax(0, 1fr)`,
         borderColor: 'divider',
         borderRadius: 1.25,
         overflow: 'hidden',
@@ -1298,6 +1414,7 @@ function DayForecastRow({
         label={t`Day`}
         period={day.day}
         isDay
+        showSnowDepth
         onOpen={(triggerElement) => {
           onOpenHourly(day, true, triggerElement);
         }}
@@ -1308,6 +1425,7 @@ function DayForecastRow({
         label={t`Night`}
         period={day.night}
         isDay={false}
+        showSnowDepth
         onOpen={(triggerElement) => {
           onOpenHourly(day, false, triggerElement);
         }}

@@ -117,7 +117,7 @@ msgid "{minutes}m"
 msgstr "{minutes}m"
 
 #. js-lingui-id: rXvqYW
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/reversedTrackName.ts
 msgid "{name} (reversed)"
 msgstr "{name} (reversed)"
 
@@ -507,6 +507,11 @@ msgstr "Create folder"
 #: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Create reversed track"
 msgstr "Create reversed track"
+
+#. js-lingui-id: INItlz
+#: src/presentation/tracks/RoutePlanControls.tsx
+msgid "Create round trip"
+msgstr "Create round trip"
 
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx

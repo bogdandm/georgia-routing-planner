@@ -133,7 +133,6 @@ import {
 import {
   LOCAL_TRACK_SCHEMA_VERSION,
   MAXIMUM_TRACK_MARKERS,
-  MAXIMUM_TRACK_NAME_LENGTH,
   localTrackSegments,
   normalizeLocalTrackName,
   TrackNameError,
@@ -187,6 +186,7 @@ import {
   ElevationProfileChart,
 } from '@/presentation/tracks/ElevationProfileChart';
 import {
+  RoutePlanCommitControls,
   RoutePlanControls,
   RoutePlanStatus,
   TrackEditControls,
@@ -198,6 +198,7 @@ import {
   TrackStats,
   type TrackStatsMetrics,
 } from '@/presentation/tracks/TrackSummary';
+import { reversedTrackName } from '@/presentation/tracks/reversedTrackName';
 import { TrackSectionHeading } from '@/presentation/tracks/TrackSectionHeading';
 import { MarkerEditorDialog } from '@/presentation/markers/MarkerEditorDialog';
 import { ClimbsDescentsSection } from '@/presentation/tracks/ClimbsDescentsSection';
@@ -257,6 +258,7 @@ import {
   trackPathAnchorDistances,
   nearestTrackPathAnchor,
   placeTrackPathPoint,
+  roundTripTrackPath,
   setRoutePlanName,
   setTrackPathInsertionMode,
   setTrackPathLegMode,
@@ -3131,11 +3133,9 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     const source = active.summary;
     const generation = importGeneration.current;
     const saveReversedTrack = async () => {
-      // Shorten the source name so the localized suffix fits the name length limit.
-      let name = source.name;
-      const overflow = t`${name} (reversed)`.length - MAXIMUM_TRACK_NAME_LENGTH;
-      if (overflow > 0) name = name.slice(0, -overflow).trimEnd();
-      const normalizedName = normalizeLocalTrackName(t`${name} (reversed)`);
+      const normalizedName = normalizeLocalTrackName(
+        reversedTrackName(i18n, source.name),
+      );
       const reversed = reverseTrack(source, active.content);
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Track ID prefix.
       const trackId = `local:${idGenerator.generate()}`;
@@ -3213,7 +3213,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     recalculationState,
     reloadSummaries,
     saveLatestOpenedTrackId,
-    t,
+    i18n,
     trackContentHasher,
     userData,
   ]);
@@ -7128,33 +7128,6 @@ export function TrackDetailsPane({
             check={activeBorderZones}
             revealCount={borderZoneWarningReveals}
           />
-          {active.kind === 'route-plan' ? (
-            <RoutePlanControls
-              draft={active}
-              naming={routePlanNaming}
-              elevationProgress={elevationProgress}
-              onClear={clearRoutePlan}
-              onDiscard={discardRoutePlan}
-              onNameChange={setActiveName}
-              onSave={() => void saveRoutePlan()}
-              onUndo={undoPathEdit}
-              presetControl={
-                <HikingTimePresetSelect
-                  label={t`Hiking time preset`}
-                  settings={presetSettings}
-                  value={activeTrackWeatherTimeline.presetId}
-                  onChange={(presetId) => {
-                    updateActiveTrackWeatherTimeline({
-                      ...activeTrackWeatherTimeline,
-                      presetId,
-                    });
-                  }}
-                  allowDefault
-                  estimates={activePresetEstimates}
-                />
-              }
-            />
-          ) : null}
           {active.kind === 'saved' && active.edit !== null ? (
             <RoutePlanStatus
               draft={active.edit}
@@ -7163,25 +7136,27 @@ export function TrackDetailsPane({
           ) : null}
           {active.kind === 'preview' ? (
             <Stack spacing={2}>
-              <TextField
-                size="small"
-                label={t`Track name`}
-                value={active.name}
-                onChange={(event) => {
-                  setActiveName(event.target.value);
-                }}
-                slotProps={{ htmlInput: { maxLength: 200 } }}
-              />
-              <GeneratedTrackName
-                naming={
-                  active.preparationStatus === 'preparing'
-                    ? PREPARING_TRACK_NAMING
-                    : active.preparationStatus === 'failed'
-                      ? UNAVAILABLE_TRACK_NAMING
-                      : active
-                }
-                onApply={setActiveName}
-              />
+              <Stack spacing={1}>
+                <TextField
+                  size="small"
+                  label={t`Track name`}
+                  value={active.name}
+                  onChange={(event) => {
+                    setActiveName(event.target.value);
+                  }}
+                  slotProps={{ htmlInput: { maxLength: 200 } }}
+                />
+                <GeneratedTrackName
+                  naming={
+                    active.preparationStatus === 'preparing'
+                      ? PREPARING_TRACK_NAMING
+                      : active.preparationStatus === 'failed'
+                        ? UNAVAILABLE_TRACK_NAMING
+                        : active
+                  }
+                  onApply={setActiveName}
+                />
+              </Stack>
               {active.preparationStatus === 'failed' ? (
                 <Alert severity="warning">{i18n._(active.preparationError)}</Alert>
               ) : null}
@@ -7276,10 +7251,11 @@ export function TrackDetailsPane({
             </>
           ) : null}
           {/* Every collapsible section is a direct DOM child here, fragments included,
-              so each one after the first gets a divider with 8 px on either side. The
-              divider spans the whole panel: the section bleeds through the panel's
-              16 px padding and pads its content back. Flex gap keeps those margins,
-              which Stack's margin spacing would reset. */}
+              so each one after the first gets a divider with 8 px on either side; a
+              route plan's controls come first, so Track details is divided from them
+              like any later section. The divider spans the whole panel: the section
+              bleeds through the panel's 16 px padding and pads its content back. Flex
+              gap keeps those margins, which Stack's margin spacing would reset. */}
           <Stack
             spacing={1}
             useFlexGap
@@ -7294,6 +7270,34 @@ export function TrackDetailsPane({
               },
             }}
           >
+            {active.kind === 'route-plan' ? (
+              <RoutePlanControls
+                draft={active}
+                naming={routePlanNaming}
+                elevationProgress={elevationProgress}
+                onClear={clearRoutePlan}
+                onNameChange={setActiveName}
+                onRoundTrip={() => {
+                  editActivePath(roundTripTrackPath);
+                }}
+                onUndo={undoPathEdit}
+                presetControl={
+                  <HikingTimePresetSelect
+                    label={t`Hiking time preset`}
+                    settings={presetSettings}
+                    value={activeTrackWeatherTimeline.presetId}
+                    onChange={(presetId) => {
+                      updateActiveTrackWeatherTimeline({
+                        ...activeTrackWeatherTimeline,
+                        presetId,
+                      });
+                    }}
+                    allowDefault
+                    estimates={activePresetEstimates}
+                  />
+                }
+              />
+            ) : null}
             <Box component="section">
               <TrackSectionHeading
                 title={t`Track details`}
@@ -7457,6 +7461,15 @@ export function TrackDetailsPane({
           ) : null}
         </Stack>
       </Box>
+      {active.kind === 'route-plan' ? (
+        <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          <RoutePlanCommitControls
+            draft={active}
+            onDiscard={discardRoutePlan}
+            onSave={() => void saveRoutePlan()}
+          />
+        </Box>
+      ) : null}
       {active.kind === 'saved' && active.edit !== null ? (
         <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
           <TrackEditControls

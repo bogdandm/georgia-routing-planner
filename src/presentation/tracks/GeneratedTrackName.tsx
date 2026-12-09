@@ -85,7 +85,7 @@ export function GeneratedTrackName({
     placeholder = t`No place name found`;
   }
   return (
-    <Stack spacing={2}>
+    <Stack spacing={1}>
       <Button
         size="small"
         variant="text"

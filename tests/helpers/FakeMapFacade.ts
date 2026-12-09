@@ -32,6 +32,7 @@ import type { TrackVideoRoute } from '@/presentation/map/trackVideo';
 export class FakeMapFacade implements MapFacade {
   readonly #listeners = new Set<() => void>();
   readonly #planningClickListeners = new Set<(coordinate: MapCoordinate) => void>();
+  readonly #streetViewClickListeners = new Set<(coordinate: MapCoordinate) => void>();
   readonly #trackPointClickListeners = new Set<(click: TrackPointClick) => void>();
   readonly #borderZoneEntryClickListeners = new Set<() => void>();
   readonly #trackPointHoverListeners = new Set<
@@ -124,6 +125,19 @@ export class FakeMapFacade implements MapFacade {
 
   public emitPlanningClick(coordinate: MapCoordinate): void {
     for (const listener of this.#planningClickListeners) listener(coordinate);
+  }
+
+  public subscribeStreetViewClicks(
+    listener: (coordinate: MapCoordinate) => void,
+  ): () => void {
+    this.#streetViewClickListeners.add(listener);
+    return () => {
+      this.#streetViewClickListeners.delete(listener);
+    };
+  }
+
+  public emitStreetViewClick(coordinate: MapCoordinate): void {
+    for (const listener of this.#streetViewClickListeners) listener(coordinate);
   }
 
   public subscribeTrackPointClicks(
@@ -300,6 +314,7 @@ export class FakeMapFacade implements MapFacade {
     this.destroyed = true;
     this.#listeners.clear();
     this.#planningClickListeners.clear();
+    this.#streetViewClickListeners.clear();
     this.#trackPointClickListeners.clear();
     this.#movementListeners.clear();
   }

@@ -1,7 +1,7 @@
-import { setupI18n, type Messages } from '@lingui/core';
+import { setupI18n, type MessageDescriptor, type Messages } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 
-import type { AppLocale } from '@/domain/localization/appLocale';
+import { APP_LOCALES, type AppLocale } from '@/domain/localization/appLocale';
 import { messages as enCore } from '@/locales/en/core.po';
 import { messages as enLayers } from '@/locales/en/layers.po';
 import { messages as enMap } from '@/locales/en/map.po';
@@ -56,6 +56,15 @@ const messagesByLocale = {
 export const appI18n = setupI18n();
 
 appI18n.load(messagesByLocale);
+
+const i18nByLocale = APP_LOCALES.map((locale) =>
+  setupI18n({ locale, messages: { [locale]: messagesByLocale[locale] } }),
+);
+
+/** Renders a message in every app locale, for recognizing text saved under another locale. */
+export function translateInEveryLocale(descriptor: MessageDescriptor): string[] {
+  return i18nByLocale.map((i18n) => i18n._(descriptor));
+}
 
 export function activateAppLocale(locale: AppLocale): void {
   appI18n.activate(locale);

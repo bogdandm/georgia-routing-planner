@@ -4,7 +4,6 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Map, { AttributionControl, type MapRef } from 'react-map-gl/maplibre';
 
-import type { TrackTimingPoint } from '@/application/weather/TrackWeatherForecast';
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import { synchronizeMapAttributionDisclosure } from '@/presentation/map/mapAttributionControl';
 import { downloadFile } from '@/presentation/downloadFile';
@@ -29,22 +28,6 @@ import {
   type TrackVideoJob,
 } from '@/presentation/map/trackVideoWindow';
 import { VideoRecordingProgress } from '@/presentation/map/VideoRecordingProgress';
-
-/** The route's own segments as map lines; a segment of one point draws nothing. */
-function trackLines(
-  points: readonly TrackTimingPoint[],
-): (readonly [number, number])[][] {
-  const lines: (readonly [number, number])[][] = [];
-  let segmentIndex: number | null = null;
-  for (const point of points) {
-    if (point.sourceSegmentIndex !== segmentIndex) {
-      segmentIndex = point.sourceSegmentIndex;
-      lines.push([]);
-    }
-    lines.at(-1)?.push(point.coordinate);
-  }
-  return lines.filter((line) => line.length >= 2);
-}
 
 /** Resolves once the map has started, or rejects when it cannot start or `signal` stops. */
 function mapStarted(facade: MapLibreFacade, signal: AbortSignal): Promise<void> {
@@ -84,8 +67,9 @@ const jobWaitMs = 10_000;
 /**
  * The popup window that records a track video at a fixed frame shape. The opener sends
  * the job over the track video channel and is done; this page shows only the map, sized
- * to the frame, with the stored layer choices, the job's camera, 3D mode, sun minute,
- * and track, records it, downloads the MP4, and closes. A failure stays on screen.
+ * to the frame, with the main map's layers, track, markers, and Sentinel imagery, the
+ * job's camera, 3D mode, and sun minute, records it, downloads the MP4, and closes. A
+ * failure stays on screen.
  */
 export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
   const { i18n, t } = useLingui();
@@ -158,20 +142,23 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
     };
   }, [jobId]);
 
-  // The map mounts only after the stored layer choices load: restoring them re-arms the
-  // session start of the sun minute, which the map's first draw must consume before the
-  // job's minute is set, or it would replace the first frame's minute.
+  // The map mounts only after the stored layer choices load and the main map's content
+  // replaces them: restoring them re-arms the session start of the sun minute, which the
+  // map's first draw must consume before the job's minute is set, or it would replace the
+  // first frame's minute.
   useEffect(() => {
     // Without layers the recording reports its failure as soon as the job arrives.
-    if (mapLayers === null) return;
+    if (mapLayers === null || job === null) return;
     let active = true;
     void mapLayers.restorePersistedState().finally(() => {
-      if (active) setLayersRestored(true);
+      if (!active) return;
+      mapLayers.showTrackVideoMapContent(job.mapContent);
+      setLayersRestored(true);
     });
     return () => {
       active = false;
     };
-  }, [mapLayers]);
+  }, [job, mapLayers]);
 
   const handleMapRef = useCallback(
     (mapRef: MapRef | null) => {
@@ -196,6 +183,13 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
     const controller = new AbortController();
     const record = async (): Promise<Uint8Array> => {
       await mapStarted(facade, controller.signal);
+      const imagery = await mapLayers.applyTrackVideoSentinel(
+        job.mapContent.sentinel,
+        controller.signal,
+      );
+      controller.signal.throwIfAborted();
+      if (imagery.status === 'failed') throw new Error(imagery.problem.code);
+      if (imagery.status === 'cancelled') throw new Error('The imagery was replaced.');
       if (job.terrainMode === 'terrain') {
         // Retried like the workspace's 3D switch, which this view copies.
         let result = await facade.setTerrainMode('terrain');
@@ -209,8 +203,6 @@ export function TrackVideoRecorderPage({ jobId }: { readonly jobId: string }) {
         controller.signal.throwIfAborted();
       }
       mapLayers.setSunShadow({ enabled: true, instantMs: job.sunInstantMs });
-      const drawn = mapLayers.setImportedTrackGeometry([trackLines(job.route.points)]);
-      if (drawn.status === 'failed') throw new Error('The track could not be drawn.');
       const startedAtMs = performance.now();
       return facade.recordTrackVideo(
         {

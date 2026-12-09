@@ -1,4 +1,5 @@
 import type { MapCamera } from '@/application/ports/MapCameraRepository';
+import type { TrackVideoMapContent } from '@/presentation/map/MapLibreLayerController';
 import type { TerrainMode } from '@/presentation/map/mapTypes';
 import type { TrackVideoRouteData } from '@/presentation/map/trackVideo';
 
@@ -89,6 +90,8 @@ export interface TrackVideoJob {
   /** Download name of the finished video. */
   readonly filename: string;
   readonly route: TrackVideoRouteData;
+  /** What the main map draws, shown the same way in the recorder window. */
+  readonly mapContent: TrackVideoMapContent;
 }
 
 /** The recorder window asks for its job with `{ jobId, type: 'ready' }` once it listens. */

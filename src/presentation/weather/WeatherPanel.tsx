@@ -1280,7 +1280,11 @@ function ForecastSummary({
   );
 }
 
-/** Outlined forecast card with a labelled left column, as in the 7-day forecast. */
+/**
+ * Outlined forecast card with a labelled left column, as in the 7-day forecast.
+ * `headerWidth="shared"` takes both columns from a parent grid through `subgrid`, so a
+ * list can size every header to its widest title.
+ */
 export function WeatherForecastCard({
   children,
   headerWidth = 52,
@@ -1290,7 +1294,7 @@ export function WeatherForecastCard({
   title,
 }: {
   readonly children: ReactNode;
-  readonly headerWidth?: number;
+  readonly headerWidth?: number | 'shared';
   readonly highlighted?: boolean;
   readonly label: string;
   readonly subtitle: string;
@@ -1304,7 +1308,11 @@ export function WeatherForecastCard({
       aria-label={label}
       sx={{
         display: 'grid',
-        gridTemplateColumns: `${headerWidth.toString()}px minmax(0, 1fr)`,
+        gridColumn: headerWidth === 'shared' ? '1 / -1' : undefined,
+        gridTemplateColumns:
+          headerWidth === 'shared'
+            ? 'subgrid'
+            : `${headerWidth.toString()}px minmax(0, 1fr)`,
         borderColor: 'divider',
         borderRadius: 1.25,
         overflow: 'hidden',

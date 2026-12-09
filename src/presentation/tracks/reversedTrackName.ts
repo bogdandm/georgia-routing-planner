@@ -19,15 +19,18 @@ function reversedTrackNameMessage(name: string) {
 export function reversedTrackName(i18n: I18n, sourceName: string): string {
   const name = sourceName.trim();
   for (const template of translateInEveryLocale(reversedTrackNameMessage(NAME_SLOT))) {
-    const [prefix = '', suffix = ''] = template
-      .split(NAME_SLOT)
-      .map((part) => part.trim());
+    // Trim only the outer edges: the separator next to the name is part of the affix.
+    const [prefix = '', suffix = ''] = template.split(NAME_SLOT);
+    const trimmedPrefix = prefix.trimStart();
+    const trimmedSuffix = suffix.trimEnd();
     if (
-      name.length > prefix.length + suffix.length &&
-      name.startsWith(prefix) &&
-      name.endsWith(suffix)
+      name.length > trimmedPrefix.length + trimmedSuffix.length &&
+      name.startsWith(trimmedPrefix) &&
+      name.endsWith(trimmedSuffix)
     ) {
-      const original = name.slice(prefix.length, name.length - suffix.length).trim();
+      const original = name
+        .slice(trimmedPrefix.length, name.length - trimmedSuffix.length)
+        .trim();
       if (original !== '') return original;
     }
   }

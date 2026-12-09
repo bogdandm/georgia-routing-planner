@@ -39,6 +39,17 @@ describe('reversedTrackName', () => {
     expect(reversedTrackName(appI18n, '(reversed)')).toBe('(reversed) (reversed)');
   });
 
+  it('treats a suffix without the generated separator as part of the name', () => {
+    activateAppLocale('en');
+
+    expect(reversedTrackName(appI18n, 'Ridge(reversed)')).toBe(
+      'Ridge(reversed) (reversed)',
+    );
+    expect(reversedTrackName(appI18n, 'Ridge(в обратную сторону)')).toBe(
+      'Ridge(в обратную сторону) (reversed)',
+    );
+  });
+
   it('shortens a long name so the suffix fits the name length limit', () => {
     activateAppLocale('en');
 

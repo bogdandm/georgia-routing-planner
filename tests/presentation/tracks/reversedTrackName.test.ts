@@ -23,10 +23,14 @@ describe('reversedTrackName', () => {
 
   it('removes a reversed suffix saved under another locale', () => {
     activateAppLocale('en');
-    expect(reversedTrackName(appI18n, 'Ridge trail (в обратную сторону)')).toBe('Ridge trail');
+    expect(reversedTrackName(appI18n, 'Ridge trail (в обратную сторону)')).toBe(
+      'Ridge trail',
+    );
 
     activateAppLocale('ru');
-    expect(reversedTrackName(appI18n, '  Ridge trail   (reversed)  ')).toBe('Ridge trail');
+    expect(reversedTrackName(appI18n, '  Ridge trail   (reversed)  ')).toBe(
+      'Ridge trail',
+    );
   });
 
   it('adds the suffix to a name that is only the suffix', () => {

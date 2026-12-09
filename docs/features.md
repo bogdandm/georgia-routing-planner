@@ -353,12 +353,12 @@ name, canonical elevation, and aligned timestamps. GPX also writes track markers
 **Create reversed track** saves the track walked the other way as a new track named
 "_name_ (reversed)" in the same folder, then opens it. Reversing a track whose name
 already carries the reversed suffix, in any app language, removes the suffix instead of
-adding another. Segment and point order flip,
-track markers are copied, and start and end landmarks swap. Gain and loss swap exactly,
-and the estimate follows the new direction. Recorded time carries over only when the
-track is completely flat (known source and DEM gain and loss are all zero): timestamps
-mirror around the recording window, keeping duration and pauses. Otherwise timestamps
-are dropped and the duration becomes an **Estimated time**.
+adding another. Segment and point order flip, track markers are copied, and start and
+end landmarks swap. Gain and loss swap exactly, and the estimate follows the new
+direction. Recorded time carries over only when the track is completely flat (known
+source and DEM gain and loss are all zero): timestamps mirror around the recording
+window, keeping duration and pauses. Otherwise timestamps are dropped and the duration
+becomes an **Estimated time**.
 
 With usable elevation, the map colors every non-flat climb/descent grade subsegment of
 the active track, leaving flat spans blue; chart hover stays panel-only. Hovering or

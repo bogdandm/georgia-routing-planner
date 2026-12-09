@@ -19,7 +19,9 @@ function reversedTrackNameMessage(name: string) {
 export function reversedTrackName(i18n: I18n, sourceName: string): string {
   const name = sourceName.trim();
   for (const template of translateInEveryLocale(reversedTrackNameMessage(NAME_SLOT))) {
-    const [prefix = '', suffix = ''] = template.split(NAME_SLOT).map((part) => part.trim());
+    const [prefix = '', suffix = ''] = template
+      .split(NAME_SLOT)
+      .map((part) => part.trim());
     if (
       name.length > prefix.length + suffix.length &&
       name.startsWith(prefix) &&

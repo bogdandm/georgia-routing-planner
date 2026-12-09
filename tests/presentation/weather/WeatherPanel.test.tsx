@@ -425,9 +425,9 @@ describe('WeatherPanel', () => {
     });
     expect(within(currentSummary).queryByText('Snow depth')).not.toBeInTheDocument();
     expect(
-      within(within(summary).getByRole('article', { name: 'Day forecast' })).getByLabelText(
-        'Day snow depth up to 62 centimetres',
-      ),
+      within(
+        within(summary).getByRole('article', { name: 'Day forecast' }),
+      ).getByLabelText('Day snow depth up to 62 centimetres'),
     ).toHaveTextContent('62 cm');
     expect(
       within(

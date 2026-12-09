@@ -3133,7 +3133,9 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     const source = active.summary;
     const generation = importGeneration.current;
     const saveReversedTrack = async () => {
-      const normalizedName = normalizeLocalTrackName(reversedTrackName(i18n, source.name));
+      const normalizedName = normalizeLocalTrackName(
+        reversedTrackName(i18n, source.name),
+      );
       const reversed = reverseTrack(source, active.content);
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Track ID prefix.
       const trackId = `local:${idGenerator.generate()}`;

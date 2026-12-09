@@ -35,7 +35,10 @@ export function formatWeatherVisibilityKilometres(
   return formatWholeWeatherNumber(valueInMeters / 1_000, i18n);
 }
 
-export function formatWeatherSnowDepthCentimetresValue(value: number, i18n: I18n): string {
+export function formatWeatherSnowDepthCentimetresValue(
+  value: number,
+  i18n: I18n,
+): string {
   return formatWholeWeatherNumber(value, i18n);
 }
 

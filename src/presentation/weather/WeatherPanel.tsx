@@ -225,7 +225,12 @@ function FittedTemperature({
 }) {
   const fittedEms = (text.length * 0.64).toFixed(2);
   return (
-    <Box sx={[{ minWidth: 0, containerType: 'inline-size' }, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <Box
+      sx={[
+        { minWidth: 0, containerType: 'inline-size' },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
       <Typography
         variant="inherit"
         aria-label={ariaLabel}
@@ -609,11 +614,19 @@ function periodDisplayValues(
     temperatureLabel: i18n._(
       msg`${label} temperature ${minimumTemperature} to ${maximumTemperature} degrees Celsius`,
     ),
-    wind: formatWindRange(period.windSpeedMinMetresPerSecond, period.windSpeedMaxMetresPerSecond, i18n),
+    wind: formatWindRange(
+      period.windSpeedMinMetresPerSecond,
+      period.windSpeedMaxMetresPerSecond,
+      i18n,
+    ),
     windLabel: i18n._(
       msg`${label} wind ${minimumWind} to ${maximumWind} metres per second`,
     ),
-    gusts: formatWindRange(period.windGustsMinMetresPerSecond, period.windGustsMaxMetresPerSecond, i18n),
+    gusts: formatWindRange(
+      period.windGustsMinMetresPerSecond,
+      period.windGustsMaxMetresPerSecond,
+      i18n,
+    ),
     gustsLabel: i18n._(
       msg`${label} gusts ${minimumGusts} to ${maximumGusts} metres per second`,
     ),

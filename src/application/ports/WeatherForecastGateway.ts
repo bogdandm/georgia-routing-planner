@@ -12,8 +12,8 @@ export interface WeatherForecastValues {
   readonly weatherCode: number;
   readonly cloudCoverPercent: number;
   readonly visibilityMeters: number;
-  readonly windSpeedKmh: number;
-  readonly windGustsKmh: number;
+  readonly windSpeedMetresPerSecond: number;
+  readonly windGustsMetresPerSecond: number;
   readonly isDay: boolean;
 }
 

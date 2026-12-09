@@ -163,7 +163,7 @@ function windMetricMetresPerSecond(
   hour: HourlyWeatherForecast,
   metric: WindMetric,
 ): number {
-  return (metric === 'wind' ? hour.windSpeedKmh : hour.windGustsKmh) / 3.6;
+  return metric === 'wind' ? hour.windSpeedMetresPerSecond : hour.windGustsMetresPerSecond;
 }
 
 interface RgbColor {

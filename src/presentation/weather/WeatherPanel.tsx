@@ -191,18 +191,12 @@ function forecastDate(date: string): Date {
 }
 
 function formatWindRange(
-  minimumKilometresPerHour: number,
-  maximumKilometresPerHour: number,
+  minimumMetresPerSecond: number,
+  maximumMetresPerSecond: number,
   i18n: I18n,
 ): string {
-  const minimum = formatWeatherWindMetresPerSecond(
-    minimumKilometresPerHour / 3.6,
-    i18n,
-  );
-  const maximum = formatWeatherWindMetresPerSecond(
-    maximumKilometresPerHour / 3.6,
-    i18n,
-  );
+  const minimum = formatWeatherWindMetresPerSecond(minimumMetresPerSecond, i18n);
+  const maximum = formatWeatherWindMetresPerSecond(maximumMetresPerSecond, i18n);
   return minimum === maximum
     ? i18n._(msg`${minimum} m/s`)
     : i18n._(msg`${minimum}…${maximum} m/s`);
@@ -544,19 +538,19 @@ function periodDisplayValues(
   const minimumTemperature = Math.round(period.temperatureMinCelsius).toString();
   const maximumTemperature = Math.round(period.temperatureMaxCelsius).toString();
   const minimumWind = formatWeatherWindMetresPerSecond(
-    period.windSpeedMinKmh / 3.6,
+    period.windSpeedMinMetresPerSecond,
     i18n,
   );
   const maximumWind = formatWeatherWindMetresPerSecond(
-    period.windSpeedMaxKmh / 3.6,
+    period.windSpeedMaxMetresPerSecond,
     i18n,
   );
   const minimumGusts = formatWeatherWindMetresPerSecond(
-    period.windGustsMinKmh / 3.6,
+    period.windGustsMinMetresPerSecond,
     i18n,
   );
   const maximumGusts = formatWeatherWindMetresPerSecond(
-    period.windGustsMaxKmh / 3.6,
+    period.windGustsMaxMetresPerSecond,
     i18n,
   );
   const millimetres = new Intl.NumberFormat(i18n.locale).format(period.precipitationMm);
@@ -569,11 +563,11 @@ function periodDisplayValues(
     temperatureLabel: i18n._(
       msg`${label} temperature ${minimumTemperature} to ${maximumTemperature} degrees Celsius`,
     ),
-    wind: formatWindRange(period.windSpeedMinKmh, period.windSpeedMaxKmh, i18n),
+    wind: formatWindRange(period.windSpeedMinMetresPerSecond, period.windSpeedMaxMetresPerSecond, i18n),
     windLabel: i18n._(
       msg`${label} wind ${minimumWind} to ${maximumWind} metres per second`,
     ),
-    gusts: formatWindRange(period.windGustsMinKmh, period.windGustsMaxKmh, i18n),
+    gusts: formatWindRange(period.windGustsMinMetresPerSecond, period.windGustsMaxMetresPerSecond, i18n),
     gustsLabel: i18n._(
       msg`${label} gusts ${minimumGusts} to ${maximumGusts} metres per second`,
     ),

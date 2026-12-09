@@ -53,8 +53,8 @@ function forecastData(
       weatherCode: nightFog ? 45 : 1,
       cloudCoverPercent: nightFog ? 100 : 30,
       visibilityMeters: nightFog ? 500 : 20_000,
-      windSpeedKmh: isDay ? 5 + (hour - 6) : preDawnExtreme ? 150 : 2,
-      windGustsKmh: preDawnExtreme ? 180 : 20,
+      windSpeedMetresPerSecond: isDay ? 5 + (hour - 6) : preDawnExtreme ? 150 : 2,
+      windGustsMetresPerSecond: preDawnExtreme ? 180 : 20,
       isDay,
     };
   });
@@ -81,8 +81,8 @@ function forecastData(
       weatherCode: first.weatherCode,
       cloudCoverPercent: first.cloudCoverPercent,
       visibilityMeters: first.visibilityMeters,
-      windSpeedKmh: first.windSpeedKmh,
-      windGustsKmh: first.windGustsKmh,
+      windSpeedMetresPerSecond: first.windSpeedMetresPerSecond,
+      windGustsMetresPerSecond: first.windGustsMetresPerSecond,
       isDay: first.isDay,
     },
     hourly,
@@ -230,10 +230,10 @@ describe('GetPointWeatherForecast', () => {
       day: {
         temperatureMinCelsius: 10,
         temperatureMaxCelsius: 16.5,
-        windSpeedMinKmh: 5,
-        windSpeedMaxKmh: 18,
-        windGustsMinKmh: 20,
-        windGustsMaxKmh: 20,
+        windSpeedMinMetresPerSecond: 5,
+        windSpeedMaxMetresPerSecond: 18,
+        windGustsMinMetresPerSecond: 20,
+        windGustsMaxMetresPerSecond: 20,
         precipitationMm: 1,
         status: {
           primary: { precipitation: 'occasional_rain' },
@@ -243,10 +243,10 @@ describe('GetPointWeatherForecast', () => {
       night: {
         temperatureMinCelsius: -40,
         temperatureMaxCelsius: 5,
-        windSpeedMinKmh: 2,
-        windSpeedMaxKmh: 150,
-        windGustsMinKmh: 20,
-        windGustsMaxKmh: 180,
+        windSpeedMinMetresPerSecond: 2,
+        windSpeedMaxMetresPerSecond: 150,
+        windGustsMinMetresPerSecond: 20,
+        windGustsMaxMetresPerSecond: 180,
         precipitationMm: 20,
         status: {
           primary: { precipitation: 'occasional_rain' },
@@ -260,7 +260,7 @@ describe('GetPointWeatherForecast', () => {
       temperatureMinCelsius: -90,
       temperatureMaxCelsius: 5,
       precipitationMm: 20,
-      windGustsMaxKmh: 180,
+      windGustsMaxMetresPerSecond: 180,
       status: { primary: { precipitation: 'heavy_rain' } },
     });
   });

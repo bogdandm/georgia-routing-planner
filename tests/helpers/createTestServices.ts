@@ -85,8 +85,8 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
           weatherCode: 0,
           cloudCoverPercent: 10,
           visibilityMeters: 20_000,
-          windSpeedKmh: 10,
-          windGustsKmh: 15,
+          windSpeedMetresPerSecond: 3,
+          windGustsMetresPerSecond: 4,
           isDay: hour >= 6 && hour < 20,
         };
       });
@@ -113,8 +113,8 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
           weatherCode: current.weatherCode,
           cloudCoverPercent: current.cloudCoverPercent,
           visibilityMeters: current.visibilityMeters,
-          windSpeedKmh: current.windSpeedKmh,
-          windGustsKmh: current.windGustsKmh,
+          windSpeedMetresPerSecond: current.windSpeedMetresPerSecond,
+          windGustsMetresPerSecond: current.windGustsMetresPerSecond,
           isDay: current.isDay,
         },
         hourly,

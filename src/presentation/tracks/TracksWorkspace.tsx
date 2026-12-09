@@ -133,7 +133,6 @@ import {
 import {
   LOCAL_TRACK_SCHEMA_VERSION,
   MAXIMUM_TRACK_MARKERS,
-  MAXIMUM_TRACK_NAME_LENGTH,
   localTrackSegments,
   normalizeLocalTrackName,
   TrackNameError,
@@ -198,6 +197,7 @@ import {
   TrackStats,
   type TrackStatsMetrics,
 } from '@/presentation/tracks/TrackSummary';
+import { reversedTrackName } from '@/presentation/tracks/reversedTrackName';
 import { TrackSectionHeading } from '@/presentation/tracks/TrackSectionHeading';
 import { MarkerEditorDialog } from '@/presentation/markers/MarkerEditorDialog';
 import { ClimbsDescentsSection } from '@/presentation/tracks/ClimbsDescentsSection';
@@ -3131,11 +3131,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     const source = active.summary;
     const generation = importGeneration.current;
     const saveReversedTrack = async () => {
-      // Shorten the source name so the localized suffix fits the name length limit.
-      let name = source.name;
-      const overflow = t`${name} (reversed)`.length - MAXIMUM_TRACK_NAME_LENGTH;
-      if (overflow > 0) name = name.slice(0, -overflow).trimEnd();
-      const normalizedName = normalizeLocalTrackName(t`${name} (reversed)`);
+      const normalizedName = normalizeLocalTrackName(reversedTrackName(i18n, source.name));
       const reversed = reverseTrack(source, active.content);
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Track ID prefix.
       const trackId = `local:${idGenerator.generate()}`;
@@ -3213,7 +3209,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
     recalculationState,
     reloadSummaries,
     saveLatestOpenedTrackId,
-    t,
+    i18n,
     trackContentHasher,
     userData,
   ]);

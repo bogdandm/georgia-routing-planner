@@ -342,7 +342,9 @@ name, canonical elevation, and aligned timestamps. GPX also writes track markers
 `<wpt>` elements before `<trk>`; KML is geometry-only.
 
 **Create reversed track** saves the track walked the other way as a new track named
-"_name_ (reversed)" in the same folder, then opens it. Segment and point order flip,
+"_name_ (reversed)" in the same folder, then opens it. Reversing a track whose name
+already carries the reversed suffix, in any app language, removes the suffix instead of
+adding another. Segment and point order flip,
 track markers are copied, and start and end landmarks swap. Gain and loss swap exactly,
 and the estimate follows the new direction. Recorded time carries over only when the
 track is completely flat (known source and DEM gain and loss are all zero): timestamps

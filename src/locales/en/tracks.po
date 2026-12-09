@@ -117,7 +117,7 @@ msgid "{minutes}m"
 msgstr "{minutes}m"
 
 #. js-lingui-id: rXvqYW
-#: src/presentation/tracks/TracksWorkspace.tsx
+#: src/presentation/tracks/reversedTrackName.ts
 msgid "{name} (reversed)"
 msgstr "{name} (reversed)"
 

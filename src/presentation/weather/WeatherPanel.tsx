@@ -854,7 +854,7 @@ function CurrentSummary({
           />
           <Typography
             variant="body2"
-            sx={{ minWidth: 0, lineHeight: 1.25, overflowWrap: 'break-word', hyphens: 'auto' }}
+            sx={{ minWidth: 0, lineHeight: 1.25, hyphens: 'auto' }}
           >
             {values.condition}
           </Typography>
@@ -1008,6 +1008,7 @@ function SummaryPeriod({
               display: 'none',
               minWidth: 0,
               lineHeight: 1.25,
+              hyphens: 'auto',
               '@media (max-width: 479px)': {
                 display: 'block',
                 alignSelf: 'start',
@@ -1161,7 +1162,7 @@ export function DailyPeriodRow({
           gridArea: 'condition',
           minWidth: 0,
           whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
+          hyphens: 'auto',
           fontSize: '0.68rem',
           lineHeight: 1.2,
         }}

@@ -921,9 +921,10 @@ the precipitation total. The **Now · next 3 h** summary and Day and Night rows,
 including track forecast cards, also show the period's greatest snow depth (Open-Meteo
 hourly `snow_depth`, in whole centimetres) when it rounds to at least 1 cm. Temperatures
 and metric values in these cards stay on one line; a temperature too wide for its column
-is drawn in a smaller font instead of wrapping. Activating a row opens a non-modal
-floating 24-hour table for that period that closes on Escape, outside click, or panel
-scroll.
+is drawn in a smaller font instead of wrapping. Condition text wraps only between words
+and hyphenates a word too long for its column in the interface language. Activating a
+row opens a non-modal floating 24-hour table for that period that closes on Escape,
+outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

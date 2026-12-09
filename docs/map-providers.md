@@ -519,7 +519,7 @@ Point, marker, and map-point forecasts use the anonymous generic endpoint
 (`src/infrastructure/weather/OpenMeteoWeatherForecastGateway.ts`). IFS HRES is ECMWF's 9
 km global deterministic model; the run time comes from the model's `meta.json`, and a
 metadata failure never substitutes the fetch time. Requests send the coordinate,
-`timezone=auto`, `forecast_days=8`, Celsius/km/h/mm units, allowlisted `current` and
+`timezone=auto`, `forecast_days=8`, Celsius, m/s and mm units, allowlisted `current` and
 `hourly` fields, and, when a local DEM sample exists, `elevation` for downscaling. They
 omit `daily` and `precipitation_probability`. The generic endpoint returns null
 `precipitation_type`, so the phase is derived from precipitation, rain, showers,

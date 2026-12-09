@@ -416,6 +416,7 @@ export function TrackWeatherSection({
               label={t`Day`}
               period={day.day}
               isDay
+              showSnowDepth
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {

@@ -398,13 +398,13 @@ describe('WeatherPanel', () => {
     const baseline = await testForecast();
     const forecast: PointWeatherForecast = {
       ...baseline,
-      currentThreeHours: { ...baseline.currentThreeHours, snowDepthMaxCm: 0.4 },
+      currentThreeHours: { ...baseline.currentThreeHours, snowDepthMaxCm: 1.2 },
       days: baseline.days.map((day, index) =>
         index === 0
           ? {
               ...day,
               day: { ...day.day, snowDepthMaxCm: 61.6 },
-              night: { ...day.night, snowDepthMaxCm: 0 },
+              night: { ...day.night, snowDepthMaxCm: 0.4 },
             }
           : day,
       ),
@@ -423,7 +423,12 @@ describe('WeatherPanel', () => {
     const currentSummary = within(summary).getByRole('article', {
       name: 'Now · next 3 h forecast',
     });
-    expect(within(currentSummary).queryByText('Snow depth')).not.toBeInTheDocument();
+    expect(within(currentSummary).getByText('Snow depth')).toBeVisible();
+    expect(
+      within(currentSummary).getByLabelText(
+        'Now · next 3 h snow depth up to 1 centimetres',
+      ),
+    ).toHaveTextContent('1 cm');
     expect(
       within(
         within(summary).getByRole('article', { name: 'Day forecast' }),

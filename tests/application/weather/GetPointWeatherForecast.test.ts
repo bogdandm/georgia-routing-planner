@@ -50,7 +50,7 @@ function forecastData(
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: isDay && hour === 12 ? 1 : preDawnExtreme ? 1 : 0,
-      snowDepthCm: 0,
+      snowDepthCm: day === 18 && hour === 12 ? 40 : day === 19 && hour === 2 ? 55 : 20,
       weatherCode: nightFog ? 45 : 1,
       cloudCoverPercent: nightFog ? 100 : 30,
       visibilityMeters: nightFog ? 500 : 20_000,
@@ -236,6 +236,7 @@ describe('GetPointWeatherForecast', () => {
         windGustsMinMetresPerSecond: 20,
         windGustsMaxMetresPerSecond: 20,
         precipitationMm: 1,
+        snowDepthMaxCm: 40,
         status: {
           primary: { precipitation: 'occasional_rain' },
           debug: { periodHours: 14, precipTotal: 1 },
@@ -249,6 +250,7 @@ describe('GetPointWeatherForecast', () => {
         windGustsMinMetresPerSecond: 20,
         windGustsMaxMetresPerSecond: 180,
         precipitationMm: 20,
+        snowDepthMaxCm: 55,
         status: {
           primary: { precipitation: 'occasional_rain' },
           visibility: { level: 'fog', period: 'overnight' },

@@ -844,6 +844,7 @@ function CurrentSummary({
             flex: 1,
             '@media (max-width: 319px)': {
               flex: 'initial',
+              alignSelf: 'stretch',
               alignItems: 'center',
               textAlign: 'center',
             },
@@ -918,6 +919,7 @@ function SummaryPeriod({
       component="article"
       aria-label={t`${label} forecast`}
       sx={{
+        containerType: 'inline-size',
         minWidth: 0,
         flex: 1,
         display: 'flex',
@@ -948,6 +950,12 @@ function SummaryPeriod({
             columnGap: 1,
             rowGap: 0.5,
             alignItems: 'start',
+            // Too narrow for temperature and metrics side by side: metrics go below.
+            '@container (width < 260px)': {
+              gridTemplateColumns: '44px minmax(0, 1fr)',
+              gridTemplateAreas:
+                '"label label" "graphic temperature" "graphic condition" "graphic metrics"',
+            },
           },
         }}
       >
@@ -1036,6 +1044,9 @@ function SummaryPeriod({
                 flexDirection: 'column',
                 alignSelf: 'start',
                 justifySelf: 'end',
+                '@container (width < 260px)': {
+                  justifySelf: 'start',
+                },
               },
             }}
           >
@@ -1106,7 +1117,9 @@ function SummaryPeriod({
 /**
  * One forecast period row. With `onOpen` it is a button; `openLabel` names its action
  * and defaults to opening the 24-hour table. `stacked` always places the condition under
- * the temperature, the layout narrow viewports use, for rows in narrow containers.
+ * the temperature, the layout narrow viewports use, for rows in narrow containers. Rows
+ * narrower than the stacked layout needs move precipitation and wind below the condition.
+ * `showSnowDepth` adds the period's snow depth; only Day and Night rows opt in.
  */
 export function DailyPeriodRow({
   dateLabel,
@@ -1115,6 +1128,7 @@ export function DailyPeriodRow({
   onOpen,
   openLabel,
   period,
+  showSnowDepth = false,
   stacked = false,
 }: {
   readonly dateLabel: string;
@@ -1123,6 +1137,7 @@ export function DailyPeriodRow({
   readonly onOpen?: (triggerElement: HTMLElement) => void;
   readonly openLabel?: string;
   readonly period: PointWeatherForecastPeriod;
+  readonly showSnowDepth?: boolean;
   readonly stacked?: boolean;
 }) {
   const { i18n, t } = useLingui();
@@ -1133,6 +1148,15 @@ export function DailyPeriodRow({
     gridTemplateAreas:
       '"icon temperature precipitation metrics" "icon condition precipitation metrics"',
     rowGap: 0,
+  } as const;
+  /**
+   * Below this row width the stacked temperature column would be only a few pixels, so
+   * every block takes the full width beside the icon.
+   */
+  const narrowGrid = {
+    gridTemplateColumns: '36px minmax(0, 1fr)',
+    gridTemplateAreas:
+      '"icon temperature" "icon condition" "icon precipitation" "icon metrics"',
   } as const;
   const rowSx = {
     width: '100%',
@@ -1149,6 +1173,7 @@ export function DailyPeriodRow({
     textAlign: 'left',
     ...(stacked ? stackedGrid : {}),
     '@media (max-width: 479px)': stackedGrid,
+    '@container (width < 252px)': narrowGrid,
   } as const;
   /* eslint-enable lingui/no-unlocalized-strings */
   const content = (
@@ -1187,7 +1212,7 @@ export function DailyPeriodRow({
           ariaLabel={values.precipitationLabel}
           compact
         />
-        {values.snowDepth === null ? null : (
+        {!showSnowDepth || values.snowDepth === null ? null : (
           <CompactMetricValue
             kind="snowDepth"
             label={t`${label} snow depth`}
@@ -1216,7 +1241,11 @@ export function DailyPeriodRow({
     </>
   );
   return (
-    <Box component="article" aria-label={t`${label} forecast`}>
+    <Box
+      component="article"
+      aria-label={t`${label} forecast`}
+      sx={{ containerType: 'inline-size' }}
+    >
       {onOpen === undefined ? (
         <Box sx={rowSx}>{content}</Box>
       ) : (
@@ -1385,6 +1414,7 @@ function DayForecastRow({
         label={t`Day`}
         period={day.day}
         isDay
+        showSnowDepth
         onOpen={(triggerElement) => {
           onOpenHourly(day, true, triggerElement);
         }}
@@ -1395,6 +1425,7 @@ function DayForecastRow({
         label={t`Night`}
         period={day.night}
         isDay={false}
+        showSnowDepth
         onOpen={(triggerElement) => {
           onOpenHourly(day, false, triggerElement);
         }}

@@ -920,13 +920,14 @@ from the end of daylight on `D` to the start of daylight on `D+1`, so local midn
 never splits a night; an eighth fetched date completes the last night. Each row shows
 the dominant sky, precipitation pattern, temperature, wind, and gust ranges in m/s, and
 the precipitation total. The **Now · next 3 h** summary and Day and Night rows,
-including track forecast cards, also show the period's greatest snow depth (Open-Meteo
-hourly `snow_depth`, in whole centimetres) when it rounds to at least 1 cm. Temperatures
-and metric values in these cards stay on one line; a temperature too wide for its column
-is drawn in a smaller font instead of wrapping. Condition text wraps only between words
-and hyphenates a word too long for its column in the interface language. Activating a
-row opens a non-modal floating 24-hour table for that period that closes on Escape,
-outside click, or panel scroll.
+including the track **By elevation** cards but not **Along the route** checkpoints, also
+show the period's greatest snow depth (Open-Meteo hourly `snow_depth`, in whole
+centimetres) when it rounds to at least 1 cm. Temperatures and metric values in these
+cards stay on one line; a temperature too wide for its column is drawn in a smaller font
+instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
+condition. Condition text wraps only between words and hyphenates a word too long for
+its column in the interface language. Activating a row opens a non-modal floating
+24-hour table for that period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

@@ -593,30 +593,30 @@ every 5 s of hike time and measure the stay from its first point among those ski
 each scan ends at three minutes or the radius, and a scan that runs out of segment ends
 the search in that segment; and paused-recorder gaps, which rest at the gap's start
 however short they are. A stop that starts where the previous ended continues it, its
-points draw at its first one, and it plays 0.1 s per minute up to 0.6 s, scaled down so
-stops stay within a quarter of the video; stops at the very start and end play none. The
-rest of the video goes to walking along the drawn path: each step takes time in
-proportion to its length over a pace factor, the walking pace over ±150 m around it
-relative to the route's average raised to 0.35 and clamped to 0.75–1.35. Segment waits
-take no time. Frames sample this axis through a half-cosine ease over the first and last
-8 %, the last pinned to the route's last point, and interpolate position, real time,
-distance, and scaled climb between the bracketing points. Longitudes are unwrapped
-first, so a route across the antimeridian is travelled the short way, and each frame's
-center and hiker are shifted back within ±180°. The camera center uses a triangular
-half-second average each side, kept within 120 px of the hiker, while the trace point
-keeps the exact position. The route's profile segments (macro segments of
-`ElevationProfile`) are placed on the timing route by `trackVideoSegments`, which finds
-each end among the route's points by coordinate, since a profile leaves out spans
-without elevation. `courseSegments` makes them back-to-back from the start to the
-finish, joins one shorter than 300 m to its neighbour, and treats a route without
-segments as one flat stretch. `courseBearings` reads each frame's course 12 frames
-ahead: the bearing across a window of 7 % of the route (0.4–1.2 km) each side, slid to
-stay inside that position's segment; where the window's ends lie closer than a tenth of
-its length, at a turnaround or around a loop, the previous heading holds. Headings are
-made continuous, each taken the short way round from the one before, then averaged twice
-over ±22 frames, so a turn into the next segment is more than half done when the hiker
-reaches it and a reversal turns through a side. Zoom and pitch come from the user's
-camera, clamped to 12–16 and at most 60°.
+points draw at its first one, and from 15 minutes on it plays its real time at 2000×,
+scaled down so stops stay within a quarter of the video; shorter stops and stops at the
+very start and end play none. The rest of the video goes to walking along the drawn
+path: each step takes time in proportion to its length over a pace factor, the walking
+pace over ±150 m around it relative to the route's average raised to 0.35 and clamped to
+0.75–1.35. Segment waits take no time. Frames sample this axis through a half-cosine
+ease over the first and last 8 %, the last pinned to the route's last point, and
+interpolate position, real time, distance, and scaled climb between the bracketing
+points. Longitudes are unwrapped first, so a route across the antimeridian is travelled
+the short way, and each frame's center and hiker are shifted back within ±180°. The
+camera center uses a triangular half-second average each side, kept within 120 px of the
+hiker, while the trace point keeps the exact position. The route's profile segments
+(macro segments of `ElevationProfile`) are placed on the timing route by
+`trackVideoSegments`, which finds each end among the route's points by coordinate, since
+a profile leaves out spans without elevation. `courseSegments` makes them back-to-back
+from the start to the finish, joins one shorter than 300 m to its neighbour, and treats
+a route without segments as one flat stretch. `courseBearings` reads each frame's course
+12 frames ahead: the bearing across a window of 7 % of the route (0.4–1.2 km) each side,
+slid to stay inside that position's segment; where the window's ends lie closer than a
+tenth of its length, at a turnaround or around a loop, the previous heading holds.
+Headings are made continuous, each taken the short way round from the one before, then
+averaged twice over ±22 frames, so a turn into the next segment is more than half done
+when the hiker reaches it and a reversal turns through a side. Zoom and pitch come from
+the user's camera, clamped to 12–16 and at most 60°.
 
 The facade stops with an `AbortError` without starting while the map is moving or
 another scripted camera runs, so it never restores over a move already under way. It

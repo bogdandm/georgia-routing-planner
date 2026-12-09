@@ -13,6 +13,11 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. js-lingui-id: jV1Vwn
+#: src/presentation/weather/weatherFormatters.ts
+msgid "{centimetres} cm"
+msgstr "{centimetres} cm"
+
 #. js-lingui-id: dEjxW2
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} forecast"
@@ -37,6 +42,16 @@ msgstr "{label} precipitation"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} precipitation {millimetres} millimetres"
 msgstr "{label} precipitation {millimetres} millimetres"
+
+#. js-lingui-id: xpeh-k
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} snow depth"
+msgstr "{label} snow depth"
+
+#. js-lingui-id: 0UpVh_
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} snow depth up to {snowDepthCentimetres} centimetres"
+msgstr "{label} snow depth up to {snowDepthCentimetres} centimetres"
 
 #. js-lingui-id: jxOazA
 #: src/presentation/weather/WeatherPanel.tsx
@@ -173,6 +188,11 @@ msgstr "{time} local time"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} precipitation {precipitation} millimetres"
 msgstr "{time} precipitation {precipitation} millimetres"
+
+#. js-lingui-id: WJFhYl
+#: src/presentation/weather/HourlyForecastTable.tsx
+msgid "{time} snow depth {snowDepth} centimetres"
+msgstr "{time} snow depth {snowDepth} centimetres"
 
 #. js-lingui-id: Skr4yC
 #: src/presentation/weather/HourlyForecastTable.tsx
@@ -553,6 +573,16 @@ msgstr "Slight snow showers"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Snow"
 msgstr "Snow"
+
+#. js-lingui-id: 2P_EGe
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Snow depth"
+msgstr "Snow depth"
+
+#. js-lingui-id: jGj3Hj
+#: src/presentation/weather/HourlyForecastTable.tsx
+msgid "Snow depth (cm)"
+msgstr "Snow depth (cm)"
 
 #. js-lingui-id: FRgKig
 #: src/presentation/weather/weatherConditionLabels.ts

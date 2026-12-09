@@ -123,6 +123,7 @@ function forecastData(): WeatherForecastData {
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: 0,
+      snowDepthCm: 0,
       weatherCode: 0,
       cloudCoverPercent: 0,
       visibilityMeters: 20_000,

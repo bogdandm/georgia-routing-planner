@@ -284,7 +284,7 @@ describe('WeatherPanel', () => {
     expect(screen.queryByLabelText('Visibility')).not.toBeInTheDocument();
 
     const hourlyTable = screen.getByRole('table', { name: 'Hourly forecast' });
-    expect(within(hourlyTable).getAllByRole('row')).toHaveLength(8);
+    expect(within(hourlyTable).getAllByRole('row')).toHaveLength(9);
     expect(within(hourlyTable).getAllByRole('columnheader')).toHaveLength(24);
     expect(
       within(hourlyTable).getByRole('columnheader', {
@@ -392,6 +392,62 @@ describe('WeatherPanel', () => {
     expect(
       screen.getByRole('link', { name: 'Weather data by Open-Meteo' }),
     ).toHaveAttribute('href', 'https://open-meteo.com/');
+  });
+
+  it('summarizes snow depth only for periods with at least one whole centimetre', async () => {
+    const baseline = await testForecast();
+    const forecast: PointWeatherForecast = {
+      ...baseline,
+      currentThreeHours: { ...baseline.currentThreeHours, snowDepthMaxCm: 0.4 },
+      days: baseline.days.map((day, index) =>
+        index === 0
+          ? {
+              ...day,
+              day: { ...day.day, snowDepthMaxCm: 61.6 },
+              night: { ...day.night, snowDepthMaxCm: 0 },
+            }
+          : day,
+      ),
+    };
+    const services = createTestServices();
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue(forecast);
+    renderPanel(services);
+
+    act(() => {
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+    });
+
+    const summary = await screen.findByRole('region', {
+      name: 'Current, day, and night summary',
+    });
+    const currentSummary = within(summary).getByRole('article', {
+      name: 'Now · next 3 h forecast',
+    });
+    expect(within(currentSummary).queryByText('Snow depth')).not.toBeInTheDocument();
+    expect(
+      within(within(summary).getByRole('article', { name: 'Day forecast' })).getByLabelText(
+        'Day snow depth up to 62 centimetres',
+      ),
+    ).toHaveTextContent('62 cm');
+    expect(
+      within(
+        within(summary).getByRole('article', { name: 'Night forecast' }),
+      ).queryByLabelText(/snow depth/u),
+    ).not.toBeInTheDocument();
+
+    const dailyList = screen.getByRole('list', { name: 'Seven-day forecast' });
+    const firstDailyRow = within(dailyList).getAllByRole('listitem')[0];
+    if (firstDailyRow === undefined) throw new Error('Expected the first daily row.');
+    expect(
+      within(
+        within(firstDailyRow).getByRole('article', { name: 'Day forecast' }),
+      ).getByLabelText('Day snow depth up to 62 centimetres'),
+    ).toHaveTextContent('62 cm');
+    expect(
+      within(
+        within(firstDailyRow).getByRole('article', { name: 'Night forecast' }),
+      ).queryByLabelText(/snow depth/u),
+    ).not.toBeInTheDocument();
   });
 
   it('opens reusable 24-hour panels from midnight or six hours before night', async () => {
@@ -566,7 +622,7 @@ describe('WeatherPanel', () => {
       name: '24-hour forecast · Day · Fri, Jul 24',
     });
     const expandedWidth = Math.min(1_026, Math.max(1, window.innerWidth - 24));
-    const expandedHeight = Math.min(378, Math.max(1, window.innerHeight - 24));
+    const expandedHeight = Math.min(422, Math.max(1, window.innerHeight - 24));
     const top = Math.max(12, window.innerHeight - expandedHeight - 12);
     const left = Math.max(12, window.innerWidth - expandedWidth - 12);
     expect(panel).toHaveStyle({

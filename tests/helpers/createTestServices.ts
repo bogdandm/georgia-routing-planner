@@ -82,6 +82,7 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
           showersMm: 0,
           snowfallCm: 0,
           precipitationType: 0,
+          snowDepthCm: 0,
           weatherCode: 0,
           cloudCoverPercent: 10,
           visibilityMeters: 20_000,

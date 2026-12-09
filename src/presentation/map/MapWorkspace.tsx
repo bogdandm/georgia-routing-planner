@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
+import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import WaterDropOutlinedIcon from '@mui/icons-material/WaterDropOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import {
@@ -172,7 +173,9 @@ import { MonochromeWeatherPeriodIcon } from '@/presentation/weather/WeatherCondi
 import { WeatherTimeControl } from '@/presentation/weather/WeatherTimeControl';
 import {
   formatWeatherMillimetres,
+  formatWeatherSnowDepthCentimetres,
   formatWeatherTemperatureRange,
+  hasVisibleWeatherSnowDepth,
 } from '@/presentation/weather/weatherFormatters';
 
 interface MapWorkspaceProps {
@@ -252,7 +255,13 @@ function WeatherForecastMapMarker({
     i18n,
   );
   const precipitation = formatWeatherMillimetres(marker.period.precipitationMm, i18n);
-  const label = t`Current weather: ${temperature}, ${precipitation} precipitation`;
+  const snowDepth = hasVisibleWeatherSnowDepth(marker.period.snowDepthMaxCm)
+    ? formatWeatherSnowDepthCentimetres(marker.period.snowDepthMaxCm, i18n)
+    : null;
+  const label =
+    snowDepth === null
+      ? t`Current weather: ${temperature}, ${precipitation} precipitation`
+      : t`Current weather: ${temperature}, ${precipitation} precipitation, snow depth ${snowDepth}`;
   return (
     <Marker
       longitude={marker.coordinate.longitude}
@@ -333,6 +342,29 @@ function WeatherForecastMapMarker({
               {precipitation}
             </Typography>
           </Stack>
+          {snowDepth === null ? null : (
+            <Stack
+              direction="row"
+              spacing={0.25}
+              sx={{ alignItems: 'center', color: 'text.secondary' }}
+            >
+              <AcUnitOutlinedIcon
+                aria-hidden="true"
+                sx={{ fontSize: 13, color: 'inherit' }}
+              />
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'inherit',
+                  fontWeight: 600,
+                  lineHeight: 1.2,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {snowDepth}
+              </Typography>
+            </Stack>
+          )}
         </Stack>
       </Box>
     </Marker>

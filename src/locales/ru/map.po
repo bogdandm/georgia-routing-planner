@@ -234,6 +234,11 @@ msgstr "Поставить метку"
 msgid "Current weather: {temperature}, {precipitation} precipitation"
 msgstr "Текущая погода: {temperature}, осадки {precipitation}"
 
+#. js-lingui-id: dW69oi
+#: src/presentation/map/MapWorkspace.tsx
+msgid "Current weather: {temperature}, {precipitation} precipitation, snow depth {snowDepth}"
+msgstr "Текущая погода: {temperature}, осадки {precipitation}, глубина снега {snowDepth}"
+
 #. js-lingui-id: mYGY3B
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Date"

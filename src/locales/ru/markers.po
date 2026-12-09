@@ -706,6 +706,11 @@ msgstr "Оливковый"
 msgid "Open {weekday} weather for {markerName}: {temperature}, {precipitation} precipitation"
 msgstr "Открыть погоду ({weekday}) для {markerName}: {temperature}, осадки {precipitation}"
 
+#. js-lingui-id: _30Ex_
+#: src/presentation/markers/MarkersWorkspace.tsx
+msgid "Open {weekday} weather for {markerName}: {temperature}, {precipitation} precipitation, snow depth {snowDepth}"
+msgstr "Открыть погоду ({weekday}) для {markerName}: {temperature}, осадки {precipitation}, глубина снега {snowDepth}"
+
 #. js-lingui-id: 4OE5Sf
 #: src/presentation/markers/markerCatalog.tsx
 msgid "Orange"

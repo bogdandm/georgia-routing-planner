@@ -674,8 +674,9 @@ forecasts on the map** completes this browser-local preference.
 While Markers is open, each marker gets one forecast at its coordinate; its terrain
 elevation is resolved once and stored on the marker. The list labels each forecast date
 column once, in date order, and each row shows one clickable cell per date with icon,
-temperature range, and precipitation. With map display enabled, a compact overlay with
-the name and the same cells replaces the marker symbol until Markers closes. Overlays
+temperature range, and precipitation, plus the period's greatest snow depth when it is
+at least 1 cm. With map display enabled, a compact overlay with the name and the same
+cells replaces the marker symbol until Markers closes. Overlays
 exist only for markers within half a view of the settled camera on every side, plus the
 overlay whose 24-hour table is open, because each mounted overlay costs browser style
 work on every rendered camera frame. A pan that reaches markers beyond that margin shows
@@ -896,7 +897,8 @@ The Ready line reports loading progress. Opacity persists locally; the enabled s
 forecast point, and frame are kept in the URL and restored on reload.
 
 A completed forecast places one map marker with the **Now · next 3 h** Meteocon,
-temperature, and precipitation. The panel shows a clickable location row (named POI
+temperature, and precipitation, plus snow depth when it is at least 1 cm. The panel
+shows a clickable location row (named POI
 within 500 m, otherwise the coordinate, plus elevation) that recenters the map, then a
 summary card with the current period and the day and night outlook, a 24-hour hourly
 table, and a seven-day outlook. Weather artwork is one monochrome Meteocon per
@@ -905,15 +907,19 @@ selects a complete Meteocon instead of an extra badge. Icons expose labels on ho
 focus, and tap.
 
 The hourly table has exactly 24 one-hour columns from the current local hour with rows
-Time, Weather, Temp (°C), Precip (mm), Wind (m/s), Gusts (m/s), Cloud (%), and
-Visibility (km), with a temperature curve and precipitation bars. It scrolls with
-buttons or mouse drag and can expand to show all columns. Wind direction is not shown.
+Time, Weather, Temp (°C), Precip (mm), Wind (m/s), Gusts (m/s), Cloud (%), Visibility
+(km), and Snow depth (cm), with a temperature curve and precipitation bars. Snow depth
+is Open-Meteo's hourly `snow_depth`, converted from metres and rounded to whole
+centimetres. The table scrolls with buttons or mouse drag and can expand to show all
+columns. Wind direction is not shown.
 
 The seven-day outlook shows one card per date with Day and Night rows. Night `D` runs
 from the end of daylight on `D` to the start of daylight on `D+1`, so local midnight
 never splits a night; an eighth fetched date completes the last night. Each row shows
 the dominant sky, precipitation pattern, temperature, wind, and gust ranges in m/s, and
-the precipitation total. Activating a row opens a non-modal floating 24-hour table for
+the precipitation total. The current-period summary and Day and Night rows, including
+track forecast cards, also show the period's greatest snow depth when it rounds to at
+least 1 cm. Activating a row opens a non-modal floating 24-hour table for
 that period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh

@@ -13,6 +13,11 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. js-lingui-id: jV1Vwn
+#: src/presentation/weather/weatherFormatters.ts
+msgid "{centimetres} cm"
+msgstr "{centimetres} см"
+
 #. js-lingui-id: dEjxW2
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} forecast"
@@ -37,6 +42,16 @@ msgstr "{label}: осадки"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} precipitation {millimetres} millimetres"
 msgstr "{label}: осадки {millimetres} мм"
+
+#. js-lingui-id: xpeh-k
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} snow depth"
+msgstr "{label}: глубина снега"
+
+#. js-lingui-id: 0UpVh_
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} snow depth up to {snowDepthCentimetres} centimetres"
+msgstr "{label}: глубина снега до {snowDepthCentimetres} см"
 
 #. js-lingui-id: jxOazA
 #: src/presentation/weather/WeatherPanel.tsx
@@ -173,6 +188,11 @@ msgstr "{time} по местному времени"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} precipitation {precipitation} millimetres"
 msgstr "{time}: осадки {precipitation} мм"
+
+#. js-lingui-id: WJFhYl
+#: src/presentation/weather/HourlyForecastTable.tsx
+msgid "{time} snow depth {snowDepth} centimetres"
+msgstr "{time}: глубина снега {snowDepth} см"
 
 #. js-lingui-id: Skr4yC
 #: src/presentation/weather/HourlyForecastTable.tsx
@@ -553,6 +573,16 @@ msgstr "Слабый ливневый снег"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Snow"
 msgstr "Снег"
+
+#. js-lingui-id: 2P_EGe
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Snow depth"
+msgstr "Глубина снега"
+
+#. js-lingui-id: jGj3Hj
+#: src/presentation/weather/HourlyForecastTable.tsx
+msgid "Snow depth (cm)"
+msgstr "Глубина снега (см)"
 
 #. js-lingui-id: FRgKig
 #: src/presentation/weather/weatherConditionLabels.ts

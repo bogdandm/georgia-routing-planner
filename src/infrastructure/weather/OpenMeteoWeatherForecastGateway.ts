@@ -42,6 +42,7 @@ const hourlyVariables = [
   'showers',
   'snowfall',
   'precipitation_type',
+  'snow_depth',
   'weather_code',
   'cloud_cover',
   'visibility',
@@ -103,6 +104,7 @@ const hourlySchema = z
     showers: finiteNumberArray,
     snowfall: finiteNumberArray,
     precipitation_type: z.array(z.number().int().nullable()),
+    snow_depth: finiteNumberArray,
     weather_code: z.array(z.number().int()),
     cloud_cover: finiteNumberArray,
     visibility: finiteNumberArray,
@@ -132,6 +134,7 @@ const forecastUnitsSchema = z
 
 const hourlyUnitsSchema = forecastUnitsSchema.extend({
   precipitation_type: z.literal(''),
+  snow_depth: z.literal('m'),
 });
 
 const forecastSchema = z
@@ -290,6 +293,7 @@ function normalizeHourly(response: ForecastResponse): readonly HourlyWeatherFore
         snowfallCm,
         weatherCode,
       ),
+      snowDepthCm: hourlyValueAt(response.hourly.snow_depth, index) * 100,
       weatherCode,
       cloudCoverPercent: hourlyValueAt(response.hourly.cloud_cover, index),
       visibilityMeters: hourlyValueAt(response.hourly.visibility, index),

@@ -234,6 +234,11 @@ msgstr "Create marker"
 msgid "Current weather: {temperature}, {precipitation} precipitation"
 msgstr "Current weather: {temperature}, {precipitation} precipitation"
 
+#. js-lingui-id: dW69oi
+#: src/presentation/map/MapWorkspace.tsx
+msgid "Current weather: {temperature}, {precipitation} precipitation, snow depth {snowDepth}"
+msgstr "Current weather: {temperature}, {precipitation} precipitation, snow depth {snowDepth}"
+
 #. js-lingui-id: mYGY3B
 #: src/presentation/map/SunShadowControl.tsx
 msgid "Date"

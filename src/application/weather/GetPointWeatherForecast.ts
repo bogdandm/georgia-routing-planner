@@ -32,6 +32,8 @@ export interface PointWeatherForecastPeriod {
   readonly windGustsMinMetresPerSecond: number;
   readonly windGustsMaxMetresPerSecond: number;
   readonly precipitationMm: number;
+  /** Deepest hourly snow cover in the period. */
+  readonly snowDepthMaxCm: number;
   readonly status: WeatherPeriodStatus;
 }
 
@@ -104,6 +106,7 @@ export function summarizeWeatherPeriod(
     windGustsMinMetresPerSecond: Math.min(...windGusts),
     windGustsMaxMetresPerSecond: Math.max(...windGusts),
     precipitationMm: status.debug.precipTotal,
+    snowDepthMaxCm: Math.max(...hours.map((hour) => hour.snowDepthCm)),
     status,
   };
 }

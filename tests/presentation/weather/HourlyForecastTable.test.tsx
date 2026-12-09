@@ -55,6 +55,7 @@ async function syntheticForecast(startIndex = 0): Promise<PointWeatherForecast> 
       cloudCoverPercent: cloudCoverPercent[index] ?? hour.cloudCoverPercent,
       visibilityMeters: visibilityMeters[index] ?? hour.visibilityMeters,
       snowfallCm: index === 4 ? 0.2 : 0,
+      snowDepthCm: index === 0 ? 0 : index === 1 ? 61.6 : 0.4,
       windSpeedMetresPerSecond: windMetresPerSecond[index] ?? 5,
       windGustsMetresPerSecond: gustMetresPerSecond[index - 4] ?? 8,
     }));
@@ -84,11 +85,11 @@ async function renderTable(startIndex = 0) {
 }
 
 describe('HourlyForecastTable', () => {
-  it('keeps 24 consecutive hours aligned across the eight semantic rows', async () => {
+  it('keeps 24 consecutive hours aligned across the nine semantic rows', async () => {
     await renderTable();
 
     const table = screen.getByRole('table', { name: 'Hourly forecast' });
-    expect(within(table).getAllByRole('row')).toHaveLength(8);
+    expect(within(table).getAllByRole('row')).toHaveLength(9);
     expect(
       within(table)
         .getAllByRole('rowheader')
@@ -102,6 +103,7 @@ describe('HourlyForecastTable', () => {
       'Gusts (m/s)',
       'Cloud (%)',
       'Visibility (km)',
+      'Snow depth (cm)',
     ]);
     const hours = within(table).getAllByRole('columnheader');
     expect(hours).toHaveLength(24);
@@ -131,6 +133,15 @@ describe('HourlyForecastTable', () => {
         name: '2026-07-18T03:00 visibility 12 kilometres',
       }),
     ).toHaveTextContent(/^12$/u);
+    expect(
+      screen.getByRole('cell', { name: '2026-07-18T00:00 snow depth 0 centimetres' }),
+    ).toHaveTextContent(/^0$/u);
+    expect(
+      screen.getByRole('cell', { name: '2026-07-18T01:00 snow depth 62 centimetres' }),
+    ).toHaveTextContent(/^62$/u);
+    expect(
+      screen.getByRole('cell', { name: '2026-07-18T02:00 snow depth 0 centimetres' }),
+    ).toHaveTextContent(/^0$/u);
 
     const cloudGradientStops = [
       ...container.querySelectorAll(

@@ -50,6 +50,7 @@ function forecastData(
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: isDay && hour === 12 ? 1 : preDawnExtreme ? 1 : 0,
+      snowDepthCm: 0,
       weatherCode: nightFog ? 45 : 1,
       cloudCoverPercent: nightFog ? 100 : 30,
       visibilityMeters: nightFog ? 500 : 20_000,

@@ -1,6 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import AirOutlinedIcon from '@mui/icons-material/AirOutlined';
 
 import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined';
@@ -61,8 +62,11 @@ import {
 } from '@/presentation/weather/weatherConditionLabels';
 import {
   formatWeatherMillimetres,
+  formatWeatherSnowDepthCentimetres,
+  formatWeatherSnowDepthCentimetresValue,
   formatWeatherTemperatureRange,
   formatWeatherWindMetresPerSecond,
+  hasVisibleWeatherSnowDepth,
 } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
@@ -515,7 +519,7 @@ function LoadingForecast() {
   );
 }
 
-type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation';
+type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation' | 'snowDepth';
 
 interface PeriodDisplayValues {
   readonly temperature: string;
@@ -526,6 +530,9 @@ interface PeriodDisplayValues {
   readonly gustsLabel: string;
   readonly precipitation: string;
   readonly precipitationLabel: string;
+  /** Null when the period has no snow cover of at least one whole centimetre. */
+  readonly snowDepth: string | null;
+  readonly snowDepthLabel: string;
   readonly condition: string;
 }
 
@@ -554,6 +561,10 @@ function periodDisplayValues(
     i18n,
   );
   const millimetres = new Intl.NumberFormat(i18n.locale).format(period.precipitationMm);
+  const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
+    period.snowDepthMaxCm,
+    i18n,
+  );
   return {
     temperature: formatWeatherTemperatureRange(
       period.temperatureMinCelsius,
@@ -573,6 +584,12 @@ function periodDisplayValues(
     ),
     precipitation: formatWeatherMillimetres(period.precipitationMm, i18n),
     precipitationLabel: i18n._(msg`${label} precipitation ${millimetres} millimetres`),
+    snowDepth: hasVisibleWeatherSnowDepth(period.snowDepthMaxCm)
+      ? formatWeatherSnowDepthCentimetres(period.snowDepthMaxCm, i18n)
+      : null,
+    snowDepthLabel: i18n._(
+      msg`${label} snow depth up to ${snowDepthCentimetres} centimetres`,
+    ),
     condition: i18n._(describeWeatherPeriodCondition(period.status.primary)),
   };
 }
@@ -592,6 +609,8 @@ function WeatherMetricIcon({
       <AirOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : kind === 'gusts' ? (
       <SpeedOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
+    ) : kind === 'snowDepth' ? (
+      <AcUnitOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : (
       <WaterDropOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     );
@@ -824,6 +843,14 @@ function CurrentSummary({
           value={values.precipitation}
           ariaLabel={values.precipitationLabel}
         />
+        {values.snowDepth === null ? null : (
+          <CurrentMetricRow
+            kind="snowDepth"
+            label={t`Snow depth`}
+            value={values.snowDepth}
+            ariaLabel={values.snowDepthLabel}
+          />
+        )}
       </Stack>
     </Box>
   );
@@ -1016,6 +1043,14 @@ function SummaryPeriod({
                 value={values.precipitation}
                 ariaLabel={values.precipitationLabel}
               />
+              {values.snowDepth === null ? null : (
+                <CompactMetricValue
+                  kind="snowDepth"
+                  label={t`${label} snow depth`}
+                  value={values.snowDepth}
+                  ariaLabel={values.snowDepthLabel}
+                />
+              )}
             </Box>
           </Box>
         </Box>
@@ -1112,6 +1147,15 @@ export function DailyPeriodRow({
           ariaLabel={values.precipitationLabel}
           compact
         />
+        {values.snowDepth === null ? null : (
+          <CompactMetricValue
+            kind="snowDepth"
+            label={t`${label} snow depth`}
+            value={values.snowDepth}
+            ariaLabel={values.snowDepthLabel}
+            compact
+          />
+        )}
       </Box>
       <Stack spacing={0} sx={{ gridArea: 'metrics', minWidth: 0 }}>
         <CompactMetricValue

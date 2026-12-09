@@ -30,11 +30,12 @@ function forecastData(): WeatherForecastData {
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: 1,
+      snowDepthCm: 0,
       weatherCode: 61,
       cloudCoverPercent: 70,
       visibilityMeters: 20_000,
-      windSpeedKmh: 10,
-      windGustsKmh: 20,
+      windSpeedMetresPerSecond: 10,
+      windGustsMetresPerSecond: 20,
       isDay: hour >= 6 && hour < 20,
     };
   });

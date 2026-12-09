@@ -10,7 +10,7 @@ import { mswServer } from '@test/setup/mswServer';
 const currentFields =
   'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 const hourlyFields =
-  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
+  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,snow_depth,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 
 function responseFixture(
   overrides: Record<string, unknown> = {},
@@ -39,8 +39,8 @@ function responseFixture(
       weather_code: 'wmo code',
       cloud_cover: '%',
       visibility: 'm',
-      wind_speed_10m: 'km/h',
-      wind_gusts_10m: 'km/h',
+      wind_speed_10m: 'm/s',
+      wind_gusts_10m: 'm/s',
       is_day: '',
     },
     current: {
@@ -68,11 +68,12 @@ function responseFixture(
       showers: 'mm',
       snowfall: 'cm',
       precipitation_type: '',
+      snow_depth: 'm',
       weather_code: 'wmo code',
       cloud_cover: '%',
       visibility: 'm',
-      wind_speed_10m: 'km/h',
-      wind_gusts_10m: 'km/h',
+      wind_speed_10m: 'm/s',
+      wind_gusts_10m: 'm/s',
       is_day: '',
     },
     hourly: {
@@ -84,6 +85,7 @@ function responseFixture(
       showers: numbers(0),
       snowfall: numbers(0),
       precipitation_type: time.map(() => null),
+      snow_depth: numbers(0.62),
       weather_code: numbers(2),
       cloud_cover: numbers(35),
       visibility: numbers(18_000),
@@ -151,7 +153,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       forecast_days: '8',
       timeformat: 'iso8601',
       temperature_unit: 'celsius',
-      wind_speed_unit: 'kmh',
+      wind_speed_unit: 'ms',
       precipitation_unit: 'mm',
       current: currentFields,
       hourly: hourlyFields,
@@ -180,6 +182,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       precipitationType: 1,
       isDay: false,
     });
+    expect(result.hourly[0]?.snowDepthCm).toBeCloseTo(62);
 
     await gateway.fetch(
       {

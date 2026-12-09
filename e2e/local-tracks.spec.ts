@@ -787,15 +787,17 @@ test('imports, retains, reopens, renames, and deletes a local GPX track', async 
     saveTrackBox !== null
   ) {
     expect(applyPlaceNameBox.height).toBe(saveTrackBox.height);
+    // The Apply link belongs to both name fields: it sits midway between them, closer
+    // than the gap before the preview actions.
     const applyLeadingGap =
       applyPlaceNameBox.y - (trackNameBox.y + trackNameBox.height);
+    const applyTrailingGap =
+      englishPlaceNameBox.y - (applyPlaceNameBox.y + applyPlaceNameBox.height);
     const saveLeadingGap =
       saveTrackBox.y - (englishPlaceNameBox.y + englishPlaceNameBox.height);
-    expect(Math.abs(applyLeadingGap - saveLeadingGap)).toBeLessThanOrEqual(1);
-    expect(trackNameBox.y + trackNameBox.height).toBeLessThan(applyPlaceNameBox.y);
-    expect(applyPlaceNameBox.y + applyPlaceNameBox.height).toBeLessThan(
-      englishPlaceNameBox.y,
-    );
+    expect(applyLeadingGap).toBeGreaterThan(0);
+    expect(Math.abs(applyLeadingGap - applyTrailingGap)).toBeLessThanOrEqual(1);
+    expect(applyLeadingGap).toBeLessThan(saveLeadingGap);
   }
 
   const previewResults = await new AxeBuilder({ page })

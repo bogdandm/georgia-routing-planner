@@ -96,7 +96,10 @@ type ForecastState =
   | { readonly status: 'ready'; readonly forecast: PointWeatherForecast }
   | { readonly status: 'error' };
 
-/** Fits "Highest"-style titles; checkpoint cards only need a time and an elevation. */
+/**
+ * Minimum header for "Highest"-style titles; the elevation cards share one column that
+ * grows to the widest localized title. Checkpoint cards only need a time and an elevation.
+ */
 const cardHeaderWidth = 76;
 const checkpointHeaderWidth = 62;
 
@@ -386,12 +389,16 @@ export function TrackWeatherSection({
         : undefined;
     const label = [title, elevation].join(', ');
     return (
-      <Box key={title} role="listitem">
+      <Box
+        key={title}
+        role="listitem"
+        sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid' }}
+      >
         <WeatherForecastCard
           label={label}
           title={title}
           subtitle={elevation}
-          headerWidth={cardHeaderWidth}
+          sharedHeaderColumn
         >
           {state === undefined ? (
             <ForecastPlaceholder />
@@ -409,6 +416,7 @@ export function TrackWeatherSection({
               label={t`Day`}
               period={day.day}
               isDay
+              showSnowDepth
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {
@@ -905,11 +913,19 @@ export function TrackWeatherSection({
               <Typography component="h4" variant="subtitle2">
                 {t`By elevation`}
               </Typography>
-              <Stack role="list" aria-label={t`Forecast by elevation`} spacing={1}>
+              <Box
+                role="list"
+                aria-label={t`Forecast by elevation`}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: `minmax(${cardHeaderWidth.toString()}px, max-content) minmax(0, 1fr)`,
+                  rowGap: 1,
+                }}
+              >
                 {elevationCard(t`Highest`, elevationLocations.highest)}
                 {elevationCard(t`Median`, elevationLocations.median)}
                 {elevationCard(t`Lowest`, elevationLocations.lowest)}
-              </Stack>
+              </Box>
             </Stack>
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">

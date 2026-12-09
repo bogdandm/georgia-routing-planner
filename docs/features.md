@@ -272,13 +272,24 @@ prefer the fastest hiking time over the shortest distance, so they avoid needles
 climbs; without terrain data they fall back to distance only. Consecutive legs waiting
 for the router, such as both sides of an inserted point, are routed in one request on
 one graph. A pending routed leg reports tile download, graph construction, route terrain
-loading, and search progress while further clicks queue behind it. **Undo** and Mod+Z
-(Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
+loading, and search progress while further clicks queue behind it. That status keeps
+hints and progress to one line, so placing points does not move the pane; only a routing
+or elevation failure expands it. Below it, **Undo** and **Clear** start one row of route
+edits and **Create round trip** ends it, each an icon with its label; the track-level
+**Discard** and **Save** are pinned to the bottom of the pane, as in saved-track
+editing. **Create round trip** appends the plan's points and legs in reverse after its
+last point, so the route returns to the start along the same geometry without routing
+again; the turnaround point is not repeated, and the returning points stay editable like
+any others. The return mirrors the outbound terrain elevation instead of sampling it
+again, so the turnaround keeps its height, and gain and loss each become the outbound
+gain plus loss. It is unavailable before the plan has two points, while a leg waits for
+the router or the elevation loads, and when the plan already ends at its start. **Undo**
+and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
 [keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the last
-edit, including an insertion, move, deletion, mode switch, or **Clear**. Routing has a
-one-minute limit; a failed request undoes the edit that needed it and names the points
-without a nearby trail. Missing provider topology shows an unavailable state; there is
-no backend or fallback routing service. Topology rules are in
+edit, including an insertion, move, deletion, mode switch, round trip, or **Clear**.
+Routing has a one-minute limit; a failed request undoes the edit that needed it and
+names the points without a nearby trail. Missing provider topology shows an unavailable
+state; there is no backend or fallback routing service. Topology rules are in
 [runtime flows](./runtime-flows.md#browser-route-planning).
 
 After each accepted edit the browser samples terrain and recomputes metrics and the
@@ -342,12 +353,14 @@ name, canonical elevation, and aligned timestamps. GPX also writes track markers
 `<wpt>` elements before `<trk>`; KML is geometry-only.
 
 **Create reversed track** saves the track walked the other way as a new track named
-"_name_ (reversed)" in the same folder, then opens it. Segment and point order flip,
-track markers are copied, and start and end landmarks swap. Gain and loss swap exactly,
-and the estimate follows the new direction. Recorded time carries over only when the
-track is completely flat (known source and DEM gain and loss are all zero): timestamps
-mirror around the recording window, keeping duration and pauses. Otherwise timestamps
-are dropped and the duration becomes an **Estimated time**.
+"_name_ (reversed)" in the same folder, then opens it. Reversing a track whose name
+already carries the reversed suffix, in any app language, removes the suffix instead of
+adding another. Segment and point order flip, track markers are copied, and start and
+end landmarks swap. Gain and loss swap exactly, and the estimate follows the new
+direction. Recorded time carries over only when the track is completely flat (known
+source and DEM gain and loss are all zero): timestamps mirror around the recording
+window, keeping duration and pauses. Otherwise timestamps are dropped and the duration
+becomes an **Estimated time**.
 
 With usable elevation, the map colors every non-flat climb/descent grade subsegment of
 the active track, leaving flat spans blue; chart hover stays panel-only. Hovering or
@@ -906,8 +919,15 @@ The seven-day outlook shows one card per date with Day and Night rows. Night `D`
 from the end of daylight on `D` to the start of daylight on `D+1`, so local midnight
 never splits a night; an eighth fetched date completes the last night. Each row shows
 the dominant sky, precipitation pattern, temperature, wind, and gust ranges in m/s, and
-the precipitation total. Activating a row opens a non-modal floating 24-hour table for
-that period that closes on Escape, outside click, or panel scroll.
+the precipitation total. The **Now · next 3 h** summary and Day and Night rows,
+including the track **By elevation** cards but not **Along the route** checkpoints, also
+show the period's greatest snow depth (Open-Meteo hourly `snow_depth`, in whole
+centimetres) when it rounds to at least 1 cm. Temperatures and metric values in these
+cards stay on one line; a temperature too wide for its column is drawn in a smaller font
+instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
+condition. Condition text wraps only between words and hyphenates a word too long for
+its column in the interface language. Activating a row opens a non-modal floating
+24-hour table for that period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

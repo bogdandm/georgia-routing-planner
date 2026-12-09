@@ -134,10 +134,10 @@ describe('WeatherPanel', () => {
                 ...day.day,
                 temperatureMinCelsius: 7,
                 temperatureMaxCelsius: 24,
-                windSpeedMinKmh: 3,
-                windSpeedMaxKmh: 18,
-                windGustsMinKmh: 9,
-                windGustsMaxKmh: 27,
+                windSpeedMinMetresPerSecond: 1,
+                windSpeedMaxMetresPerSecond: 5,
+                windGustsMinMetresPerSecond: 3,
+                windGustsMaxMetresPerSecond: 8,
                 precipitationMm: 1.25,
                 status: {
                   ...day.day.status,
@@ -161,10 +161,10 @@ describe('WeatherPanel', () => {
                 ...day.night,
                 temperatureMinCelsius: -3,
                 temperatureMaxCelsius: 8,
-                windSpeedMinKmh: 4,
-                windSpeedMaxKmh: 20,
-                windGustsMinKmh: 8,
-                windGustsMaxKmh: 30,
+                windSpeedMinMetresPerSecond: 1,
+                windSpeedMaxMetresPerSecond: 6,
+                windGustsMinMetresPerSecond: 2,
+                windGustsMaxMetresPerSecond: 8,
                 precipitationMm: 2.5,
                 status: {
                   ...day.night.status,
@@ -392,6 +392,67 @@ describe('WeatherPanel', () => {
     expect(
       screen.getByRole('link', { name: 'Weather data by Open-Meteo' }),
     ).toHaveAttribute('href', 'https://open-meteo.com/');
+  });
+
+  it('summarizes snow depth only for periods with at least one whole centimetre', async () => {
+    const baseline = await testForecast();
+    const forecast: PointWeatherForecast = {
+      ...baseline,
+      currentThreeHours: { ...baseline.currentThreeHours, snowDepthMaxCm: 1.2 },
+      days: baseline.days.map((day, index) =>
+        index === 0
+          ? {
+              ...day,
+              day: { ...day.day, snowDepthMaxCm: 61.6 },
+              night: { ...day.night, snowDepthMaxCm: 0.4 },
+            }
+          : day,
+      ),
+    };
+    const services = createTestServices();
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue(forecast);
+    renderPanel(services);
+
+    act(() => {
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+    });
+
+    const summary = await screen.findByRole('region', {
+      name: 'Current, day, and night summary',
+    });
+    const currentSummary = within(summary).getByRole('article', {
+      name: 'Now · next 3 h forecast',
+    });
+    expect(within(currentSummary).getByText('Snow depth')).toBeVisible();
+    expect(
+      within(currentSummary).getByLabelText(
+        'Now · next 3 h snow depth up to 1 centimetres',
+      ),
+    ).toHaveTextContent('1 cm');
+    expect(
+      within(
+        within(summary).getByRole('article', { name: 'Day forecast' }),
+      ).getByLabelText('Day snow depth up to 62 centimetres'),
+    ).toHaveTextContent('62 cm');
+    expect(
+      within(
+        within(summary).getByRole('article', { name: 'Night forecast' }),
+      ).queryByLabelText(/snow depth/u),
+    ).not.toBeInTheDocument();
+
+    const dailyList = screen.getByRole('list', { name: 'Seven-day forecast' });
+    const firstDailyRow = within(dailyList).getAllByRole('listitem')[0];
+    if (firstDailyRow === undefined) throw new Error('Expected the first daily row.');
+    expect(
+      within(
+        within(firstDailyRow).getByRole('article', { name: 'Day forecast' }),
+      ).getByLabelText('Day snow depth up to 62 centimetres'),
+    ).toHaveTextContent('62 cm');
+    expect(
+      within(
+        within(firstDailyRow).getByRole('article', { name: 'Night forecast' }),
+      ).queryByLabelText(/snow depth/u),
+    ).not.toBeInTheDocument();
   });
 
   it('opens reusable 24-hour panels from midnight or six hours before night', async () => {

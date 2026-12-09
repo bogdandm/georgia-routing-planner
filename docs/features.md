@@ -1126,7 +1126,8 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   other. Like the ruler, it takes clicks from route planning and an enabled weather map,
   while marker placement and a one-shot weather pick keep precedence. Escape closes an
   open panorama until focus moves into Google's viewer, whose keys the page cannot see;
-  the close button always works. With no panorama open, Escape ends the mode.
+  the close button always works. A separate Escape on the map ends the mode and hides
+  the coverage layer, even while the panorama is fading out.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

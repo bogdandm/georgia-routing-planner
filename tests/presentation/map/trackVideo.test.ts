@@ -305,7 +305,7 @@ describe('planTrackVideo', () => {
     expect(ratio).toBeLessThan(1.9);
   });
 
-  it('shows a stop where GPS jitters in place as a 2000× rest, the clock running on', () => {
+  it('shows a stop where GPS jitters in place as a rest of at most 1 s, the clock running on', () => {
     const walkIn = Array.from(
       { length: 10 },
       (_, index) => [43.1 + 0.002 * index, 42.7] as const,
@@ -342,9 +342,10 @@ describe('planTrackVideo', () => {
         frame.sunInstantMs > startMs + (stopStartSeconds + 120) * 1_000 &&
         frame.sunInstantMs < startMs + (stopEndSeconds - 120) * 1_000,
     );
-    // The 56 minutes play in 1.68 s at 2000×, the hiker held where the stop began.
-    expect(resting.length).toBeGreaterThanOrEqual(48);
-    expect(resting.length).toBeLessThanOrEqual(52);
+    // The hour would take 1.8 s at 2000×; it plays in 1 s, so its middle 56 minutes in
+    // 0.93 s, the hiker held where the stop began.
+    expect(resting.length).toBeGreaterThanOrEqual(26);
+    expect(resting.length).toBeLessThanOrEqual(30);
     for (const frame of resting) expect(frame.position).toEqual(stopCenter);
     const clockSteps = frames
       .slice(1)
@@ -370,9 +371,10 @@ describe('planTrackVideo', () => {
         frame.sunInstantMs > gapStartMs + 5 * 60_000 &&
         frame.sunInstantMs < gapStartMs + 55 * 60_000,
     );
-    // The 50 minutes play in 1.5 s at 2000×, held where the recorder paused.
-    expect(crossing.length).toBeGreaterThanOrEqual(43);
-    expect(crossing.length).toBeLessThanOrEqual(47);
+    // The 59-minute rest plays in 1 s, its middle 50 minutes in 0.84 s, held where the
+    // recorder paused.
+    expect(crossing.length).toBeGreaterThanOrEqual(23);
+    expect(crossing.length).toBeLessThanOrEqual(27);
     for (const frame of crossing) expect(frame.position).toEqual(restingAt);
     // Then the 164 m are walked over several frames, not jumped.
     expect(Math.max(...frameMoves(plan))).toBeLessThan(40);

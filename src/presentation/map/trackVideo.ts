@@ -180,11 +180,13 @@ const gapWalkingMetersPerSecond = 1;
  */
 const stopAnchorSpacingSeconds = 5;
 /**
- * A stop plays its real time this many times faster: the hiker visibly rests while the
- * clock and the light run on. A stop shorter than `stopMinimumPlayedSeconds` plays none,
- * so the route closes up around it, the clock jumping over it.
+ * A stop plays its real time this many times faster, up to the maximum: the hiker
+ * visibly rests while the clock and the light run on, without long still stretches. A
+ * stop shorter than `stopMinimumPlayedSeconds` plays none, so the route closes up around
+ * it, the clock jumping over it.
  */
 const stopSpeedup = 2_000;
+const maximumStopVideoSeconds = 1;
 const stopMinimumPlayedSeconds = 15 * 60;
 /** Mini-profile resolution: elevation samples across the whole route. */
 const profileSamples = 120;
@@ -411,9 +413,10 @@ function easedTime(share: number): number {
  * drawn path by distance, nudged by the local pace (see `paceInfluence`), and eased in
  * and out at its ends. On recorded time, a stop (a stay within `stopRadiusMeters` for
  * `stopMinimumSeconds`, GPS jitter included, or a paused recorder's rest in
- * `pausedSteps`) holds the hiker at its first point and plays at `stopSpeedup` once it
- * lasts `stopMinimumPlayedSeconds`; shorter stops and stops at the very start and end
- * take no time. Waits between recorded segments take no time either.
+ * `pausedSteps`) holds the hiker at its first point and plays at `stopSpeedup`, up to
+ * `maximumStopVideoSeconds`, once it lasts `stopMinimumPlayedSeconds`; shorter stops and
+ * stops at the very start and end take no time. Waits between recorded segments take no
+ * time either.
  */
 function videoTimeline(
   points: readonly TrackTimingPoint[],
@@ -556,7 +559,7 @@ function videoTimeline(
   const stopVideoSeconds = stops.map((seconds, stop) =>
     stop === leadingStop || stop === trailingStop || seconds < stopMinimumPlayedSeconds
       ? 0
-      : seconds / stopSpeedup,
+      : Math.min(maximumStopVideoSeconds, seconds / stopSpeedup),
   );
   const allStopsSeconds = stopVideoSeconds.reduce((sum, seconds) => sum + seconds, 0);
   // Many stops share the stop allowance; a route that never moves is all stop.

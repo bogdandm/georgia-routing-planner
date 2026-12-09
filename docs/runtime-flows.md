@@ -593,14 +593,14 @@ every 5 s of hike time and measure the stay from its first point among those ski
 each scan ends at three minutes or the radius, and a scan that runs out of segment ends
 the search in that segment; and paused-recorder gaps, which rest at the gap's start
 however short they are. A stop that starts where the previous ended continues it, its
-points draw at its first one, and from 15 minutes on it plays its real time at 2000×,
-scaled down so stops stay within a quarter of the video; shorter stops and stops at the
-very start and end play none. The rest of the video goes to walking along the drawn
-path: each step takes time in proportion to its length over a pace factor, the walking
-pace over ±150 m around it relative to the route's average raised to 0.35 and clamped to
-0.75–1.35. Segment waits take no time. Frames sample this axis through a half-cosine
-ease over the first and last 8 %, the last pinned to the route's last point, and
-interpolate position, real time, distance, and scaled climb between the bracketing
+points draw at its first one, and from 15 minutes on it plays its real time at 2000× up
+to 1 s, scaled down so stops stay within a quarter of the video; shorter stops and stops
+at the very start and end play none. The rest of the video goes to walking along the
+drawn path: each step takes time in proportion to its length over a pace factor, the
+walking pace over ±150 m around it relative to the route's average raised to 0.35 and
+clamped to 0.75–1.35. Segment waits take no time. Frames sample this axis through a
+half-cosine ease over the first and last 8 %, the last pinned to the route's last point,
+and interpolate position, real time, distance, and scaled climb between the bracketing
 points. Longitudes are unwrapped first, so a route across the antimeridian is travelled
 the short way, and each frame's center and hiker are shifted back within ±180°. The
 camera center uses a triangular half-second average each side, kept within 120 px of the

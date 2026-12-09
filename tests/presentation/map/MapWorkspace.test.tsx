@@ -2246,7 +2246,7 @@ describe('MapWorkspace', () => {
     });
   });
 
-  it('opens the nearest Street View panorama per click until the ruler takes over', async () => {
+  it('closes the Street View panorama before exiting the mode, and yields to the ruler', async () => {
     const user = userEvent.setup();
     const facade = new FakeMapFacade();
     const panorama: StreetViewPanorama = {
@@ -2277,11 +2277,9 @@ describe('MapWorkspace', () => {
     );
     await screen.findByText('Street View map');
 
-    await user.click(screen.getByRole('button', { name: 'Street View' }));
-    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const streetViewButton = screen.getByRole('button', { name: 'Street View' });
+    await user.click(streetViewButton);
+    expect(streetViewButton).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => {
       expect(facade.interactionModes.at(-1)).toBe('street-view');
     });
@@ -2307,15 +2305,23 @@ describe('MapWorkspace', () => {
     expect(miniMapMarker).toHaveAttribute('data-rotation', String(panorama.heading));
     expect(miniMapMarker).toHaveAttribute('data-rotation-alignment', 'map');
 
-    // The open panorama takes Escape itself; the mode stays on.
-    await user.keyboard('{Escape}');
+    // The dialog handles the first press. The map can handle the next one during the fade.
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(streetViewButton).toHaveAttribute('aria-pressed', 'true');
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(true);
+    expect(streetViewButton).toHaveFocus();
+
+    fireEvent.keyDown(streetViewButton, { key: 'Escape', repeat: true });
+    expect(streetViewButton).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.keyDown(streetViewButton, { key: 'Escape' });
+    expect(streetViewButton).toHaveAttribute('aria-pressed', 'false');
+    expect(setCoverageVisible).toHaveBeenLastCalledWith(false);
+    expect(facade.interactionModes.at(-1)).toBe('default');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Street View' })).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'Street View' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await user.click(streetViewButton);
 
     act(() => {
       facade.emitStreetViewClick({ longitude: 44.643, latitude: 42.657 });

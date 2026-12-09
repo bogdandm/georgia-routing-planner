@@ -1193,8 +1193,8 @@ export function MapWorkspace({
     };
   }, []);
 
-  // An open Street View dialog closes on Escape itself; the mode ends on the next one.
-  const streetViewEndsOnEscape = streetViewActive && streetViewDialog === null;
+  // The dialog handles Escape while open. The map takes over as soon as it starts closing.
+  const streetViewEndsOnEscape = streetViewActive && !streetViewDialog?.open;
   useEffect(() => {
     if (
       markerPlacement === null &&
@@ -1212,7 +1212,7 @@ export function MapWorkspace({
         cancelWeatherPointSelection();
       } else if (measurementActive) {
         setMeasurementPoints(null);
-      } else {
+      } else if (!event.repeat) {
         setStreetViewActive(false);
       }
     };

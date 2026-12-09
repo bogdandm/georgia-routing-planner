@@ -749,3 +749,124 @@ export function summarizeTrackWeatherCheckpoint(
   const isDay = hours.filter((hour) => hour.isDay).length * 2 >= hours.length;
   return { isDay, period: summarizeWeatherPeriod(hours, isDay ? 'day' : 'night') };
 }
+
+/** The snow-depth chart samples the route about every 2 km, start and finish included. */
+export const TRACK_SNOW_DEPTH_SAMPLE_SPACING_METERS = 2_000;
+/** Longer routes spread this many samples evenly instead. */
+export const TRACK_SNOW_DEPTH_MAXIMUM_SAMPLES = 16;
+
+/**
+ * The route span holding a distance: indexes of the points around it and the share of
+ * the span covered at that distance. The first point at the distance wins, so a stop
+ * or a gap between source segments resolves to the earliest arrival.
+ */
+function spanAtDistance(
+  points: readonly TrackTimingPoint[],
+  distanceMeters: number,
+): {
+  readonly beforeIndex: number;
+  readonly afterIndex: number;
+  readonly fraction: number;
+} {
+  const found = points.findIndex((point) => point.distanceMeters >= distanceMeters);
+  const afterIndex = found < 0 ? points.length - 1 : found;
+  const beforeIndex = Math.max(0, afterIndex - 1);
+  const before = requiredPoint(points, beforeIndex);
+  const after = requiredPoint(points, afterIndex);
+  const span = after.distanceMeters - before.distanceMeters;
+  const fraction =
+    span <= 0
+      ? 1
+      : Math.min(1, Math.max(0, (distanceMeters - before.distanceMeters) / span));
+  return { beforeIndex, afterIndex, fraction };
+}
+
+/**
+ * The route location at a distance, between its points. A point's own elevation is
+ * kept; between points it needs both ends.
+ */
+export function trackRouteLocationAt(
+  route: TrackTimingRoute,
+  distanceMeters: number,
+): TrackWeatherLocation {
+  const { points } = route;
+  const { beforeIndex, afterIndex, fraction } = spanAtDistance(points, distanceMeters);
+  const before = requiredPoint(points, beforeIndex);
+  const after = requiredPoint(points, afterIndex);
+  return {
+    coordinate: [
+      interpolate(before.coordinate[0], after.coordinate[0], fraction),
+      interpolate(before.coordinate[1], after.coordinate[1], fraction),
+    ],
+    elevationMeters:
+      fraction >= 1
+        ? after.elevationMeters
+        : fraction <= 0
+          ? before.elevationMeters
+          : before.elevationMeters === undefined || after.elevationMeters === undefined
+            ? undefined
+            : interpolate(before.elevationMeters, after.elevationMeters, fraction),
+    distanceMeters,
+  };
+}
+
+/**
+ * Evenly spaced locations for the snow-depth chart, the start and finish included:
+ * about every 2 km, at most 16. Empty for a route without length.
+ */
+export function selectTrackSnowDepthLocations(
+  route: TrackTimingRoute,
+): readonly TrackWeatherLocation[] {
+  const totalMeters = route.points.at(-1)?.distanceMeters ?? 0;
+  if (totalMeters <= 0) return [];
+  const count = Math.min(
+    TRACK_SNOW_DEPTH_MAXIMUM_SAMPLES,
+    Math.ceil(totalMeters / TRACK_SNOW_DEPTH_SAMPLE_SPACING_METERS) + 1,
+  );
+  return Array.from({ length: count }, (_, index) =>
+    trackRouteLocationAt(route, (totalMeters * index) / (count - 1)),
+  );
+}
+
+export interface TrackSnowDepthSample {
+  readonly distanceMeters: number;
+  readonly snowDepthCm: number;
+}
+
+/**
+ * Snow depth at each chart location in the forecast hour the hiker passes it on the
+ * chosen date, starting at the fractional local `startHour`; `elapsed` holds the
+ * route's elapsed seconds per point and `forecasts[index]` belongs to
+ * `locations[index]`. As for route cards, hours are read on the route start's clock.
+ * Passing times are monotonic, so only a tail past the forecast's last hour is left
+ * out.
+ */
+export function trackSnowDepthAlongRoute(
+  date: string,
+  startHour: number,
+  route: TrackTimingRoute,
+  elapsed: readonly number[],
+  locations: readonly TrackWeatherLocation[],
+  forecasts: readonly PointWeatherForecast[],
+): readonly TrackSnowDepthSample[] {
+  const samples: TrackSnowDepthSample[] = [];
+  for (const [index, location] of locations.entries()) {
+    const { beforeIndex, afterIndex, fraction } = spanAtDistance(
+      route.points,
+      location.distanceMeters,
+    );
+    const passedSeconds = interpolate(
+      elapsed[beforeIndex] ?? 0,
+      elapsed[afterIndex] ?? 0,
+      fraction,
+    );
+    const hour = `${trackWeatherLocalTime(date, startHour, passedSeconds).slice(0, 13)}:00`;
+    const sample = forecasts[index]?.hourly.find((value) => value.time === hour);
+    if (sample === undefined) break;
+    samples.push({
+      distanceMeters: location.distanceMeters,
+      snowDepthCm: sample.snowDepthCm,
+    });
+  }
+  return samples;
+}

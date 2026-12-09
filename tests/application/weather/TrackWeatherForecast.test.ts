@@ -17,7 +17,10 @@ import {
   planTrackWeatherTimeline,
   routeElapsedSeconds,
   selectTrackElevationLocations,
+  selectTrackSnowDepthLocations,
   summarizeTrackWeatherCheckpoint,
+  trackRouteLocationAt,
+  trackSnowDepthAlongRoute,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherTimeline,
@@ -1119,5 +1122,105 @@ describe('summarizeTrackWeatherCheckpoint', () => {
     expect(
       summarizeTrackWeatherCheckpoint('2026-07-30', checkpoint([9]), [forecast]),
     ).toBeNull();
+  });
+});
+
+describe('route snow depth', () => {
+  it('samples the route about every 2 km, at most 16 times, start and finish included', () => {
+    // Elevation is known only every 3 km, so the 1.5 km sample sits between points.
+    const coarse = profile([
+      { distanceMeters: 0, elevationMeters: 1_000 },
+      { distanceMeters: 3_000, elevationMeters: 1_600 },
+    ]);
+    expect(selectTrackSnowDepthLocations(coarse)).toEqual([
+      { coordinate: [44, 42], elevationMeters: 1_000, distanceMeters: 0 },
+      { coordinate: [44.015, 42], elevationMeters: 1_300, distanceMeters: 1_500 },
+      { coordinate: [44.03, 42], elevationMeters: 1_600, distanceMeters: 3_000 },
+    ]);
+    expect(
+      selectTrackSnowDepthLocations(ridgeProfile()).map(
+        (location) => location.distanceMeters,
+      ),
+    ).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000, 12_000]);
+
+    const long = selectTrackSnowDepthLocations(
+      profile([
+        { distanceMeters: 0, elevationMeters: 1_000 },
+        { distanceMeters: 75_000, elevationMeters: 1_000 },
+      ]),
+    );
+    expect(long).toHaveLength(16);
+    expect(long[1]?.distanceMeters).toBe(5_000);
+    expect(long.at(-1)?.distanceMeters).toBe(75_000);
+
+    expect(
+      selectTrackSnowDepthLocations(
+        profile([{ distanceMeters: 0, elevationMeters: 1_000 }]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps a route point elevation even when its neighbour has none', () => {
+    const route = {
+      points: [
+        { coordinate: [44, 42] as const, distanceMeters: 0, sourceSegmentIndex: 0 },
+        {
+          coordinate: [44.02, 42] as const,
+          elevationMeters: 1_400,
+          distanceMeters: 2_000,
+          sourceSegmentIndex: 0,
+        },
+      ],
+    };
+    expect(trackRouteLocationAt(route, 2_000).elevationMeters).toBe(1_400);
+    expect(trackRouteLocationAt(route, 1_000).elevationMeters).toBeUndefined();
+  });
+
+  it('reads each location in the hour the hiker passes it, across midnight', async () => {
+    const base = await pointForecast();
+    // Snow depth counts hours from the first forecast date's midnight.
+    const forecast = {
+      ...base,
+      hourly: base.hourly.map((value, index) => ({ ...value, snowDepthCm: index })),
+    };
+    const route = profile([
+      { distanceMeters: 0, elevationMeters: 1_000 },
+      { distanceMeters: 4_000, elevationMeters: 1_000 },
+    ]);
+    const locations = selectTrackSnowDepthLocations(route);
+    // Two hours from the start to the finish.
+    const elapsed = [0, 2 * hour];
+
+    expect(
+      trackSnowDepthAlongRoute('2026-07-18', 9.5, route, elapsed, locations, [
+        forecast,
+        forecast,
+        forecast,
+      ]),
+    ).toEqual([
+      { distanceMeters: 0, snowDepthCm: 9 },
+      { distanceMeters: 2_000, snowDepthCm: 10 },
+      { distanceMeters: 4_000, snowDepthCm: 11 },
+    ]);
+    // A 23:00 start reaches the middle at 00:00 on the next date.
+    expect(
+      trackSnowDepthAlongRoute('2026-07-18', 23, route, elapsed, locations, [
+        forecast,
+        forecast,
+        forecast,
+      ]),
+    ).toEqual([
+      { distanceMeters: 0, snowDepthCm: 23 },
+      { distanceMeters: 2_000, snowDepthCm: 24 },
+      { distanceMeters: 4_000, snowDepthCm: 25 },
+    ]);
+    // On the forecast's last date the hike outlasts its final hour: only the start.
+    expect(
+      trackSnowDepthAlongRoute('2026-07-25', 23, route, elapsed, locations, [
+        forecast,
+        forecast,
+        forecast,
+      ]),
+    ).toEqual([{ distanceMeters: 0, snowDepthCm: 191 }]);
   });
 });

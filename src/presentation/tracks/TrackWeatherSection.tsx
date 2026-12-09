@@ -42,8 +42,12 @@ import {
   estimateRouteHikingTime,
   localCalendarDate,
   planTrackWeatherTimeline,
+  routeElapsedSeconds,
   selectTrackElevationLocations,
+  selectTrackSnowDepthLocations,
   summarizeTrackWeatherCheckpoint,
+  trackRouteLocationAt,
+  trackSnowDepthAlongRoute,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherWeekday,
@@ -73,6 +77,7 @@ import {
   TrackLightingSummary,
   type TrackLightingPace,
 } from '@/presentation/tracks/TrackLighting';
+import { TrackSnowDepthChart } from '@/presentation/tracks/TrackSnowDepthChart';
 import {
   parseIsoDate,
   showHikeDateOnMap,
@@ -90,6 +95,7 @@ import {
   DailyPeriodRow,
   WeatherForecastCard,
 } from '@/presentation/weather/WeatherPanel';
+import { hasVisibleWeatherSnowDepth } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
 type ForecastState =
@@ -192,6 +198,10 @@ export function TrackWeatherSection({
     () => selectTrackElevationLocations(profile),
     [profile],
   );
+  const snowDepthLocations = useMemo(
+    () => selectTrackSnowDepthLocations(timingRoute),
+    [timingRoute],
+  );
   const {
     startHour: forecastStartHour,
     paceFactor,
@@ -229,6 +239,17 @@ export function TrackWeatherSection({
       stopFactor,
       timingRoute,
     ],
+  );
+  // The snow-depth chart reads each location in the hour the hiker passes it.
+  const routeElapsed = useMemo(
+    () =>
+      routeElapsedSeconds(timingRoute.points, metrics, {
+        paceFactor,
+        stopFactor,
+        ignoreRecordedTime,
+        hikingTime,
+      }).elapsed,
+    [hikingTime, ignoreRecordedTime, metrics, paceFactor, stopFactor, timingRoute],
   );
   const recorded = timeline.durationSource === 'recorded';
   // Breaks and lunch scale linearly with the stop factor, so the slider's sum follows
@@ -270,6 +291,7 @@ export function TrackWeatherSection({
       elevationLocations.highest,
       elevationLocations.median,
       elevationLocations.lowest,
+      ...snowDepthLocations,
     ];
     if (timeline.status === 'available') {
       for (const checkpoint of timeline.checkpoints) {
@@ -277,7 +299,7 @@ export function TrackWeatherSection({
       }
     }
     return all;
-  }, [elevationLocations, timeline]);
+  }, [elevationLocations, snowDepthLocations, timeline]);
   const [forecasts, setForecasts] = useState<ReadonlyMap<string, ForecastState>>(
     () => new Map(),
   );
@@ -360,6 +382,28 @@ export function TrackWeatherSection({
 
   const forecastFor = (location: TrackWeatherLocation): ForecastState | undefined =>
     forecasts.get(locationKey(location));
+
+  // Snow depth along the route appears once every location has a forecast and some
+  // snow; a failed location hides it, as its retry follows the forecast cards'.
+  const snowDepthForecasts: PointWeatherForecast[] = [];
+  for (const location of snowDepthLocations) {
+    const state = forecastFor(location);
+    if (state?.status === 'ready') snowDepthForecasts.push(state.forecast);
+  }
+  const snowDepthSamples =
+    snowDepthForecasts.length === snowDepthLocations.length
+      ? trackSnowDepthAlongRoute(
+          selectedDate,
+          forecastStartHour,
+          timingRoute,
+          routeElapsed,
+          snowDepthLocations,
+          snowDepthForecasts,
+        )
+      : [];
+  const showSnowDepth =
+    snowDepthSamples.length >= 2 &&
+    snowDepthSamples.some((sample) => hasVisibleWeatherSnowDepth(sample.snowDepthCm));
 
   /** Loads the full forecast for this track location in the Weather tab. */
   const openInWeather = (location: TrackWeatherLocation, placeLabel: string) => {
@@ -909,6 +953,27 @@ export function TrackWeatherSection({
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
+            {showSnowDepth ? (
+              <TrackSnowDepthChart
+                samples={snowDepthSamples}
+                routeDistanceMeters={timingRoute.points.at(-1)?.distanceMeters ?? 0}
+                // Chart distances are along the full route, as its samples are.
+                onHoverDistance={(distanceMeters) => {
+                  mapLayers?.setImportedTrackTracePoint(
+                    distanceMeters === null
+                      ? null
+                      : trackRouteLocationAt(timingRoute, distanceMeters).coordinate,
+                  );
+                }}
+                onSelectDistance={(distanceMeters) => {
+                  const [longitude, latitude] = trackRouteLocationAt(
+                    timingRoute,
+                    distanceMeters,
+                  ).coordinate;
+                  requestMapNavigation({ longitude, latitude, zoom: 13 });
+                }}
+              />
+            ) : null}
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">
                 {t`By elevation`}

@@ -28,6 +28,7 @@ msgstr "{0} tracks"
 #. js-lingui-id: 3Mpfhk
 #: src/presentation/tracks/ElevationProfileChart.tsx
 #: src/presentation/tracks/trackFormatters.ts
+#: src/presentation/tracks/TrackSnowDepthChart.tsx
 msgid "{distance} km"
 msgstr "{distance} km"
 
@@ -1604,6 +1605,11 @@ msgstr "Sign in to share tracks publicly."
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Slower"
 msgstr "Slower"
+
+#. js-lingui-id: 3ZgDIj
+#: src/presentation/tracks/TrackSnowDepthChart.tsx
+msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

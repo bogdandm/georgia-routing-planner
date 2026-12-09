@@ -274,11 +274,12 @@ describe('TrackWeatherSection', () => {
       await within(route).findAllByRole('article', { name: /forecast$/ }),
     ).toHaveLength(3);
     // Three elevation points plus the hiker at each hour from 09:00 to 14:00; at 09:00
-    // the hiker is at the start, which is also the lowest point.
-    expect(execute).toHaveBeenCalledTimes(8);
+    // the hiker is at the start, which is also the lowest point. Snow depth samples the
+    // route every 2 km, and four of those seven locations have no other card.
+    expect(execute).toHaveBeenCalledTimes(12);
   });
 
-  it('shows snow depth on elevation day cards but not on route checkpoints', async () => {
+  it('charts snow depth along the route and shows it on elevation day cards but not on route checkpoints', async () => {
     const forecastPoint = services.pointWeatherForecast.execute.bind(
       services.pointWeatherForecast,
     );
@@ -302,6 +303,14 @@ describe('TrackWeatherSection', () => {
     expect(
       await within(highest).findByLabelText('Day snow depth up to 30 centimetres'),
     ).toHaveTextContent('30 cm');
+    const chart = await screen.findByRole('img', {
+      name: /^Snow depth along the route: 30\scm to 30\scm$/u,
+    });
+    expect(
+      chart.compareDocumentPosition(
+        screen.getByRole('heading', { name: 'By elevation' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
     const route = screen.getByRole('list', { name: 'Forecast along the route' });
     expect(
       await within(route).findAllByRole('article', { name: /forecast$/ }),

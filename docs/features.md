@@ -512,7 +512,14 @@ the chart opens **Points** without changing that choice.
 **Weather forecast** starts collapsed; whether it is expanded is remembered in this
 browser for every track, and forecasts load only while it is open. It begins with seven
 forecast dates from today; choosing one remembers its weekday for all tracks, and the
-next Saturday is selected until then. **By elevation** shows the daytime forecast at the
+next Saturday is selected until then. When the route has snow on the ground, a
+snow-depth chart follows the dates: one forecast-card-sized frame plotting depth against
+route distance edge to edge, with whole-kilometre grid lines, the deepest snow labelled
+in a small gap above it, and the shallowest marked by a dashed line and labelled when it
+differs. It samples the route about every 2 km (start and finish included, at most 16
+locations) and reads each in the hour the hiker passes it under **Route timing**, for
+any route length. Hovering reads out the distance and depth and traces the point on the
+map; a click moves the map there. **By elevation** shows the daytime forecast at the
 highest, median-elevation, and lowest profile points. **Along the route** uses **Route
 timing** to show where the hiker is every three hours and at the finish. Each card
 summarizes the hours from its arrival hour until the next checkpoint; the finish covers

@@ -186,6 +186,7 @@ import {
   ElevationProfileChart,
 } from '@/presentation/tracks/ElevationProfileChart';
 import {
+  RoutePlanCommitControls,
   RoutePlanControls,
   RoutePlanStatus,
   TrackEditControls,
@@ -7131,12 +7132,10 @@ export function TrackDetailsPane({
               naming={routePlanNaming}
               elevationProgress={elevationProgress}
               onClear={clearRoutePlan}
-              onDiscard={discardRoutePlan}
               onNameChange={setActiveName}
               onRoundTrip={() => {
                 editActivePath(roundTripTrackPath);
               }}
-              onSave={() => void saveRoutePlan()}
               onUndo={undoPathEdit}
               presetControl={
                 <HikingTimePresetSelect
@@ -7457,6 +7456,15 @@ export function TrackDetailsPane({
           ) : null}
         </Stack>
       </Box>
+      {active.kind === 'route-plan' ? (
+        <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          <RoutePlanCommitControls
+            draft={active}
+            onDiscard={discardRoutePlan}
+            onSave={() => void saveRoutePlan()}
+          />
+        </Box>
+      ) : null}
       {active.kind === 'saved' && active.edit !== null ? (
         <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
           <TrackEditControls

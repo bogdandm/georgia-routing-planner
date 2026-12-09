@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activateAppLocale } from '@/presentation/localization/appI18n';
 import {
+  RoutePlanCommitControls,
   RoutePlanControls,
   TrackEditControls,
 } from '@/presentation/tracks/RoutePlanControls';
@@ -26,10 +27,8 @@ const C = [44.66, 42.68] as const;
 function callbacks() {
   return {
     onClear: vi.fn(),
-    onDiscard: vi.fn(),
     onNameChange: vi.fn(),
     onRoundTrip: vi.fn(),
-    onSave: vi.fn(),
     onUndo: vi.fn(),
     presetControl: null,
     naming: null,
@@ -53,29 +52,42 @@ describe('RoutePlanControls', () => {
     activateAppLocale('en');
   });
 
-  it('enables save, undo, and round trip for a usable line', async () => {
+  it('enables undo, round trip, and save for a usable line', async () => {
     const user = userEvent.setup();
     const handlers = callbacks();
+    const commit = { onDiscard: vi.fn(), onSave: vi.fn() };
+    const draft = lineDraft('route-plan:controls');
     renderWithI18n(
-      <RoutePlanControls draft={lineDraft('route-plan:controls')} {...handlers} />,
+      <>
+        <RoutePlanControls draft={draft} {...handlers} />
+        <RoutePlanCommitControls draft={draft} {...commit} />
+      </>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(handlers.onUndo).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Create round trip' }));
     expect(handlers.onRoundTrip).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(commit.onDiscard).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(handlers.onSave).toHaveBeenCalledOnce();
+    expect(commit.onSave).toHaveBeenCalledOnce();
   });
 
   it('uses the one fixed status slot for routing, elevation, and saving', () => {
+    const routed = routedDraft('route-plan:status');
     const status = renderWithI18n(
-      <RoutePlanControls draft={routedDraft('route-plan:status')} {...callbacks()} />,
+      <>
+        <RoutePlanControls draft={routed} {...callbacks()} />
+        <RoutePlanCommitControls draft={routed} onDiscard={vi.fn()} onSave={vi.fn()} />
+      </>,
     ).getByRole('status');
 
     expect(status).toHaveStyle({ minHeight: '40px' });
     expect(screen.getAllByRole('progressbar')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // A pending routed leg would be routed again for the return.
+    expect(screen.getByRole('button', { name: 'Create round trip' })).toBeDisabled();
 
     renderWithI18n(
       <RoutePlanControls

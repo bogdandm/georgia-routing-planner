@@ -272,19 +272,21 @@ prefer the fastest hiking time over the shortest distance, so they avoid needles
 climbs; without terrain data they fall back to distance only. Consecutive legs waiting
 for the router, such as both sides of an inserted point, are routed in one request on
 one graph. A pending routed leg reports tile download, graph construction, route terrain
-loading, and search progress while further clicks queue behind it. **Create round trip**
-appends the plan's points and legs in reverse after its last point, so the route returns
-to the start along the same geometry without routing again; the turnaround point is not
-repeated, and the returning points stay editable like any others. It is unavailable
-before the plan has two points, while a leg waits for the router, and when the plan
-already ends at its start. **Undo** and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except
-while typing in a field; see
-[keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the last
-edit, including an insertion, move, deletion, mode switch, round trip, or **Clear**.
-Routing has a one-minute limit; a failed request undoes the edit that needed it and
-names the points without a nearby trail. Missing provider topology shows an unavailable
-state; there is no backend or fallback routing service. Topology rules are in
-[runtime flows](./runtime-flows.md#browser-route-planning).
+loading, and search progress while further clicks queue behind it. Below the status, the
+route edits **Undo**, **Clear**, and **Create round trip**, each an icon with its label,
+share one right-aligned row; the track-level **Discard** and **Save** are pinned to the
+bottom of the pane, as in saved-track editing. **Create round trip** appends the plan's
+points and legs in reverse after its last point, so the route returns to the start along
+the same geometry without routing again; the turnaround point is not repeated, and the
+returning points stay editable like any others. It is unavailable before the plan has
+two points, while a leg waits for the router, and when the plan already ends at its
+start. **Undo** and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a
+field; see [keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo
+the last edit, including an insertion, move, deletion, mode switch, round trip, or
+**Clear**. Routing has a one-minute limit; a failed request undoes the edit that needed
+it and names the points without a nearby trail. Missing provider topology shows an
+unavailable state; there is no backend or fallback routing service. Topology rules are
+in [runtime flows](./runtime-flows.md#browser-route-planning).
 
 After each accepted edit the browser samples terrain and recomputes metrics and the
 profile. A terrain failure keeps geometry and distance and still allows saving. Once the

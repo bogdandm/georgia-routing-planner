@@ -511,7 +511,7 @@ msgstr "Создать трек в обратную сторону"
 #. js-lingui-id: INItlz
 #: src/presentation/tracks/RoutePlanControls.tsx
 msgid "Create round trip"
-msgstr "Создать трек туда-обратно"
+msgstr "Туда-обратно"
 
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx

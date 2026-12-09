@@ -1,6 +1,7 @@
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
 import UTurnLeftOutlinedIcon from '@mui/icons-material/UTurnLeftOutlined';
 import {
@@ -40,11 +41,9 @@ interface RoutePlanControlsProps {
   readonly naming: TrackNamingState | null;
   readonly elevationProgress?: TrackElevationPreparationProgress | null;
   readonly onClear: () => void;
-  readonly onDiscard: () => void;
   readonly onNameChange: (name: string) => void;
   /** Appends the route back to the start; see `roundTripTrackPath`. */
   readonly onRoundTrip: () => void;
-  readonly onSave: () => void;
   readonly onUndo: () => void;
   /** Hiking time preset choice, stored with the route when it is saved. */
   readonly presetControl: ReactNode;
@@ -284,10 +283,8 @@ export function RoutePlanControls({
   naming,
   elevationProgress = null,
   onClear,
-  onDiscard,
   onNameChange,
   onRoundTrip,
-  onSave,
   onUndo,
   presetControl,
 }: RoutePlanControlsProps): ReactElement {
@@ -308,7 +305,38 @@ export function RoutePlanControls({
       <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
       {presetControl}
       <RoutePlanStatus draft={draft} elevationProgress={elevationProgress} />
-      <Stack direction="row">
+      {/* Labels never break inside a button; a too-narrow pane moves a whole button. */}
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', whiteSpace: 'nowrap' }}
+      >
+        <Tooltip
+          describeChild
+          title={<ShortcutTooltipTitle label={t`Undo`} shortcut={{ action: 'undo' }} />}
+        >
+          <span>
+            <Button
+              size="small"
+              color="inherit"
+              startIcon={<UndoOutlinedIcon />}
+              disabled={!canUndoTrackPath(draft)}
+              onClick={onUndo}
+            >
+              <Trans>Undo</Trans>
+            </Button>
+          </span>
+        </Tooltip>
+        <Button
+          size="small"
+          color="inherit"
+          startIcon={<DeleteOutlineOutlinedIcon />}
+          disabled={saving || draft.path.anchors.length === 0}
+          onClick={onClear}
+        >
+          <Trans>Clear</Trans>
+        </Button>
         <Button
           size="small"
           color="inherit"
@@ -319,57 +347,46 @@ export function RoutePlanControls({
           <Trans>Create round trip</Trans>
         </Button>
       </Stack>
-      <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
-        <Stack direction="row" spacing={1}>
-          <Tooltip
-            describeChild
-            title={
-              <ShortcutTooltipTitle label={t`Undo`} shortcut={{ action: 'undo' }} />
-            }
-          >
-            <span>
-              <Button
-                size="small"
-                color="inherit"
-                disabled={!canUndoTrackPath(draft)}
-                onClick={onUndo}
-              >
-                <Trans>Undo</Trans>
-              </Button>
-            </span>
-          </Tooltip>
+    </Stack>
+  );
+}
+
+/** Track-level Discard and Save of a route plan, pinned below the scrolling pane. */
+export function RoutePlanCommitControls({
+  draft,
+  onDiscard,
+  onSave,
+}: {
+  readonly draft: RoutePlanDraft;
+  readonly onDiscard: () => void;
+  readonly onSave: () => void;
+}): ReactElement {
+  const { t } = useLingui();
+  return (
+    <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+      <Button
+        size="small"
+        color="inherit"
+        disabled={draft.status === 'saving'}
+        onClick={onDiscard}
+      >
+        <Trans>Discard</Trans>
+      </Button>
+      <Tooltip
+        describeChild
+        title={<ShortcutTooltipTitle label={t`Save`} shortcut={{ action: 'save' }} />}
+      >
+        <span>
           <Button
             size="small"
-            color="inherit"
-            disabled={saving || draft.path.anchors.length === 0}
-            onClick={onClear}
+            variant="contained"
+            disabled={!canSaveTrackPath(draft)}
+            onClick={onSave}
           >
-            <Trans>Clear</Trans>
+            <Trans>Save</Trans>
           </Button>
-        </Stack>
-        <Stack direction="row" spacing={1}>
-          <Button size="small" color="inherit" disabled={saving} onClick={onDiscard}>
-            <Trans>Discard</Trans>
-          </Button>
-          <Tooltip
-            describeChild
-            title={
-              <ShortcutTooltipTitle label={t`Save`} shortcut={{ action: 'save' }} />
-            }
-          >
-            <span>
-              <Button
-                size="small"
-                variant="contained"
-                disabled={!canSaveTrackPath(draft)}
-                onClick={onSave}
-              >
-                <Trans>Save</Trans>
-              </Button>
-            </span>
-          </Tooltip>
-        </Stack>
-      </Stack>
+        </span>
+      </Tooltip>
     </Stack>
   );
 }

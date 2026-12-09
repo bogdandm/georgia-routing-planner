@@ -257,6 +257,7 @@ import {
   trackPathAnchorDistances,
   nearestTrackPathAnchor,
   placeTrackPathPoint,
+  roundTripTrackPath,
   setRoutePlanName,
   setTrackPathInsertionMode,
   setTrackPathLegMode,
@@ -7132,6 +7133,9 @@ export function TrackDetailsPane({
               onClear={clearRoutePlan}
               onDiscard={discardRoutePlan}
               onNameChange={setActiveName}
+              onRoundTrip={() => {
+                editActivePath(roundTripTrackPath);
+              }}
               onSave={() => void saveRoutePlan()}
               onUndo={undoPathEdit}
               presetControl={

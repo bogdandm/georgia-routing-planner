@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
+import UTurnLeftOutlinedIcon from '@mui/icons-material/UTurnLeftOutlined';
 import {
   Alert,
   Button,
@@ -23,6 +24,7 @@ import {
 } from '@/presentation/tracks/GeneratedTrackName';
 import { ShortcutTooltipTitle } from '@/presentation/KeyboardShortcutKeys';
 import {
+  canRoundTripTrackPath,
   canSaveTrackPath,
   canUndoTrackPath,
   type PathLegMode,
@@ -40,6 +42,8 @@ interface RoutePlanControlsProps {
   readonly onClear: () => void;
   readonly onDiscard: () => void;
   readonly onNameChange: (name: string) => void;
+  /** Appends the route back to the start; see `roundTripTrackPath`. */
+  readonly onRoundTrip: () => void;
   readonly onSave: () => void;
   readonly onUndo: () => void;
   /** Hiking time preset choice, stored with the route when it is saved. */
@@ -282,6 +286,7 @@ export function RoutePlanControls({
   onClear,
   onDiscard,
   onNameChange,
+  onRoundTrip,
   onSave,
   onUndo,
   presetControl,
@@ -303,6 +308,17 @@ export function RoutePlanControls({
       <GeneratedTrackName naming={naming} onApply={onNameChange} disabled={saving} />
       {presetControl}
       <RoutePlanStatus draft={draft} elevationProgress={elevationProgress} />
+      <Stack direction="row">
+        <Button
+          size="small"
+          color="inherit"
+          startIcon={<UTurnLeftOutlinedIcon />}
+          disabled={!canRoundTripTrackPath(draft)}
+          onClick={onRoundTrip}
+        >
+          <Trans>Create round trip</Trans>
+        </Button>
+      </Stack>
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
         <Stack direction="row" spacing={1}>
           <Tooltip

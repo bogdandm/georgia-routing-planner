@@ -508,6 +508,11 @@ msgstr "Create folder"
 msgid "Create reversed track"
 msgstr "Create reversed track"
 
+#. js-lingui-id: INItlz
+#: src/presentation/tracks/RoutePlanControls.tsx
+msgid "Create round trip"
+msgstr "Create round trip"
+
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Day"

@@ -7,6 +7,7 @@ import { calculateTrackMetrics } from '@/domain/tracks/trackCalculations';
 import {
   applyTrackPathDrag,
   beginTrackPathSave,
+  canRoundTripTrackPath,
   canSaveTrackPath,
   completeTrackPathRequest,
   deleteTrackPathAnchors,
@@ -15,6 +16,7 @@ import {
   nearestTrackPathDragTarget,
   previewTrackPathDrag,
   placeTrackPathPoint,
+  roundTripTrackPath,
   setTrackPathInsertionMode,
   setTrackPathLegMode,
   startRoutePlan,
@@ -283,6 +285,46 @@ describe('track path editor', () => {
     plan = routeAll(placeTrackPathPoint(plan, B));
     plan = endTrackPathInsertion(startTrackPathInsertion(plan, -1));
     expect(plan.insertion?.afterAnchorId).toBe(plan.path.anchors.at(-1)?.id);
+  });
+
+  it('appends the same route back to the start without repeating the turnaround', () => {
+    let plan = placeTrackPathPoint(startRoutePlan('plan', 'New route'), A);
+    expect(canRoundTripTrackPath(plan)).toBe(false);
+    plan = placeTrackPathPoint(plan, B);
+    // A pending leg would be routed again for the return, so it must settle first.
+    expect(canRoundTripTrackPath(plan)).toBe(false);
+    plan = routeAll(placeTrackPathPoint(plan, C));
+    expect(canRoundTripTrackPath(plan)).toBe(true);
+    const outbound = (trackPathSaveContent(plan)?.trackPoints[0] ?? []).map(
+      (point) => point.coordinate,
+    );
+
+    const roundTrip = roundTripTrackPath(plan);
+
+    expect(roundTrip.path.anchors.map((anchor) => anchor.point.coordinate)).toEqual([
+      A,
+      B,
+      C,
+      B,
+      A,
+    ]);
+    expect(new Set(roundTrip.path.anchors.map((anchor) => anchor.id)).size).toBe(5);
+    expect(roundTrip.pendingRequest).toBeNull();
+    expect(roundTrip.insertion?.afterAnchorId).toBe(roundTrip.path.anchors.at(-1)?.id);
+    const saved = trackPathSaveContent(roundTrip)?.trackPoints;
+    expect(saved).toHaveLength(1);
+    expect(saved?.[0]?.map((point) => point.coordinate)).toEqual([
+      ...outbound,
+      ...outbound.toReversed().slice(1),
+    ]);
+    expect(roundTrip.geometry?.metrics.distanceMeters).toBeCloseTo(
+      2 * (plan.geometry?.metrics.distanceMeters ?? 0),
+    );
+    expect(canSaveTrackPath(roundTrip)).toBe(true);
+
+    expect(canRoundTripTrackPath(roundTrip)).toBe(false);
+    expect(roundTripTrackPath(roundTrip)).toBe(roundTrip);
+    expect(undoTrackPathEdit(roundTrip).path).toBe(plan.path);
   });
 
   it('measures, selects and hit-tests anchors along the drawn path', () => {

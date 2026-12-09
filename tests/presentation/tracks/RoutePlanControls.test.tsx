@@ -28,6 +28,7 @@ function callbacks() {
     onClear: vi.fn(),
     onDiscard: vi.fn(),
     onNameChange: vi.fn(),
+    onRoundTrip: vi.fn(),
     onSave: vi.fn(),
     onUndo: vi.fn(),
     presetControl: null,
@@ -52,7 +53,7 @@ describe('RoutePlanControls', () => {
     activateAppLocale('en');
   });
 
-  it('enables save and undo for a usable line', async () => {
+  it('enables save, undo, and round trip for a usable line', async () => {
     const user = userEvent.setup();
     const handlers = callbacks();
     renderWithI18n(
@@ -61,6 +62,8 @@ describe('RoutePlanControls', () => {
 
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(handlers.onUndo).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Create round trip' }));
+    expect(handlers.onRoundTrip).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(handlers.onSave).toHaveBeenCalledOnce();
   });

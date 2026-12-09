@@ -758,6 +758,70 @@ export function clearTrackPath<D extends TrackPathDraft>(draft: D): D {
   });
 }
 
+/**
+ * Same route back to the start, so the return keeps the outbound geometry instead of
+ * routing again. Pending legs would be routed independently, and routes prefer the
+ * fastest hiking time, which differs by direction, so they block it.
+ */
+export function canRoundTripTrackPath(draft: TrackPathDraft): boolean {
+  const { anchors, legs } = draft.path;
+  const first = anchors[0];
+  const last = anchors.at(-1);
+  return (
+    draft.status !== 'saving' &&
+    first !== undefined &&
+    last !== undefined &&
+    anchors.length >= 2 &&
+    !coordinatesEqual(first.point.coordinate, last.point.coordinate) &&
+    !legs.some(isUnresolved)
+  );
+}
+
+/**
+ * Appends the path reversed after its last point, which becomes the turnaround, so the
+ * result ends at the start. Returning points drop recorded times; Undo removes the
+ * whole return.
+ */
+export function roundTripTrackPath<D extends TrackPathDraft>(draft: D): D {
+  if (!canRoundTripTrackPath(draft)) return draft;
+  const { anchors, legs } = draft.path;
+  const returnAnchors = anchors
+    .slice(0, -1)
+    .toReversed()
+    .map(({ point }, offset): PathAnchor => {
+      const returned: { -readonly [Key in keyof TrackPoint]: TrackPoint[Key] } = {
+        coordinate: point.coordinate,
+      };
+      if (point.elevationMeters !== undefined) {
+        returned.elevationMeters = point.elevationMeters;
+      }
+      return { id: draft.nextAnchorId + offset, point: returned };
+    });
+  const returnLegs = legs.toReversed().map((leg): PathLeg =>
+    leg.kind === 'gap' || leg.sections === null
+      ? leg
+      : {
+          ...leg,
+          sections: leg.sections.toReversed().map((section) => ({
+            kind: section.kind,
+            coordinates: section.coordinates.toReversed(),
+          })),
+        },
+  );
+  const lastReturn = returnAnchors.at(-1);
+  return commitEdit(
+    draft,
+    { anchors: [...anchors, ...returnAnchors], legs: [...legs, ...returnLegs] },
+    {
+      insertion:
+        draft.insertion === null || lastReturn === undefined
+          ? draft.insertion
+          : { afterAnchorId: lastReturn.id, mode: draft.insertion.mode },
+      nextAnchorId: draft.nextAnchorId + returnAnchors.length,
+    },
+  );
+}
+
 export function canUndoTrackPath(draft: TrackPathDraft): boolean {
   return draft.status !== 'saving' && draft.history.length > 0;
 }

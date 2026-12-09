@@ -209,10 +209,10 @@ function formatWindRange(
 }
 
 /**
- * One-line temperature that keeps the base font size of its container and shrinks only
- * when the column is too narrow for the whole string. The container sets the base font
- * (`1em`); `0.64em` per character is a slightly generous average width for the bold
- * tabular digits, signs, `…`, and `°C` used in temperature ranges.
+ * One-line temperature that keeps the base font size set by `sx` and shrinks only when
+ * the column is too narrow for the whole string. The inner box is the size container
+ * (`cqi`), and `1em` is the base font; `0.64em` per character is a slightly generous
+ * average width for the bold tabular digits, signs, `…`, and `°C` in temperature ranges.
  */
 function FittedTemperature({
   ariaLabel,
@@ -225,23 +225,20 @@ function FittedTemperature({
 }) {
   const fittedEms = (text.length * 0.64).toFixed(2);
   return (
-    <Box
-      sx={[
-        { minWidth: 0, containerType: 'inline-size' },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
-    >
-      <Typography
-        variant="inherit"
-        aria-label={ariaLabel}
-        sx={{
-          fontSize: `min(1em, calc(100cqi / ${fittedEms}))`,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {text}
-      </Typography>
+    <Box sx={sx}>
+      <Box sx={{ containerType: 'inline-size' }}>
+        <Typography
+          variant="inherit"
+          aria-label={ariaLabel}
+          sx={{
+            fontSize: `min(1em, calc(100cqi / ${fittedEms}))`,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {text}
+        </Typography>
+      </Box>
     </Box>
   );
 }
@@ -1295,19 +1292,21 @@ function ForecastSummary({
 
 /**
  * Outlined forecast card with a labelled left column, as in the 7-day forecast.
- * `headerWidth="shared"` takes both columns from a parent grid through `subgrid`, so a
- * list can size every header to its widest title.
+ * `sharedHeaderColumn` takes both columns from a parent grid through `subgrid`, so a list
+ * can size every header to its widest title; `headerWidth` is then ignored.
  */
 export function WeatherForecastCard({
   children,
   headerWidth = 52,
+  sharedHeaderColumn = false,
   highlighted = false,
   label,
   subtitle,
   title,
 }: {
   readonly children: ReactNode;
-  readonly headerWidth?: number | 'shared';
+  readonly headerWidth?: number;
+  readonly sharedHeaderColumn?: boolean;
   readonly highlighted?: boolean;
   readonly label: string;
   readonly subtitle: string;
@@ -1321,11 +1320,10 @@ export function WeatherForecastCard({
       aria-label={label}
       sx={{
         display: 'grid',
-        gridColumn: headerWidth === 'shared' ? '1 / -1' : undefined,
-        gridTemplateColumns:
-          headerWidth === 'shared'
-            ? 'subgrid'
-            : `${headerWidth.toString()}px minmax(0, 1fr)`,
+        gridColumn: sharedHeaderColumn ? '1 / -1' : undefined,
+        gridTemplateColumns: sharedHeaderColumn
+          ? 'subgrid'
+          : `${headerWidth.toString()}px minmax(0, 1fr)`,
         borderColor: 'divider',
         borderRadius: 1.25,
         overflow: 'hidden',

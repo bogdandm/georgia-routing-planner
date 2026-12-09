@@ -398,7 +398,7 @@ export function TrackWeatherSection({
           label={label}
           title={title}
           subtitle={elevation}
-          headerWidth="shared"
+          sharedHeaderColumn
         >
           {state === undefined ? (
             <ForecastPlaceholder />

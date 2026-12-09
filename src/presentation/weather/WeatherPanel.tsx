@@ -17,6 +17,8 @@ import {
   Skeleton,
   Stack,
   Typography,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import {
   useCallback,
@@ -204,6 +206,39 @@ function formatWindRange(
   return minimum === maximum
     ? i18n._(msg`${minimum} m/s`)
     : i18n._(msg`${minimum}…${maximum} m/s`);
+}
+
+/**
+ * One-line temperature that keeps the base font size of its container and shrinks only
+ * when the column is too narrow for the whole string. The container sets the base font
+ * (`1em`); `0.64em` per character is a slightly generous average width for the bold
+ * tabular digits, signs, `…`, and `°C` used in temperature ranges.
+ */
+function FittedTemperature({
+  ariaLabel,
+  sx,
+  text,
+}: {
+  readonly ariaLabel: string;
+  readonly sx: SxProps<Theme>;
+  readonly text: string;
+}) {
+  const fittedEms = (text.length * 0.64).toFixed(2);
+  return (
+    <Box sx={[{ minWidth: 0, containerType: 'inline-size' }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      <Typography
+        variant="inherit"
+        aria-label={ariaLabel}
+        sx={{
+          fontSize: `min(1em, calc(100cqi / ${fittedEms}))`,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {text}
+      </Typography>
+    </Box>
+  );
 }
 
 function errorMessage(code: PointWeatherForecastErrorCode): MessageDescriptor {
@@ -670,7 +705,7 @@ function CurrentMetricRow({
       sx={{
         minHeight: 16,
         display: 'grid',
-        gridTemplateColumns: '16px minmax(0, 1fr) max-content',
+        gridTemplateColumns: '16px minmax(min-content, 1fr) max-content',
         columnGap: 0.5,
         alignItems: 'center',
         color: kind === 'precipitation' ? 'info.dark' : 'text.primary',
@@ -804,22 +839,23 @@ function CurrentSummary({
             },
           }}
         >
-          <Typography
-            aria-label={values.temperatureLabel}
+          <FittedTemperature
+            ariaLabel={values.temperatureLabel}
+            text={values.temperature}
             sx={{
+              alignSelf: 'stretch',
               fontSize: '1.5rem',
               fontWeight: 750,
               lineHeight: 1.15,
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
               '@media (max-width: 239px)': {
                 fontSize: '1.25rem',
               },
             }}
+          />
+          <Typography
+            variant="body2"
+            sx={{ minWidth: 0, lineHeight: 1.25, overflowWrap: 'break-word', hyphens: 'auto' }}
           >
-            {values.temperature}
-          </Typography>
-          <Typography variant="body2" sx={{ minWidth: 0, lineHeight: 1.25 }}>
             {values.condition}
           </Typography>
         </Stack>
@@ -948,15 +984,14 @@ function SummaryPeriod({
             },
           }}
         >
-          <Typography
-            variant="body2"
-            aria-label={values.temperatureLabel}
+          <FittedTemperature
+            ariaLabel={values.temperatureLabel}
+            text={values.temperature}
             sx={{
               gridArea: 'temperature',
+              typography: 'body2',
               fontWeight: 700,
               lineHeight: 1.25,
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
               '@media (max-width: 479px)': {
                 fontSize: '1.35rem',
                 lineHeight: 1.15,
@@ -965,9 +1000,7 @@ function SummaryPeriod({
                 fontSize: '1.15rem',
               },
             }}
-          >
-            {values.temperature}
-          </Typography>
+          />
           <Typography
             variant="body2"
             sx={{
@@ -1112,20 +1145,16 @@ export function DailyPeriodRow({
       <Box sx={{ gridArea: 'icon', display: 'grid', placeItems: 'center' }}>
         <PeriodGraphic isDay={isDay} label={label} period={period} size={36} />
       </Box>
-      <Typography
-        variant="caption"
-        aria-label={values.temperatureLabel}
+      <FittedTemperature
+        ariaLabel={values.temperatureLabel}
+        text={values.temperature}
         sx={{
           gridArea: 'temperature',
           fontSize: '0.75rem',
           fontWeight: 700,
           lineHeight: 1.25,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: 'nowrap',
         }}
-      >
-        {values.temperature}
-      </Typography>
+      />
       <Typography
         variant="caption"
         sx={{

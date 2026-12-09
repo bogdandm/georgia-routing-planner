@@ -284,7 +284,7 @@ describe('WeatherPanel', () => {
     expect(screen.queryByLabelText('Visibility')).not.toBeInTheDocument();
 
     const hourlyTable = screen.getByRole('table', { name: 'Hourly forecast' });
-    expect(within(hourlyTable).getAllByRole('row')).toHaveLength(9);
+    expect(within(hourlyTable).getAllByRole('row')).toHaveLength(8);
     expect(within(hourlyTable).getAllByRole('columnheader')).toHaveLength(24);
     expect(
       within(hourlyTable).getByRole('columnheader', {
@@ -622,7 +622,7 @@ describe('WeatherPanel', () => {
       name: '24-hour forecast · Day · Fri, Jul 24',
     });
     const expandedWidth = Math.min(1_026, Math.max(1, window.innerWidth - 24));
-    const expandedHeight = Math.min(422, Math.max(1, window.innerHeight - 24));
+    const expandedHeight = Math.min(378, Math.max(1, window.innerHeight - 24));
     const top = Math.max(12, window.innerHeight - expandedHeight - 12);
     const left = Math.max(12, window.innerWidth - expandedWidth - 12);
     expect(panel).toHaveStyle({

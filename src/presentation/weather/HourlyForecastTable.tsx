@@ -29,7 +29,6 @@ import { WeatherConditionIcon } from '@/presentation/weather/WeatherConditionIco
 import { describeWmoWeatherCode } from '@/presentation/weather/weatherConditionLabels';
 import {
   formatWeatherMillimetresValue,
-  formatWeatherSnowDepthCentimetresValue,
   formatWeatherVisibilityKilometres,
   formatWeatherWindMetresPerSecond,
 } from '@/presentation/weather/weatherFormatters';
@@ -39,7 +38,7 @@ const hourColumnWidth = 40;
 const visibleHourCount = 24;
 const dataWidth = hourColumnWidth * visibleHourCount;
 const tableWidth = labelColumnWidth + dataWidth;
-const floatingPanelHeight = 422;
+const floatingPanelHeight = 378;
 const floatingViewportMargin = 12;
 const expandedPanelWidth = tableWidth + 2;
 const hourlyChartBottom = 56;
@@ -1016,20 +1015,6 @@ export function HourlyForecastTable({
         renderCell={(hour) => (
           <Typography variant="caption">
             {formatWeatherVisibilityKilometres(hour.visibilityMeters, i18n)}
-          </Typography>
-        )}
-      />
-      <HourlyRow
-        label={t`Snow depth (cm)`}
-        hours={hours}
-        height={44}
-        cellLabel={({ time, snowDepthCm }) => {
-          const snowDepth = formatWeatherSnowDepthCentimetresValue(snowDepthCm, i18n);
-          return t`${time} snow depth ${snowDepth} centimetres`;
-        }}
-        renderCell={(hour) => (
-          <Typography variant="caption">
-            {formatWeatherSnowDepthCentimetresValue(hour.snowDepthCm, i18n)}
           </Typography>
         )}
       />

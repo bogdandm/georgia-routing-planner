@@ -1,7 +1,6 @@
 import type { I18n, MessageDescriptor } from '@lingui/core';
 import { msg, select } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import EditIcon from '@mui/icons-material/Edit';
@@ -93,9 +92,7 @@ import { MonochromeWeatherPeriodIcon } from '@/presentation/weather/WeatherCondi
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 import {
   formatWeatherMillimetres,
-  formatWeatherSnowDepthCentimetres,
   formatWeatherTemperatureRange,
-  hasVisibleWeatherSnowDepth,
 } from '@/presentation/weather/weatherFormatters';
 
 type MarkerLoadState = 'loading' | 'ready' | 'failed';
@@ -1007,20 +1004,13 @@ export function MarkerWeatherSummaryButton({
     i18n,
   );
   const precipitation = formatWeatherMillimetres(selected.period.precipitationMm, i18n);
-  const snowDepth = hasVisibleWeatherSnowDepth(selected.period.snowDepthMaxCm)
-    ? formatWeatherSnowDepthCentimetres(selected.period.snowDepthMaxCm, i18n)
-    : null;
   const { weekday } = useMemo(
     () => createMarkerWeatherDateLabels(i18n.locale).date(selected.date),
     [i18n.locale, selected.date],
   );
   return (
     <ButtonBase
-      aria-label={
-        snowDepth === null
-          ? t`Open ${weekday} weather for ${markerName}: ${temperature}, ${precipitation} precipitation`
-          : t`Open ${weekday} weather for ${markerName}: ${temperature}, ${precipitation} precipitation, snow depth ${snowDepth}`
-      }
+      aria-label={t`Open ${weekday} weather for ${markerName}: ${temperature}, ${precipitation} precipitation`}
       onClick={(event) => {
         onOpen(event.currentTarget);
       }}
@@ -1090,34 +1080,6 @@ export function MarkerWeatherSummaryButton({
           {precipitation}
         </Typography>
       </Stack>
-      {snowDepth === null ? null : (
-        <Stack
-          direction="row"
-          spacing={0.25}
-          sx={{ mt: -0.25, mb: 0.5, alignItems: 'center', color: 'text.secondary' }}
-        >
-          <AcUnitOutlinedIcon
-            aria-hidden="true"
-            sx={{ fontSize: map ? 11 : 13, color: 'inherit' }}
-          />
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'inherit',
-              fontSize: map ? '0.58rem' : undefined,
-              fontWeight: 600,
-              lineHeight: map ? 1.1 : 1.2,
-              whiteSpace: 'nowrap',
-              fontVariantNumeric: 'tabular-nums',
-              '@media (width < 900px)': map
-                ? undefined
-                : { fontSize: '0.65rem', lineHeight: 1.1 },
-            }}
-          >
-            {snowDepth}
-          </Typography>
-        </Stack>
-      )}
     </ButtonBase>
   );
 }

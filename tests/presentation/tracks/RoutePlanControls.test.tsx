@@ -11,6 +11,7 @@ import {
 import {
   completeTrackPathRequest,
   deleteTrackPathAnchors,
+  finishTrackPathElevation,
   placeTrackPathPoint,
   setTrackPathInsertionMode,
   startRoutePlan,
@@ -56,7 +57,9 @@ describe('RoutePlanControls', () => {
     const user = userEvent.setup();
     const handlers = callbacks();
     const commit = { onDiscard: vi.fn(), onSave: vi.fn() };
-    const draft = lineDraft('route-plan:controls');
+    const line = lineDraft('route-plan:controls');
+    // Round trip waits for the outbound elevation to settle.
+    const draft = finishTrackPathElevation(line, line.requestGeneration, null);
     renderWithI18n(
       <>
         <RoutePlanControls draft={draft} {...handlers} />

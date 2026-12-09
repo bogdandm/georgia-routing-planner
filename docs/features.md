@@ -274,15 +274,17 @@ for the router, such as both sides of an inserted point, are routed in one reque
 one graph. A pending routed leg reports tile download, graph construction, route terrain
 loading, and search progress while further clicks queue behind it. That status keeps
 hints and progress to one line, so placing points does not move the pane; only a routing
-failure expands it. Below it, **Undo** and **Clear** start one row of route edits and
-**Create round trip** ends it, each an icon with its label; the track-level **Discard**
-and **Save** are pinned to the bottom of the pane, as in saved-track editing. **Create
-round trip** appends the plan's points and legs in reverse after its last point, so the
-route returns to the start along the same geometry without routing again; the turnaround
-point is not repeated, and the returning points stay editable like any others. It is
-unavailable before the plan has two points, while a leg waits for the router, and when
-the plan already ends at its start. **Undo** and Mod+Z (Cmd+Z on macOS, Ctrl+Z
-elsewhere, except while typing in a field; see
+or elevation failure expands it. Below it, **Undo** and **Clear** start one row of route
+edits and **Create round trip** ends it, each an icon with its label; the track-level
+**Discard** and **Save** are pinned to the bottom of the pane, as in saved-track
+editing. **Create round trip** appends the plan's points and legs in reverse after its
+last point, so the route returns to the start along the same geometry without routing
+again; the turnaround point is not repeated, and the returning points stay editable like
+any others. The return mirrors the outbound terrain elevation instead of sampling it
+again, so the turnaround keeps its height, and gain and loss each become the outbound
+gain plus loss. It is unavailable before the plan has two points, while a leg waits for
+the router or the elevation loads, and when the plan already ends at its start. **Undo**
+and Mod+Z (Cmd+Z on macOS, Ctrl+Z elsewhere, except while typing in a field; see
 [keyboard shortcuts](./keyboard-and-map-controls.md#keyboard-shortcuts)) undo the last
 edit, including an insertion, move, deletion, mode switch, round trip, or **Clear**.
 Routing has a one-minute limit; a failed request undoes the edit that needed it and

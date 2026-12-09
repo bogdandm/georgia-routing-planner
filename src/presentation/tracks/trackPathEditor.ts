@@ -759,28 +759,61 @@ export function clearTrackPath<D extends TrackPathDraft>(draft: D): D {
 }
 
 /**
- * Same route back to the start, so the return keeps the outbound geometry instead of
- * routing again. Pending legs would be routed independently, and routes prefer the
- * fastest hiking time, which differs by direction, so they block it.
+ * Route plans only, once the outbound route and its elevation have settled: the return
+ * reuses both instead of routing and sampling again. Pending legs would be routed
+ * independently, and routes prefer the fastest hiking time, which differs by direction.
  */
 export function canRoundTripTrackPath(draft: TrackPathDraft): boolean {
-  const { anchors, legs } = draft.path;
+  const { anchors } = draft.path;
   const first = anchors[0];
   const last = anchors.at(-1);
   return (
-    draft.status !== 'saving' &&
+    draft.variant === 'plan' &&
+    (draft.status === 'elevation-ready' || draft.status === 'elevation-failed') &&
     first !== undefined &&
     last !== undefined &&
     anchors.length >= 2 &&
-    !coordinatesEqual(first.point.coordinate, last.point.coordinate) &&
-    !legs.some(isUnresolved)
+    !coordinatesEqual(first.point.coordinate, last.point.coordinate)
   );
 }
 
 /**
+ * The return mirrors the outbound DEM points. Sampling the whole round trip again at
+ * fixed intervals could step over the turnaround and flatten its climb; the outbound
+ * sampling always ended on it. Gain and loss are the outbound totals in both
+ * directions: recalculating them from the segment start would smooth the turnaround
+ * away, as `reverseTrack` notes. Null unless the plan's elevation is one segment.
+ */
+function roundTripElevation(outbound: TrackPathElevation): TrackPathElevation | null {
+  const [points, ...rest] = outbound.trackPoints;
+  if (points === undefined || rest.length > 0) return null;
+  const trackPoints = [[...points, ...points.toReversed().slice(1)]];
+  // DEM points, so they form the unfiltered calculated profile, as when sampled.
+  const profile = storedTrackElevationProfile([], trackPoints);
+  if (profile === null) return null;
+  const metrics = calculateTrackMetrics(
+    trackPoints.map((segment) => ({ points: segment })),
+  );
+  const { ascentMeters, descentMeters } = outbound.metrics;
+  return {
+    profile,
+    trackPoints,
+    metrics:
+      ascentMeters === undefined || descentMeters === undefined
+        ? metrics
+        : {
+            ...metrics,
+            ascentMeters: ascentMeters + descentMeters,
+            descentMeters: ascentMeters + descentMeters,
+          },
+    calculated: null,
+  };
+}
+
+/**
  * Appends the path reversed after its last point, which becomes the turnaround, so the
- * result ends at the start. Returning points drop recorded times; Undo removes the
- * whole return.
+ * result ends at the start with the outbound elevation mirrored. Undo removes the whole
+ * return.
  */
 export function roundTripTrackPath<D extends TrackPathDraft>(draft: D): D {
   if (!canRoundTripTrackPath(draft)) return draft;
@@ -788,15 +821,10 @@ export function roundTripTrackPath<D extends TrackPathDraft>(draft: D): D {
   const returnAnchors = anchors
     .slice(0, -1)
     .toReversed()
-    .map(({ point }, offset): PathAnchor => {
-      const returned: { -readonly [Key in keyof TrackPoint]: TrackPoint[Key] } = {
-        coordinate: point.coordinate,
-      };
-      if (point.elevationMeters !== undefined) {
-        returned.elevationMeters = point.elevationMeters;
-      }
-      return { id: draft.nextAnchorId + offset, point: returned };
-    });
+    .map(({ point }, offset): PathAnchor => ({
+      id: draft.nextAnchorId + offset,
+      point: { coordinate: point.coordinate },
+    }));
   const returnLegs = legs.toReversed().map((leg): PathLeg =>
     leg.kind === 'gap' || leg.sections === null
       ? leg
@@ -809,7 +837,7 @@ export function roundTripTrackPath<D extends TrackPathDraft>(draft: D): D {
         },
   );
   const lastReturn = returnAnchors.at(-1);
-  return commitEdit(
+  const roundTrip = commitEdit(
     draft,
     { anchors: [...anchors, ...returnAnchors], legs: [...legs, ...returnLegs] },
     {
@@ -820,6 +848,14 @@ export function roundTripTrackPath<D extends TrackPathDraft>(draft: D): D {
       nextAnchorId: draft.nextAnchorId + returnAnchors.length,
     },
   );
+  if (draft.elevation === null) {
+    // Like the outbound route, the return has no elevation; any later edit retries.
+    return { ...roundTrip, status: 'elevation-failed' };
+  }
+  const elevation = roundTripElevation(draft.elevation);
+  return elevation === null
+    ? roundTrip
+    : { ...roundTrip, elevation, status: 'elevation-ready' };
 }
 
 export function canUndoTrackPath(draft: TrackPathDraft): boolean {

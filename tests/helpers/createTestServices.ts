@@ -6,7 +6,10 @@ import type { Clock } from '@/application/ports/Clock';
 import type { IdGenerator } from '@/application/ports/IdGenerator';
 import type { TrailRouter } from '@/application/ports/TrailRouter';
 import type { ElevationProvider } from '@/application/ports/ElevationProvider';
-import type { WeatherForecastGateway } from '@/application/ports/WeatherForecastGateway';
+import type {
+  SnowForcingGateway,
+  WeatherForecastGateway,
+} from '@/application/ports/WeatherForecastGateway';
 import {
   defaultMapProviderConfigurationInput,
   parseMapProviderConfiguration,
@@ -131,6 +134,8 @@ interface CreateTestServicesOptions {
   readonly userData?: UserDataService;
   readonly trailRouter?: TrailRouter | null;
   readonly pointWeatherForecast?: GetPointWeatherForecast;
+  /** Defaults to cells without any covered hours, so no snow chart appears. */
+  readonly snowForcing?: SnowForcingGateway;
   readonly weatherMap?: WeatherMapControllerConfiguration;
   readonly findStreetViewPanorama?: RuntimeServices['findStreetViewPanorama'];
 }
@@ -258,6 +263,12 @@ export function createTestServices(
       options.findStreetViewPanorama ?? (() => Promise.resolve(null)),
     terrainSampler: null,
     pointWeatherForecast,
+    snowForcing: options.snowForcing ?? {
+      fetchSnowForcing: ({ coordinates }) =>
+        Promise.resolve(
+          coordinates.map(() => ({ cellElevationMeters: 1_000, hours: [] })),
+        ),
+    },
     geocodingProviderConfiguration: {
       status: 'valid',
       value: defaultGeocodingProviderConfiguration,

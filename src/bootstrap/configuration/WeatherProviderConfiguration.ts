@@ -13,6 +13,11 @@ export interface WeatherMapConfiguration {
 
 export interface WeatherProviderConfiguration {
   readonly forecastUrl: string;
+  /**
+   * Archived and current runs of the same models as one continuous series, which the
+   * route snow model reads from the start of the snow season.
+   */
+  readonly historicalForecastUrl: string;
   readonly attributionUrl: string;
   readonly licenseUrl: string;
   readonly requestTimeoutMs: number;
@@ -26,6 +31,7 @@ export interface WeatherProviderConfiguration {
 
 export const weatherProviderConfiguration = {
   forecastUrl: 'https://api.open-meteo.com/v1/forecast',
+  historicalForecastUrl: 'https://historical-forecast-api.open-meteo.com/v1/forecast',
   attributionUrl: 'https://open-meteo.com/',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
   requestTimeoutMs: 15_000,

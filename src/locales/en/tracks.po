@@ -28,7 +28,7 @@ msgstr "{0} tracks"
 #. js-lingui-id: 3Mpfhk
 #: src/presentation/tracks/ElevationProfileChart.tsx
 #: src/presentation/tracks/trackFormatters.ts
-#: src/presentation/tracks/TrackSnowDepthChart.tsx
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "{distance} km"
 msgstr "{distance} km"
 
@@ -905,6 +905,11 @@ msgstr "Hiking time report"
 msgid "Idle before start and after finish"
 msgstr "Idle before start and after finish"
 
+#. js-lingui-id: 9AwNYV
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "IFS grid"
+msgstr "IFS grid"
+
 #. js-lingui-id: nyzDhI
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Ignore recorded time"
@@ -1607,7 +1612,7 @@ msgid "Slower"
 msgstr "Slower"
 
 #. js-lingui-id: 3ZgDIj
-#: src/presentation/tracks/TrackSnowDepthChart.tsx
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 

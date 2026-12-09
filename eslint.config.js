@@ -166,7 +166,7 @@ export default tseslint.config(
       'src/presentation/tracks/TrackThumbnailImage.tsx',
       'src/presentation/tracks/TrackFolderEditorDialog.tsx',
       'src/presentation/tracks/TrackLighting.tsx',
-      'src/presentation/tracks/TrackSnowDepthChart.tsx',
+      'src/presentation/tracks/TrackSnowDepthForecast.tsx',
       'src/presentation/tracks/trackFormatters.ts',
       'src/presentation/tracks/HikingTimeMatch.tsx',
       'src/presentation/tracks/HikingTimePresetSelect.tsx',

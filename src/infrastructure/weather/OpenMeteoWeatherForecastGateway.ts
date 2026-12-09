@@ -13,6 +13,10 @@ import {
   PointWeatherForecastError,
   type CurrentWeatherForecast,
   type HourlyWeatherForecast,
+  type SnowForcingGateway,
+  type SnowForcingHour,
+  type SnowForcingModel,
+  type SnowForcingSeries,
   type WeatherForecastData,
   type WeatherForecastGateway,
   type WeatherModel,
@@ -155,6 +159,68 @@ const forecastSchema = z
 const metadataSchema = z
   .object({ last_run_initialisation_time: z.number().int().nonnegative() })
   .loose();
+
+const snowForcingVariables = ['temperature_2m', 'precipitation', 'snow_depth'] as const;
+const nullableNumberArray = z.array(z.number().nullable());
+
+const snowForcingLocationSchema = z
+  .object({
+    elevation: z.number(),
+    hourly_units: z
+      .object({
+        time: z.literal('iso8601'),
+        temperature_2m: z.literal('°C'),
+        precipitation: z.literal('mm'),
+        snow_depth: z.literal('m'),
+      })
+      .loose(),
+    hourly: z
+      .object({
+        time: z.array(localTimestampSchema),
+        temperature_2m: nullableNumberArray,
+        precipitation: nullableNumberArray,
+        snow_depth: nullableNumberArray,
+      })
+      .loose(),
+  })
+  .loose();
+
+/** Open-Meteo answers one coordinate with an object and several with an array. */
+const snowForcingSchema = z.union([
+  z.array(snowForcingLocationSchema),
+  snowForcingLocationSchema,
+]);
+
+function normalizeSnowForcing(
+  location: z.infer<typeof snowForcingLocationSchema>,
+): SnowForcingSeries {
+  const { time, temperature_2m, precipitation, snow_depth } = location.hourly;
+  if (
+    temperature_2m.length !== time.length ||
+    precipitation.length !== time.length ||
+    snow_depth.length !== time.length
+  ) {
+    throw invalidResponse('Open-Meteo returned mismatched hourly arrays.');
+  }
+  const hours: SnowForcingHour[] = [];
+  for (const [index, hourTime] of time.entries()) {
+    const temperatureCelsius = temperature_2m[index];
+    const precipitationMm = precipitation[index];
+    // Outside a model's archive or forecast range both are null.
+    if (typeof temperatureCelsius !== 'number' || typeof precipitationMm !== 'number') {
+      if (hours.length > 0) break;
+      continue;
+    }
+    const snowDepthMeters = snow_depth[index];
+    hours.push({
+      time: hourTime,
+      temperatureCelsius,
+      precipitationMm,
+      snowDepthCm: typeof snowDepthMeters === 'number' ? snowDepthMeters * 100 : null,
+    });
+  }
+  return { cellElevationMeters: location.elevation, hours };
+}
 
 type ForecastResponse = z.infer<typeof forecastSchema>;
 
@@ -339,8 +405,13 @@ function mapTransportError(error: unknown): PointWeatherForecastError {
   );
 }
 
-/** Open-Meteo adapter for one explicit ECMWF point-model request. */
-export class OpenMeteoWeatherForecastGateway implements WeatherForecastGateway {
+/**
+ * Open-Meteo adapter for one explicit ECMWF point-model request and for season history
+ * of the snow models' grid cells.
+ */
+export class OpenMeteoWeatherForecastGateway
+  implements WeatherForecastGateway, SnowForcingGateway
+{
   readonly #metadataCache = new Map<WeatherModel, MetadataCacheEntry>();
   readonly #retry: RetryOptions;
 
@@ -445,6 +516,80 @@ export class OpenMeteoWeatherForecastGateway implements WeatherForecastGateway {
         current: normalizeCurrent(response),
         hourly: normalizeHourly(response),
       };
+    } catch (error) {
+      if (signal.aborted || isAbortError(error)) throw error;
+      throw mapTransportError(error);
+    }
+  }
+
+  /**
+   * One request for every coordinate. `elevation=nan` and the nearest cell return the
+   * cell's own elevation and values, which the snow model adjusts to each point.
+   */
+  public async fetchSnowForcing(
+    input: {
+      readonly coordinates: readonly {
+        readonly longitude: number;
+        readonly latitude: number;
+      }[];
+      readonly model: SnowForcingModel;
+      readonly startDate: string;
+      readonly endDate: string;
+    },
+    signal: AbortSignal,
+  ): Promise<readonly SnowForcingSeries[]> {
+    const { coordinates } = input;
+    if (
+      coordinates.length === 0 ||
+      coordinates.some(
+        ({ latitude, longitude }) =>
+          !Number.isFinite(latitude) ||
+          latitude < -90 ||
+          latitude > 90 ||
+          !Number.isFinite(longitude) ||
+          longitude < -180 ||
+          longitude > 180,
+      ) ||
+      !/^\d{4}-\d{2}-\d{2}$/u.test(input.startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/u.test(input.endDate)
+    ) {
+      throw new PointWeatherForecastError(
+        'invalid-request',
+        'The snow history request is invalid.',
+      );
+    }
+    const searchParams = new URLSearchParams({
+      latitude: coordinates.map(({ latitude }) => latitude.toFixed(5)).join(','),
+      longitude: coordinates.map(({ longitude }) => longitude.toFixed(5)).join(','),
+      elevation: coordinates.map(() => 'nan').join(','),
+      cell_selection: 'nearest',
+      models: input.model,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      timezone: 'auto',
+      timeformat: 'iso8601',
+      temperature_unit: 'celsius',
+      precipitation_unit: 'mm',
+      hourly: snowForcingVariables.join(','),
+    });
+    try {
+      const raw = await this.httpClient
+        .get(this.configuration.historicalForecastUrl, {
+          cache: 'no-store',
+          context: { operationId: this.idGenerator.generate() },
+          retry: this.#retry,
+          searchParams,
+          signal,
+          timeout: this.configuration.requestTimeoutMs,
+        })
+        .json<unknown>();
+      signal.throwIfAborted();
+      const parsed = snowForcingSchema.parse(raw);
+      const locations = Array.isArray(parsed) ? parsed : [parsed];
+      if (locations.length !== coordinates.length) {
+        throw invalidResponse('Open-Meteo returned a different number of locations.');
+      }
+      return locations.map(normalizeSnowForcing);
     } catch (error) {
       if (signal.aborted || isAbortError(error)) throw error;
       throw mapTransportError(error);

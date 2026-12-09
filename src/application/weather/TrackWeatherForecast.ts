@@ -1,4 +1,7 @@
-import type { HourlyWeatherForecast } from '@/application/ports/WeatherForecastGateway';
+import type {
+  HourlyWeatherForecast,
+  SnowForcingSeries,
+} from '@/application/ports/WeatherForecastGateway';
 import {
   summarizeWeatherPeriod,
   type PointWeatherForecast,
@@ -22,6 +25,7 @@ import {
   type HikingTimeEstimate,
   type HikingTimeParameters,
 } from '@/domain/tracks/hikingTime';
+import { simulatePointSnowDepth } from '@/domain/weather/pointSnowModel';
 import {
   geodesicDistanceMeters,
   type TrackMetrics,
@@ -754,6 +758,12 @@ export function summarizeTrackWeatherCheckpoint(
 export const TRACK_SNOW_DEPTH_SAMPLE_SPACING_METERS = 2_000;
 /** Longer routes spread this many samples evenly instead. */
 export const TRACK_SNOW_DEPTH_MAXIMUM_SAMPLES = 16;
+/**
+ * Season weather is requested about every 5 km, at most 6 times: model cells are
+ * 7–9 km wide, and each costs one provider call per two weeks of history.
+ */
+export const TRACK_SNOW_FORCING_SPACING_METERS = 5_000;
+export const TRACK_SNOW_FORCING_MAXIMUM_LOCATIONS = 6;
 
 /**
  * The route span holding a distance: indexes of the points around it and the share of
@@ -810,22 +820,101 @@ export function trackRouteLocationAt(
   };
 }
 
-/**
- * Evenly spaced locations for the snow-depth chart, the start and finish included:
- * about every 2 km, at most 16. Empty for a route without length.
- */
-export function selectTrackSnowDepthLocations(
+/** Evenly spaced route locations, start and finish included; empty without length. */
+function evenlySpacedLocations(
   route: TrackTimingRoute,
+  spacingMeters: number,
+  maximumCount: number,
 ): readonly TrackWeatherLocation[] {
   const totalMeters = route.points.at(-1)?.distanceMeters ?? 0;
   if (totalMeters <= 0) return [];
-  const count = Math.min(
-    TRACK_SNOW_DEPTH_MAXIMUM_SAMPLES,
-    Math.ceil(totalMeters / TRACK_SNOW_DEPTH_SAMPLE_SPACING_METERS) + 1,
-  );
+  const count = Math.min(maximumCount, Math.ceil(totalMeters / spacingMeters) + 1);
   return Array.from({ length: count }, (_, index) =>
     trackRouteLocationAt(route, (totalMeters * index) / (count - 1)),
   );
+}
+
+/** Locations of the snow-depth chart: about every 2 km, at most 16. */
+export function selectTrackSnowDepthLocations(
+  route: TrackTimingRoute,
+): readonly TrackWeatherLocation[] {
+  return evenlySpacedLocations(
+    route,
+    TRACK_SNOW_DEPTH_SAMPLE_SPACING_METERS,
+    TRACK_SNOW_DEPTH_MAXIMUM_SAMPLES,
+  );
+}
+
+/** Locations whose model cells supply the season weather: about every 5 km, at most 6. */
+export function selectTrackSnowForcingLocations(
+  route: TrackTimingRoute,
+): readonly TrackWeatherLocation[] {
+  return evenlySpacedLocations(
+    route,
+    TRACK_SNOW_FORCING_SPACING_METERS,
+    TRACK_SNOW_FORCING_MAXIMUM_LOCATIONS,
+  );
+}
+
+/**
+ * 1 September of the snow season holding a local date, where the snow model starts
+ * without snow; perennial snow above it is not modelled.
+ */
+export function snowSeasonStartDate(date: string): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  return `${String(month >= 9 ? year : year - 1)}-09-01`;
+}
+
+/** Hourly snow at one chart location under one model. */
+export interface TrackSnowDepthHistory {
+  /** Local hour of each entry; shared by locations on the same model cell. */
+  readonly hourIndex: ReadonlyMap<string, number>;
+  /** The point snow model at the location's elevation. */
+  readonly modelledCm: readonly number[];
+  /** The model's own snow depth in its cell. */
+  readonly gridCm: readonly (number | null)[];
+}
+
+/**
+ * Runs the point snow model at each chart location on the season weather of the
+ * forcing location nearest along the route; `forcing[index]` belongs to
+ * `forcingLocations[index]`. A location without elevation keeps its cell's height.
+ */
+export function simulateTrackSnowDepth(
+  locations: readonly TrackWeatherLocation[],
+  forcingLocations: readonly TrackWeatherLocation[],
+  forcing: readonly SnowForcingSeries[],
+): readonly TrackSnowDepthHistory[] {
+  const hourIndexes = forcing.map(
+    (series) => new Map(series.hours.map((hour, index) => [hour.time, index])),
+  );
+  return locations.map((location) => {
+    let nearest = 0;
+    for (const [index, candidate] of forcingLocations.entries()) {
+      const best = forcingLocations[nearest]?.distanceMeters ?? 0;
+      if (
+        Math.abs(candidate.distanceMeters - location.distanceMeters) <
+        Math.abs(best - location.distanceMeters)
+      ) {
+        nearest = index;
+      }
+    }
+    const series = forcing[nearest];
+    const hourIndex = hourIndexes[nearest];
+    if (series === undefined || hourIndex === undefined) {
+      return { hourIndex: new Map(), modelledCm: [], gridCm: [] };
+    }
+    return {
+      hourIndex,
+      modelledCm: simulatePointSnowDepth(
+        series.hours,
+        location.elevationMeters ?? series.cellElevationMeters,
+        series.cellElevationMeters,
+      ),
+      gridCm: series.hours.map((hour) => hour.snowDepthCm),
+    };
+  });
 }
 
 export interface TrackSnowDepthSample {
@@ -834,12 +923,12 @@ export interface TrackSnowDepthSample {
 }
 
 /**
- * Snow depth at each chart location in the forecast hour the hiker passes it on the
- * chosen date, starting at the fractional local `startHour`; `elapsed` holds the
- * route's elapsed seconds per point and `forecasts[index]` belongs to
- * `locations[index]`. As for route cards, hours are read on the route start's clock.
- * Passing times are monotonic, so only a tail past the forecast's last hour is left
- * out.
+ * One snow depth per chart location in the hour the hiker passes it on the chosen
+ * date, starting at the fractional local `startHour`; `elapsed` holds the route's
+ * elapsed seconds per point and `histories[index]` belongs to `locations[index]`. As
+ * for route cards, hours are read on the route start's clock. Passing times are
+ * monotonic, so a tail past a history's last hour is left out, as is any location
+ * whose grid depth the model omits.
  */
 export function trackSnowDepthAlongRoute(
   date: string,
@@ -847,7 +936,8 @@ export function trackSnowDepthAlongRoute(
   route: TrackTimingRoute,
   elapsed: readonly number[],
   locations: readonly TrackWeatherLocation[],
-  forecasts: readonly PointWeatherForecast[],
+  histories: readonly TrackSnowDepthHistory[],
+  depth: 'modelledCm' | 'gridCm',
 ): readonly TrackSnowDepthSample[] {
   const samples: TrackSnowDepthSample[] = [];
   for (const [index, location] of locations.entries()) {
@@ -861,12 +951,14 @@ export function trackSnowDepthAlongRoute(
       fraction,
     );
     const hour = `${trackWeatherLocalTime(date, startHour, passedSeconds).slice(0, 13)}:00`;
-    const sample = forecasts[index]?.hourly.find((value) => value.time === hour);
-    if (sample === undefined) break;
-    samples.push({
-      distanceMeters: location.distanceMeters,
-      snowDepthCm: sample.snowDepthCm,
-    });
+    const history = histories[index];
+    const hourIndex = history?.hourIndex.get(hour);
+    // Past the history's last hour nothing further is known; a grid depth the model
+    // omits for one hour only skips that location.
+    if (history === undefined || hourIndex === undefined) break;
+    const snowDepthCm = history[depth][hourIndex];
+    if (typeof snowDepthCm !== 'number') continue;
+    samples.push({ distanceMeters: location.distanceMeters, snowDepthCm });
   }
   return samples;
 }

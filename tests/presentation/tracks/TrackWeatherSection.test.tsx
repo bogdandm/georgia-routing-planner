@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PointWeatherForecastError } from '@/application/ports/WeatherForecastGateway';
+import {
+  PointWeatherForecastError,
+  type SnowForcingGateway,
+  type SnowForcingModel,
+} from '@/application/ports/WeatherForecastGateway';
 import {
   defaultTrackWeatherDate,
   defaultTrackWeatherPreferences,
@@ -274,12 +278,11 @@ describe('TrackWeatherSection', () => {
       await within(route).findAllByRole('article', { name: /forecast$/ }),
     ).toHaveLength(3);
     // Three elevation points plus the hiker at each hour from 09:00 to 14:00; at 09:00
-    // the hiker is at the start, which is also the lowest point. Snow depth samples the
-    // route every 2 km, and four of those seven locations have no other card.
-    expect(execute).toHaveBeenCalledTimes(12);
+    // the hiker is at the start, which is also the lowest point.
+    expect(execute).toHaveBeenCalledTimes(8);
   });
 
-  it('charts snow depth along the route and shows it on elevation day cards but not on route checkpoints', async () => {
+  it('shows snow depth on elevation day cards but not on route checkpoints', async () => {
     const forecastPoint = services.pointWeatherForecast.execute.bind(
       services.pointWeatherForecast,
     );
@@ -303,19 +306,85 @@ describe('TrackWeatherSection', () => {
     expect(
       await within(highest).findByLabelText('Day snow depth up to 30 centimetres'),
     ).toHaveTextContent('30 cm');
-    const chart = await screen.findByRole('img', {
-      name: /^Snow depth along the route: 30\scm to 30\scm$/u,
-    });
-    expect(
-      chart.compareDocumentPosition(
-        screen.getByRole('heading', { name: 'By elevation' }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
     const route = screen.getByRole('list', { name: 'Forecast along the route' });
     expect(
       await within(route).findAllByRole('article', { name: /forecast$/ }),
     ).toHaveLength(3);
     expect(within(route).queryByLabelText(/snow depth/u)).not.toBeInTheDocument();
+  });
+
+  describe('snow depth chart', () => {
+    /**
+     * A 2,000 m cell from 1 July: 48 mm at −5 °C on the first day, then cold and dry,
+     * with the grid's own depth at 30 cm. Models in `failing` are unavailable.
+     */
+    function snowyForcing(failing: readonly SnowForcingModel[] = []) {
+      const hours = Array.from({ length: 26 * 24 }, (_, index) => ({
+        time: `2026-07-${String(1 + Math.floor(index / 24)).padStart(2, '0')}T${String(index % 24).padStart(2, '0')}:00`,
+        temperatureCelsius: -5,
+        precipitationMm: index < 24 ? 2 : 0,
+        snowDepthCm: 30,
+      }));
+      return {
+        fetchSnowForcing: vi.fn<SnowForcingGateway['fetchSnowForcing']>(
+          ({ coordinates, model }) =>
+            failing.includes(model)
+              ? Promise.reject(
+                  new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
+                )
+              : Promise.resolve(
+                  coordinates.map(() => ({ cellElevationMeters: 2_000, hours })),
+                ),
+        ),
+      };
+    }
+
+    it('charts both snow models and the IFS grid above the elevation forecasts', async () => {
+      const snowForcing = snowyForcing();
+      services = createTestServices({ snowForcing });
+      renderSection(expandedPreferences);
+
+      const chart = await screen.findByRole('img', {
+        name: /^Snow depth along the route: \d+\scm to \d+\scm$/u,
+      });
+      expect(
+        chart.compareDocumentPosition(
+          screen.getByRole('heading', { name: 'By elevation' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).not.toBe(0);
+      expect(screen.getByText('IFS')).toBeInTheDocument();
+      expect(screen.getByText('ICON-EU')).toBeInTheDocument();
+      expect(screen.getByText('IFS grid')).toBeInTheDocument();
+      // One request per model for the 12 km route's four cells, from the season start
+      // through the day after the last forecast date of the local week.
+      const lastDate = forecastDates().at(-1) ?? '';
+      expect(
+        snowForcing.fetchSnowForcing.mock.calls.map(([input]) => ({
+          model: input.model,
+          cells: input.coordinates.length,
+          startDate: input.startDate,
+          endDate: input.endDate,
+        })),
+      ).toEqual(
+        (['ecmwf_ifs', 'icon_eu'] as const).map((model) => ({
+          model,
+          cells: 4,
+          startDate: '2025-09-01',
+          endDate: trackWeatherDates(lastDate)[1],
+        })),
+      );
+    });
+
+    it('drops the line of a model that fails', async () => {
+      services = createTestServices({ snowForcing: snowyForcing(['icon_eu']) });
+      renderSection(expandedPreferences);
+
+      expect(
+        await screen.findByRole('img', { name: /^Snow depth along the route/u }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('IFS')).toBeInTheDocument();
+      expect(screen.queryByText('ICON-EU')).not.toBeInTheDocument();
+    });
   });
 
   it('adjusts route timing with weather closed and uses it when forecasts open', async () => {

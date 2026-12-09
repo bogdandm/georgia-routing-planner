@@ -9,6 +9,7 @@ import type { MapCameraRepository } from '@/application/ports/MapCameraRepositor
 import type { SavedMarkerRepository } from '@/application/ports/SavedMarkerRepository';
 import { SearchPlaces } from '@/application/map/SearchPlaces';
 import type { SatelliteCatalogGateway } from '@/application/ports/SatelliteCatalogGateway';
+import type { SnowForcingGateway } from '@/application/ports/WeatherForecastGateway';
 import { GetPointWeatherForecast } from '@/application/weather/GetPointWeatherForecast';
 import type { StorageUsageReader } from '@/application/ports/StorageUsageReader';
 import type { TrackContentHasher } from '@/application/ports/TrackContentHasher';
@@ -91,6 +92,8 @@ export interface RuntimeServices {
   /** The same DEM as `elevationProvider`, loaded for CPU sunlight marches. */
   readonly terrainSampler: TerrainSamplerSource | null;
   readonly pointWeatherForecast: GetPointWeatherForecast;
+  /** Season weather history of model cells for the route snow model. */
+  readonly snowForcing: SnowForcingGateway;
   readonly geocodingProviderConfiguration: GeocodingProviderConfigurationResult;
   readonly mapProviderConfiguration: MapProviderConfigurationResult;
   readonly mapCameraRepository: MapCameraRepository;
@@ -283,13 +286,14 @@ export function createRuntimeServices(): RuntimeServices {
           idGenerator,
         )
       : null;
+  const weatherForecastGateway = new OpenMeteoWeatherForecastGateway(
+    httpClient,
+    weatherProviderConfiguration,
+    clock,
+    idGenerator,
+  );
   const pointWeatherForecast = new GetPointWeatherForecast(
-    new OpenMeteoWeatherForecastGateway(
-      httpClient,
-      weatherProviderConfiguration,
-      clock,
-      idGenerator,
-    ),
+    weatherForecastGateway,
     elevationProvider,
     logger,
     idGenerator,
@@ -415,6 +419,7 @@ export function createRuntimeServices(): RuntimeServices {
       findGoogleStreetViewPanorama(httpClient, coordinate, signal),
     terrainSampler: elevationProvider,
     pointWeatherForecast,
+    snowForcing: weatherForecastGateway,
     geocodingProviderConfiguration: geocodingConfiguration,
     mapCameraRepository: database,
     mapDiagnostics,

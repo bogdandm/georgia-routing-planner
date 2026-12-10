@@ -17,6 +17,11 @@ const revealedKey = z.object({
   api_key: z.string().regex(/^sb_secret_[a-zA-Z0-9_-]+$/),
 });
 const objectList = z.array(z.object({ name: z.string() }));
+const catalogInfo = z.object({
+  metadata: z.object({
+    releases: z.array(z.string().regex(releaseFormat)).min(1).max(4),
+  }),
+});
 
 async function discardBody(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined);
@@ -26,7 +31,7 @@ async function request(
   operation: string,
   url: string,
   init: RequestInit,
-  expectedStatus?: number,
+  expectedStatuses?: readonly number[],
 ): Promise<Response> {
   let response: Response;
   try {
@@ -39,7 +44,9 @@ async function request(
     throw new Error(`${operation} failed (network error or redirect)`);
   }
   if (
-    expectedStatus === undefined ? !response.ok : response.status !== expectedStatus
+    expectedStatuses === undefined
+      ? !response.ok
+      : !expectedStatuses.includes(response.status)
   ) {
     await discardBody(response);
     throw new Error(`${operation} failed (HTTP ${String(response.status)})`);
@@ -92,13 +99,38 @@ function compareArchiveNames(a: string, b: string): number {
   return aRun < bRun ? -1 : aRun > bRun ? 1 : 0;
 }
 
+async function retainedReleases(
+  objectsUrl: string,
+  key: string,
+  current: string,
+): Promise<string[]> {
+  const response = await request(
+    'Read ski catalog release history',
+    `${objectsUrl}/info/${bucket}/latest.json`,
+    { headers: { apikey: key }, cache: 'no-store' },
+    [200, 404],
+  );
+  if (response.status === 404) {
+    await discardBody(response);
+    return [current];
+  }
+  const { metadata } = await readJson(
+    response,
+    catalogInfo,
+    'Ski catalog release history',
+  );
+  return [...new Set([current, ...metadata.releases])].slice(0, 4);
+}
+
 async function cleanOldArchives(
   objectsUrl: string,
   key: string,
   current: string,
+  releases: readonly string[],
 ): Promise<void> {
   const headers = { apikey: key, 'Content-Type': 'application/json' };
-  const older = new Set<string>();
+  const retain = new Set(releases.map((release) => `${release}.pmtiles`));
+  const expiredNames = new Set<string>();
   for (let offset = 0; ; offset += pageSize) {
     const response = await request(
       'List ski archives',
@@ -116,12 +148,17 @@ async function cleanOldArchives(
     );
     const entries = await readJson(response, objectList, 'Ski archive listing');
     for (const { name } of entries) {
-      if (archiveNameFormat.test(name) && compareArchiveNames(name, current) < 0)
-        older.add(name);
+      if (
+        archiveNameFormat.test(name) &&
+        !retain.has(name) &&
+        compareArchiveNames(name, current) < 0
+      ) {
+        expiredNames.add(name);
+      }
     }
     if (entries.length < pageSize) break;
   }
-  const expired = [...older].sort((a, b) => compareArchiveNames(b, a)).slice(3);
+  const expired = [...expiredNames];
   for (let start = 0; start < expired.length; start += pageSize) {
     const response = await request(
       'Remove expired ski archives',
@@ -186,7 +223,7 @@ export async function publishSkiRuns(
         Origin: browserOrigin,
       },
     },
-    206,
+    [206],
   );
   const allowOrigin = range.headers.get('Access-Control-Allow-Origin');
   if (
@@ -213,6 +250,8 @@ export async function publishSkiRuns(
     throw new Error('Public ski archive range is not a PMTiles v3 header (HTTP 206)');
   }
 
+  // Store only successfully published IDs with the pointer, atomically with its upsert.
+  const releases = await retainedReleases(objectsUrl, key, release);
   const manifest = await request(
     'Update ski release catalog',
     `${objectsUrl}/${bucket}/latest.json`,
@@ -223,13 +262,14 @@ export async function publishSkiRuns(
         'Content-Type': 'application/json',
         'Cache-Control': 'max-age=300',
         'x-upsert': 'true',
+        'x-metadata': Buffer.from(JSON.stringify({ releases })).toString('base64'),
       },
       body: JSON.stringify({ latest: release }),
     },
   );
   await discardBody(manifest);
   try {
-    await cleanOldArchives(objectsUrl, key, name);
+    await cleanOldArchives(objectsUrl, key, name, releases);
   } catch (error) {
     const details = error instanceof Error ? `: ${error.message}` : '';
     throw new Error(

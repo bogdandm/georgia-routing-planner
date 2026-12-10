@@ -222,8 +222,10 @@ independent of Pages and pull-request checks. Use the
 [public release manifest](https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json)
 to discover the downloadable archive: replace `latest.json` in that URL with
 `runs/<latest>.pmtiles`, taking `latest` from the JSON. The publisher changes the
-manifest only after an anonymous Range/CORS check and keeps three previous archives. No
-manifest is available until the first successful publication.
+manifest only after an anonymous Range/CORS check and keeps three previous published
+archives. The manifest's Storage metadata records the retained release IDs; failed
+uploads never occupy a retention slot. No manifest is available until the first
+successful publication.
 
 Before the first run, configure a project secret API key named `ski-map-publisher`,
 confirm the existing GitHub `SUPABASE_ACCESS_TOKEN` can read API Key metadata and API

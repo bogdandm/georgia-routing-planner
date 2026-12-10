@@ -15,6 +15,8 @@ const listUrl = `${origin}/storage/v1/object/list/ski-map-data`;
 const archiveUrl = `${bucketUrl}/runs/${release}.pmtiles`;
 const publicUrl = `${origin}/storage/v1/object/public/ski-map-data/runs/${release}.pmtiles`;
 const catalogUrl = `${bucketUrl}/latest.json`;
+const catalogInfoUrl = `${origin}/storage/v1/object/info/ski-map-data/latest.json`;
+const published = ['2030-01-14.4', '2030-01-07.3', '2029-12-31.2', '2029-12-24.1'];
 const browserOrigin = 'https://trail-planner.bogdandm.com';
 const header = new Uint8Array(127);
 header.set([80, 77, 84, 105, 108, 101, 115, 3]);
@@ -32,9 +34,11 @@ function mockFetch(overrides: Partial<Record<string, () => Response>> = {}) {
       Response.json({ api_key: storageKey }),
     [archiveUrl]: () => new Response(null, { status: 200 }),
     [publicUrl]: () => new Response(header, { status: 206, headers: rangeHeaders }),
+    [catalogInfoUrl]: () => Response.json({ metadata: { releases: published } }),
     [catalogUrl]: () => new Response(null, { status: 200 }),
     [listUrl]: () =>
       Response.json([
+        ...published.map((previous) => ({ name: `${previous}.pmtiles` })),
         { name: '2030-01-19.9.pmtiles' },
         { name: '2030-01-19.10.pmtiles' },
         { name: '2030-01-19.11.pmtiles' },
@@ -69,11 +73,12 @@ describe('publishSkiRuns', () => {
       `${metadataUrl}/${keyId}?reveal=true`,
       archiveUrl,
       publicUrl,
+      catalogInfoUrl,
       catalogUrl,
       listUrl,
       bucketUrl,
     ]);
-    const [, , upload, range, manifest, listing, deletion] = fetch.mock.calls;
+    const [, , upload, range, history, manifest, listing, deletion] = fetch.mock.calls;
     expect(fetch.mock.calls[0]?.[1].headers).toEqual({
       Authorization: `Bearer ${accessToken}`,
     });
@@ -94,6 +99,10 @@ describe('publishSkiRuns', () => {
     });
     expect(new Headers(upload?.[1].headers).has('x-upsert')).toBe(false);
     expect(range?.[1].headers).toEqual({ Range: 'bytes=0-126', Origin: browserOrigin });
+    expect(history?.[1]).toMatchObject({
+      headers: { apikey: storageKey },
+      cache: 'no-store',
+    });
     expect(manifest?.[1]).toMatchObject({
       method: 'POST',
       headers: {
@@ -104,6 +113,10 @@ describe('publishSkiRuns', () => {
       },
       body: JSON.stringify({ latest: release }),
     });
+    const historyHeader = new Headers(manifest?.[1].headers).get('x-metadata');
+    expect(Buffer.from(historyHeader ?? '', 'base64').toString('utf8')).toBe(
+      JSON.stringify({ releases: [release, ...published.slice(0, 3)] }),
+    );
     expect(listing?.[1].body).toBe(
       JSON.stringify({
         prefix: 'runs/',
@@ -114,7 +127,15 @@ describe('publishSkiRuns', () => {
     );
     expect(deletion?.[1]).toMatchObject({
       method: 'DELETE',
-      body: JSON.stringify({ prefixes: ['runs/2030-01-19.9.pmtiles'] }),
+      body: JSON.stringify({
+        prefixes: [
+          'runs/2029-12-24.1.pmtiles',
+          'runs/2030-01-19.9.pmtiles',
+          'runs/2030-01-19.10.pmtiles',
+          'runs/2030-01-19.11.pmtiles',
+          'runs/2030-01-19.12.pmtiles',
+        ],
+      }),
     });
   });
 
@@ -156,6 +177,30 @@ describe('publishSkiRuns', () => {
       ).toBe(false);
     },
   );
+
+  it('starts history at the first successful publication', async () => {
+    const fetch = mockFetch({
+      [catalogInfoUrl]: () => new Response(null, { status: 404 }),
+      [listUrl]: () => Response.json([{ name: `${release}.pmtiles` }]),
+    });
+    await publishSkiRuns(archive, release, origin, accessToken);
+    const manifest = fetch.mock.calls.find(([url]) => url === catalogUrl);
+    const historyHeader = new Headers(manifest?.[1].headers).get('x-metadata');
+    expect(Buffer.from(historyHeader ?? '', 'base64').toString('utf8')).toBe(
+      JSON.stringify({ releases: [release] }),
+    );
+    expect(fetch.mock.calls.some(([url]) => url === bucketUrl)).toBe(false);
+  });
+
+  it('does not replace the catalog or delete files if existing publication history is malformed', async () => {
+    const fetch = mockFetch({
+      [catalogInfoUrl]: () => Response.json({ metadata: {} }),
+    });
+    await expect(publishSkiRuns(archive, release, origin, accessToken)).rejects.toThrow(
+      'Ski catalog release history returned invalid data',
+    );
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe(catalogInfoUrl);
+  });
 
   it('rejects ambiguous secret metadata without revealing any key', async () => {
     const fetch = mockFetch({ [metadataUrl]: () => Response.json([keyInfo, keyInfo]) });

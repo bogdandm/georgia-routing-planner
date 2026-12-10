@@ -23,15 +23,38 @@ const position = z.tuple([
   z.number().min(-90).max(90),
   z.number().optional(),
 ]);
-const line = z.array(position).min(2);
+const line = z
+  .array(position)
+  .min(2)
+  .refine((points) => {
+    const start = points[0];
+    return (
+      start !== undefined &&
+      points.some(([lon, lat]) => lon !== start[0] || lat !== start[1])
+    );
+  }, 'Line must have nonzero length');
 const ring = z
   .array(position)
   .min(4)
   .refine((points) => {
     const start = points[0];
     const end = points.at(-1);
-    return end !== undefined && start?.[0] === end[0] && start[1] === end[1];
-  }, 'Polygon rings must close');
+    if (end === undefined || start?.[0] !== end[0] || start[1] !== end[1]) {
+      return false;
+    }
+    // Translate to the first vertex to avoid cancellation for small rings.
+    let twiceArea = 0;
+    let previousX = 0;
+    let previousY = 0;
+    for (const [lon, lat] of points) {
+      const x = lon - start[0];
+      const y = lat - start[1];
+      twiceArea += previousX * y - previousY * x;
+      previousX = x;
+      previousY = y;
+    }
+    return twiceArea !== 0;
+  }, 'Polygon rings must close and enclose nonzero area');
 const polygon = z.array(ring).min(1);
 
 type SkiColor = 'green' | 'blue' | 'red' | 'black' | 'orange' | 'grey';

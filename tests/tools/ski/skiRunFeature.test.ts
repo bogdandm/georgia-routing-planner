@@ -170,6 +170,24 @@ describe('toSkiRunFeature', () => {
     },
     { type: 'LineString', coordinates: [[44, 42]] },
     {
+      type: 'LineString',
+      coordinates: [
+        [44, 42, 1000],
+        [44, 42, 1005],
+      ],
+    },
+    {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [44, 42],
+          [45, 42],
+          [46, 42],
+          [44, 42],
+        ],
+      ],
+    },
+    {
       type: 'Polygon',
       coordinates: [
         [

@@ -95,7 +95,8 @@ async function verifyArchive(path: string): Promise<void> {
             .ski_runs;
           if (!layer) continue;
           for (let i = 0; i < layer.length; i++) {
-            const { properties, type } = layer.feature(i);
+            const feature = layer.feature(i);
+            const { properties, type } = feature;
             const { color, label, directed } = properties;
             const context = `${name} tile ${String(zoom)}/${String(x)}/${String(y)}, feature ${String(i)}`;
             for (const key of Object.keys(properties)) {
@@ -108,6 +109,13 @@ async function verifyArchive(path: string): Promise<void> {
             }
             if (type !== 2 && type !== 3) {
               throw new Error(`${context}: expected line or polygon geometry`);
+            }
+            const geometry = feature.loadGeometry();
+            if (
+              geometry.length === 0 ||
+              geometry.some((part) => part.length < (type === 2 ? 2 : 4))
+            ) {
+              throw new Error(`${context}: empty or degenerate geometry`);
             }
             if ('label' in properties && (typeof label !== 'string' || !label.trim())) {
               throw new Error(`${context}: invalid label`);

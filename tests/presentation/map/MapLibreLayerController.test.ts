@@ -581,7 +581,6 @@ function createSunShadowController(
   return { controller, shadows, services };
 }
 
-/** Asserts relief → contours → water → sun shadow, with the shadow directly over water. */
 function expectReliefShadowContourStack(map: FakeLayerMap): void {
   const order = [...map.layers.keys()];
   const shadowIndex = order.indexOf(terrainOverlayLayerIds.sunShadow);
@@ -589,12 +588,13 @@ function expectReliefShadowContourStack(map: FakeLayerMap): void {
     order.indexOf(terrainOverlayLayerIds.contourMinor),
   );
   expect(order.indexOf(terrainOverlayLayerIds.contourIndex)).toBeLessThan(shadowIndex);
-  expect(order.slice(shadowIndex - 3, shadowIndex)).toEqual([
+  expect(order.slice(shadowIndex - 4, shadowIndex)).toEqual([
     mapLayerIds.water,
     mapLayerIds.waterOutlines,
     mapLayerIds.intermittentWaterOutlines,
+    mapLayerIds.buildings,
   ]);
-  expect(order[shadowIndex + 1]).toBe(mapLayerIds.buildings);
+  expect(order.indexOf(mapLayerIds.boundaries)).toBeGreaterThan(shadowIndex);
 }
 
 const shadowInstantMs = Date.UTC(2026, 6, 1, 8, 30, 15);
@@ -2422,9 +2422,7 @@ describe('MapLibreLayerController', () => {
   });
 
   it('draws track and viewport border zones as a tint with a dashed edge below borders and tracks', async () => {
-    const services = createTestServices();
-    const controller = services.mapLayers;
-    if (controller === null) return;
+    const { controller, services } = createSunShadowController();
     const map = new FakeLayerMap();
     controller.attach(map as unknown as MapLibreMap);
     controller.setImportedTrackGeometry([
@@ -2456,6 +2454,7 @@ describe('MapLibreLayerController', () => {
 
     controller.setBorderZones('track', zones('GEO', 2));
     controller.setBorderZones('viewport', zones('ARM', 1));
+    controller.setSunShadow({ enabled: true, instantMs: shadowInstantMs });
 
     expect(map.sources.get(mapSourceIds.borderZones)).toHaveProperty(
       'data.features.length',
@@ -2475,7 +2474,8 @@ describe('MapLibreLayerController', () => {
     const layerOrder = map.getLayersOrder();
     const zoneIndex = layerOrder.indexOf(borderZoneLayerIds.fill);
     // The continuous halo sits under the dashed edge, both below the basemap borders.
-    expect(layerOrder.slice(zoneIndex, zoneIndex + 4)).toEqual([
+    expect(layerOrder.slice(zoneIndex - 1, zoneIndex + 4)).toEqual([
+      terrainOverlayLayerIds.sunShadow,
       borderZoneLayerIds.fill,
       borderZoneLayerIds.edgeHalo,
       borderZoneLayerIds.edge,
@@ -2500,6 +2500,18 @@ describe('MapLibreLayerController', () => {
     for (const layerId of Object.values(borderZoneLayerIds)) {
       expect(map.layers.has(layerId)).toBe(false);
     }
+    expectReliefShadowContourStack(map);
+
+    controller.setBorderZones('viewport', zones('ARM', 1));
+    const movesBefore = map.moves.length;
+    map.fire('styledata', {});
+    expect(map.moves.slice(movesBefore).map(({ id }) => id)).not.toContain(
+      terrainOverlayLayerIds.sunShadow,
+    );
+    const restoredOrder = map.getLayersOrder();
+    expect(restoredOrder.indexOf(borderZoneLayerIds.fill)).toBe(
+      restoredOrder.indexOf(terrainOverlayLayerIds.sunShadow) + 1,
+    );
 
     controller.setBorderZonesEnabled(false);
     await expect(services.database.loadMapLayerPreferences()).resolves.toMatchObject({
@@ -3127,7 +3139,7 @@ describe('MapLibreLayerController', () => {
     });
   });
 
-  it('adds sun shadows over lakes and contours and redraws them only per minute', async () => {
+  it('adds sun shadows over lakes, contours, and buildings and redraws them only per minute', async () => {
     const { controller, services } = createSunShadowController();
     const map = new FakeLayerMap();
     controller.attach(map as unknown as MapLibreMap);
@@ -4211,7 +4223,7 @@ describe('MapLibreLayerController', () => {
       imageryIndex,
     );
     expect(belowOrder[belowOrder.indexOf(terrainOverlayLayerIds.sunShadow) - 1]).toBe(
-      mapLayerIds.intermittentWaterOutlines,
+      mapLayerIds.buildings,
     );
     let movesBefore = map.moves.length;
     for (let index = 0; index < 3; index += 1) map.fire('styledata', {});

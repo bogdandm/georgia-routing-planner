@@ -130,22 +130,33 @@ function nearEndpoint(
 }
 
 export async function* readSkiLiftStations(lines: AsyncIterable<string>) {
-  const seen = new Set<string>();
-  function uniqueStation(
+  // A mapped station can supply a name for an earlier coincident endpoint.
+  const stations = new Map<
+    string,
+    {
+      type: 'Feature';
+      geometry: { type: 'Point'; coordinates: [number, number] };
+      properties: { lift_type: string; name?: string };
+    }
+  >();
+  function recordStation(
     liftType: string,
     [longitude, latitude]: LiftPosition,
     name?: string,
   ) {
     const key = `${String(longitude)},${String(latitude)},${liftType}`;
-    if (seen.has(key)) return;
-    seen.add(key);
+    const existing = stations.get(key);
+    if (existing) {
+      if (name && !existing.properties.name) existing.properties.name = name;
+      return;
+    }
     const properties: { lift_type: string; name?: string } = { lift_type: liftType };
     if (name) properties.name = name;
-    return {
+    stations.set(key, {
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [longitude, latitude] },
       properties,
-    };
+    });
   }
 
   for await (const { properties: lift, geometry } of readOpenSkiDataFeatures(
@@ -156,12 +167,7 @@ export async function* readSkiLiftStations(lines: AsyncIterable<string>) {
     for (const { properties: station, geometry: point } of lift.stations) {
       // Use OpenSkiData's explicit owner, not a nearby (potentially different) lift.
       if (station.liftId !== lift.id) continue;
-      const feature = uniqueStation(
-        lift.liftType,
-        point.coordinates,
-        station.name?.trim(),
-      );
-      if (feature) yield feature;
+      recordStation(lift.liftType, point.coordinates, station.name?.trim());
     }
 
     const parts =
@@ -178,11 +184,11 @@ export async function* readSkiLiftStations(lines: AsyncIterable<string>) {
         ) {
           continue;
         }
-        const feature = uniqueStation(lift.liftType, endpoint);
-        if (feature) yield feature;
+        recordStation(lift.liftType, endpoint);
       }
     }
   }
+  yield* stations.values();
 }
 
 async function openExport(url: string, input: string | undefined): Promise<Readable> {

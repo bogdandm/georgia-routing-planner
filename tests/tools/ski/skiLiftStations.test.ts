@@ -84,6 +84,22 @@ describe('OpenSkiData lift station features', () => {
     ]);
   });
 
+  it('preserves a mapped name when an earlier lift inferred a coincident point', async () => {
+    const lower = [44.48, 42.47];
+    const stations = await collect(
+      lift('inferred', 'chair_lift', []),
+      lift('mapped', 'chair_lift', [station('mapped', 'Lower', lower)]),
+    );
+    expect(stations).toHaveLength(2);
+    const lowerStation = stations.find(
+      (point) => point.geometry.coordinates[0] === lower[0],
+    );
+    expect(lowerStation?.properties).toEqual({
+      lift_type: 'chair_lift',
+      name: 'Lower',
+    });
+  });
+
   it('collapses coincident stations only when their lift types are the same', async () => {
     const stations = await collect(
       lift('chair1', 'chair_lift', [station('chair1')]),

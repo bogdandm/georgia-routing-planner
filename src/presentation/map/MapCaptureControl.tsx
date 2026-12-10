@@ -3,6 +3,7 @@ import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import CropLandscapeOutlinedIcon from '@mui/icons-material/CropLandscapeOutlined';
 import CropPortraitOutlinedIcon from '@mui/icons-material/CropPortraitOutlined';
 import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import FitScreenOutlinedIcon from '@mui/icons-material/FitScreenOutlined';
 import InstagramIcon from '@mui/icons-material/Instagram';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
@@ -51,6 +52,8 @@ const aspectIcons: Readonly<Record<TrackVideoAspect, ReactElement>> = {
 export interface MapCaptureControlProps {
   /** Copies a PNG of the map, without controls, to the clipboard. */
   readonly onCopyScreenshot: () => Promise<void>;
+  /** Downloads a PNG of the map, without controls, as a file. */
+  readonly onDownloadScreenshot: () => Promise<void>;
   /**
    * Records the day cycle of sun shadows as an MP4 video and downloads it; null while
    * shadows are off. Rejects with an `AbortError` when `signal` or a map change stops it.
@@ -126,7 +129,14 @@ interface MapCapturePopoverProps extends MapCaptureControlProps {
   readonly onClose: () => void;
 }
 
-type ScreenshotStatus = 'idle' | 'copying' | 'copied' | 'failed';
+type ScreenshotStatus =
+  | 'idle'
+  | 'copying'
+  | 'copied'
+  | 'copy-failed'
+  | 'downloading'
+  | 'downloaded'
+  | 'download-failed';
 type VideoStatus =
   | { readonly kind: 'idle' | 'saved' | 'stopped' }
   /** `reason` is shown under the failure: a localized cause or the error's own text. */
@@ -144,6 +154,7 @@ export function MapCapturePopover({
   panelId,
   onClose,
   onCopyScreenshot,
+  onDownloadScreenshot,
   onRecordDayVideo,
   onRecordTrackVideo,
   onOpenTrackVideoWindow,
@@ -163,6 +174,7 @@ export function MapCapturePopover({
   /** The track video button while its aspect ratio menu is open. */
   const [aspectMenuAnchor, setAspectMenuAnchor] = useState<HTMLElement | null>(null);
   const aspectMenuId = `track-video-aspect-${useId().replaceAll(':', '')}`;
+  const screenshotBusy = screenshot === 'copying' || screenshot === 'downloading';
   const copyScreenshot = () => {
     setScreenshot('copying');
     onCopyScreenshot().then(
@@ -170,7 +182,18 @@ export function MapCapturePopover({
         setScreenshot('copied');
       },
       () => {
-        setScreenshot('failed');
+        setScreenshot('copy-failed');
+      },
+    );
+  };
+  const downloadScreenshot = () => {
+    setScreenshot('downloading');
+    onDownloadScreenshot().then(
+      () => {
+        setScreenshot('downloaded');
+      },
+      () => {
+        setScreenshot('download-failed');
       },
     );
   };
@@ -250,26 +273,66 @@ export function MapCapturePopover({
             anchorEl?.focus();
           }}
           role="dialog"
-          sx={{ px: 2, py: 1.5, width: 240 }}
+          // Button labels stay on one line and set the width; notes and errors wrap
+          // within it.
+          sx={{
+            px: 2,
+            py: 1.5,
+            width: 'min-content',
+            minWidth: 240,
+            '& .MuiButton-root': { whiteSpace: 'nowrap' },
+          }}
         >
           <Stack spacing={1}>
-            <Button
-              disabled={screenshot === 'copying'}
-              onClick={copyScreenshot}
-              size="small"
-              startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-              variant="outlined"
-            >
-              {t`Take a screenshot`}
-            </Button>
+            <Stack direction="row" spacing={1}>
+              <Button
+                disabled={screenshotBusy}
+                onClick={copyScreenshot}
+                size="small"
+                startIcon={<ContentCopyRoundedIcon fontSize="small" />}
+                sx={{ flexGrow: 1 }}
+                variant="outlined"
+              >
+                {t`Take a screenshot`}
+              </Button>
+              <Tooltip
+                describeChild
+                disableInteractive
+                title={t`Download the screenshot`}
+              >
+                {/* A disabled button fires no events, so the tooltip needs a wrapper. */}
+                <Box component="span" sx={{ display: 'flex' }}>
+                  <Button
+                    aria-label={t`Download the screenshot`}
+                    disabled={screenshotBusy}
+                    onClick={downloadScreenshot}
+                    size="small"
+                    sx={{ minWidth: 0, px: 0.75 }}
+                    variant="outlined"
+                  >
+                    <DownloadOutlinedIcon fontSize="small" />
+                  </Button>
+                </Box>
+              </Tooltip>
+            </Stack>
             {screenshot === 'copied' ? (
               <Typography color="text.secondary" role="status" variant="caption">
                 {t`Map image copied to the clipboard`}
               </Typography>
             ) : null}
-            {screenshot === 'failed' ? (
+            {screenshot === 'downloaded' ? (
+              <Typography color="text.secondary" role="status" variant="caption">
+                {t`The map image was downloaded.`}
+              </Typography>
+            ) : null}
+            {screenshot === 'copy-failed' ? (
               <Typography color="error" role="alert" variant="caption">
                 {t`The map image could not be copied.`}
+              </Typography>
+            ) : null}
+            {screenshot === 'download-failed' ? (
+              <Typography color="error" role="alert" variant="caption">
+                {t`The map image could not be downloaded.`}
               </Typography>
             ) : null}
             <Button

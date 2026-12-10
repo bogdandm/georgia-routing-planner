@@ -244,6 +244,11 @@ msgstr "Date"
 msgid "Delete selected points"
 msgstr "Delete selected points"
 
+#. js-lingui-id: WK49Oc
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "Download the screenshot"
+msgstr "Download the screenshot"
+
 #. js-lingui-id: SMM_gj
 #: src/presentation/map/SatelliteCompareMaps.tsx
 msgid "Drag onto another map to swap"
@@ -685,6 +690,16 @@ msgstr "The link could not be copied. Select it and copy it manually."
 #: src/presentation/map/MapCaptureControl.tsx
 msgid "The map image could not be copied."
 msgstr "The map image could not be copied."
+
+#. js-lingui-id: 8-xMYu
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "The map image could not be downloaded."
+msgstr "The map image could not be downloaded."
+
+#. js-lingui-id: ZMNBXq
+#: src/presentation/map/MapCaptureControl.tsx
+msgid "The map image was downloaded."
+msgstr "The map image was downloaded."
 
 #. js-lingui-id: wvC5Wi
 #: src/presentation/map/MapShareDialog.tsx

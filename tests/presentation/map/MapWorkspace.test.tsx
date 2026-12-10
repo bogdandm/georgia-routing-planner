@@ -3224,12 +3224,13 @@ describe('MapWorkspace', () => {
   });
 
   it.each([
-    ['a phone in ski mode', true, true, true],
-    ['a phone outside ski mode', true, false, false],
-    ['a desktop in ski mode', false, true, false],
+    ['a desktop outside ski mode', false, false, 1],
+    ['a desktop in ski mode', false, true, 1],
+    ['a phone outside ski mode', true, false, 0],
+    ['a phone in ski mode', true, true, 1],
   ] as const)(
-    'adds the explicit piste attribution only on %s',
-    async (_, phone, skiMode, explicit) => {
+    'renders %s with exactly the credits control it needs',
+    async (_, phone, skiMode, controls) => {
       if (phone) mockMatchingMediaQueries('(width < 900px)');
       // Stored and shown alike, so a preference restore keeps the tested mode.
       const services = createTestServices();
@@ -3250,20 +3251,37 @@ describe('MapWorkspace', () => {
       );
 
       const nativeMap = await screen.findByTestId('native-map');
-      // MapLibre's own control stays compact on desktop and absent on phones.
-      expect(nativeMap).toHaveAttribute(
-        'data-attribution-control',
-        phone ? 'false' : '{"compact":true}',
-      );
-      if (explicit) {
-        expect(screen.getByTestId('explicit-attribution')).toMatchObject({
+      // MapLibre never creates its own control, which would ignore later layout changes.
+      expect(nativeMap).toHaveAttribute('data-attribution-control', 'false');
+      const explicit = screen.queryAllByTestId('explicit-attribution');
+      expect(explicit).toHaveLength(controls);
+      for (const control of explicit) {
+        expect(control).toMatchObject({
           dataset: { compact: 'true', position: 'bottom-right' },
         });
-      } else {
-        expect(screen.queryByTestId('explicit-attribution')).not.toBeInTheDocument();
       }
     },
   );
+
+  it('adds the phone credits control when ski mode turns on, without a new map', async () => {
+    mockMatchingMediaQueries('(width < 900px)');
+    renderWithI18n(
+      <RuntimeServicesProvider services={createTestServices()}>
+        <MapWorkspace facade={new FakeMapFacade()} />
+      </RuntimeServicesProvider>,
+    );
+    const nativeMap = await screen.findByTestId('native-map');
+    expect(screen.queryByTestId('explicit-attribution')).not.toBeInTheDocument();
+
+    act(() => {
+      mapLayerStore.setState((state) => ({
+        visibility: { ...state.visibility, 'ski-runs': true },
+      }));
+    });
+
+    expect(screen.getAllByTestId('explicit-attribution')).toHaveLength(1);
+    expect(screen.getByTestId('native-map')).toBe(nativeMap);
+  });
 
   it('opens the image comparison in Satellite, in the stored layout, from the map controls', async () => {
     const user = userEvent.setup();

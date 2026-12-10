@@ -1641,11 +1641,13 @@ describe('createSatelliteCompareMapStyle', () => {
       ['paint', 'icon-opacity'],
       0.5,
     );
+    // Pistes and stations come from the ski archive, not OSM: the overlay leaves them.
     for (const layerId of [
       mapLayerIds.skiRunAreas,
       mapLayerIds.skiRunCasing,
       mapLayerIds.skiRuns,
       mapLayerIds.skiRunLabels,
+      mapLayerIds.skiLiftStations,
     ]) {
       expect(layer(style, layerId).paint, layerId).toEqual(
         layer(pisteStyle, layerId).paint,

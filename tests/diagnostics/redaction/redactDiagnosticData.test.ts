@@ -80,6 +80,26 @@ describe('diagnostic redaction', () => {
     });
   });
 
+  it('keeps the ski archive ID and origin of the validated map configuration', () => {
+    const redact = (skiRunsOrigin: string) =>
+      redactDiagnosticInput({
+        level: 'info',
+        name: 'map.configuration.validated',
+        data: { skiRunsId: 'ski-runs', skiRunsOrigin },
+      }).data;
+
+    expect(redact('https://pnyhktwpwxjydihrqrok.supabase.co')).toEqual({
+      skiRunsId: 'ski-runs',
+      skiRunsOrigin: 'https://pnyhktwpwxjydihrqrok.supabase.co',
+    });
+    // A full archive URL never leaves as is: only a bare origin is exported.
+    expect(
+      redact(
+        'https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/runs/{release}.pmtiles',
+      ),
+    ).toEqual({ skiRunsId: 'ski-runs', skiRunsOrigin: '[remote-url]' });
+  });
+
   it('omits empty optional data and preserves safe scalar values', () => {
     expect(
       redactDiagnosticInput({ level: 'info', name: 'empty', data: { unknown: true } }),

@@ -1244,8 +1244,9 @@ export function MapWorkspace({
   // controls in place, so they keep their state, such as the shown user location.
   const nativeMap = useRef<MapLibreMap | null>(null);
   const [attributionMap, setAttributionMap] = useState<MapLibreMap | null>(null);
-  // Phones show no native attribution, except while ski mode draws the piste data that
-  // must be credited on the map.
+  // One compact credits control, rendered by React rather than created with the map, so
+  // it follows viewport changes. Phones hide it except while ski mode draws the piste
+  // data that must be credited on the map.
   const nativeAttributionShown = !smartphoneViewport || skiModeEnabled;
   useEffect(() => {
     if (!nativeAttributionShown || attributionMap === null) return;
@@ -2339,7 +2340,7 @@ export function MapWorkspace({
             doubleClickZoom
             dragPan={dragPanInertia}
             dragRotate={false}
-            attributionControl={smartphoneViewport ? false : { compact: true }}
+            attributionControl={false}
             // Camera keys are app shortcuts, so they work wherever focus is, not only on
             // the map.
             keyboard={false}
@@ -2364,7 +2365,7 @@ export function MapWorkspace({
               showUserLocation
               trackUserLocation={false}
             />
-            {smartphoneViewport && skiModeEnabled ? (
+            {nativeAttributionShown ? (
               <AttributionControl compact position="bottom-right" />
             ) : null}
             <MapLibreControlTooltip map={attributionMap} />

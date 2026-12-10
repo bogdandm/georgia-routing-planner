@@ -774,7 +774,8 @@ and unchecked with a note that the setting returns; turning ski mode off restore
 hidden layer from its saved choice. The choice persists locally like other layer
 choices, applies to 2D, 3D, and imagery, and is inherited by comparison panes opened
 while it is on. On phones, where map credits are otherwise hidden, a compact credits
-button appears while it is on. A piste data outage leaves only the pistes blank.
+button appears while it is on. A piste data outage leaves pistes and lift stations
+blank; lift lines, lift names, and toilets remain.
 
 Visibility, opacities, imagery choice, rendering mode, stretch, and terrain preferences
 persist locally. Sentinel scene data is never persisted; imagery starts empty unless a

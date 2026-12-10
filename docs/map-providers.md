@@ -243,10 +243,10 @@ The app selects the archive automatically. A Vite development build points the `
 provider at the two `__ski-map/` paths above under its own base path, unless
 `VITE_MAP_PROVIDER_CONFIGURATION` configures `skiRuns` itself. Production and
 `vite preview` read the public release manifest below. A missing local archive or a
-missing hosted manifest only leaves pistes blank: it shows the recoverable basemap-tile
-notice for the `ski-runs` source, with no fallback to the other location and no retry
-before the page is reloaded. Lifts, ski facilities, and the rest of the map keep
-working.
+missing hosted manifest leaves pistes and lift stations blank: it shows the recoverable
+basemap-tile notice for the `ski-runs` source, with no fallback to the other location
+and no retry before the page is reloaded. Lift lines and names, toilets, and the rest of
+the map keep working.
 
 The same `pmtiles` protocol that reads Overture serves this archive under its own ID.
 The style references it with inline `pmtiles://ski-runs/{z}/{x}/{y}` tiles instead of a

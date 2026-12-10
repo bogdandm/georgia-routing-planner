@@ -240,7 +240,7 @@ expose the new release. The endpoints accept `localhost`, `127.0.0.1`, and `[::1
 any dev port, and are absent in preview and app builds. This exposes the tile data, not
 a ski-mode UI.
 
-The ski map workflow runs on Mondays at 03:43 UTC on the default branch. It is
+The ski map workflow runs on Fridays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the
 [public release manifest](https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json)
 to discover the downloadable archive: replace `latest.json` in that URL with

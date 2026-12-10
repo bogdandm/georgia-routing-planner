@@ -7,6 +7,8 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { lingui, linguiTransformerBabelPreset } from '@lingui/vite-plugin';
 import { defineConfig, loadEnv } from 'vite';
 
+import { serveLocalSkiMap } from './tools/ski/serveLocalSkiMap';
+
 interface PackageMetadata {
   readonly version: string;
 }
@@ -38,9 +40,11 @@ function normalizeBasePath(value: string | undefined): string {
   return `/${value.replace(/^\/+|\/+$/g, '')}/`;
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
   const environment = loadEnv(mode, process.cwd(), '');
   const base = normalizeBasePath(environment.BASE_PATH);
+  const skiArchive =
+    command === 'serve' && !isPreview ? environment.SKI_MAP_ARCHIVE : undefined;
 
   return {
     base,
@@ -51,6 +55,17 @@ export default defineConfig(({ mode }) => {
       lingui(),
       babel({ presets: [linguiTransformerBabelPreset()] }),
       babel({ presets: [reactCompilerPreset()] }),
+      skiArchive
+        ? {
+            name: 'local-ski-map',
+            async configureServer(server) {
+              server.middlewares.use(
+                `${server.config.base}__ski-map`,
+                await serveLocalSkiMap(skiArchive),
+              );
+            },
+          }
+        : undefined,
     ],
     server: { headers: crossOriginIsolationHeaders },
     preview: { headers: crossOriginIsolationHeaders },

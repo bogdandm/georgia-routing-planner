@@ -83,7 +83,7 @@ async function getArchiveUrl(middleware: Connect.NextHandleFunction): Promise<st
 
 describe('serveLocalSkiMap', () => {
   it('serves the catalog archive through HTTP byte ranges', async () => {
-    const middleware = await serveLocalSkiMap(archivePath);
+    const middleware = serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
     const response = await request(middleware, url, { range: 'bytes=0-126' });
     expect(response.headers).toContain('http/1.1 206');
@@ -91,8 +91,22 @@ describe('serveLocalSkiMap', () => {
     expect(response.body).toEqual(archive.subarray(0, 127));
   });
 
+  it('finds an archive built after the first request without reinitializing the dev server', async () => {
+    const laterPath = join(directory, 'not-built-yet.pmtiles');
+    const middleware = serveLocalSkiMap(laterPath);
+    const missing = await request(middleware, '/latest.json');
+    expect(missing.headers).toContain('http/1.1 404');
+    expect(missing.body.toString()).toContain('Local ski archive has not been built');
+
+    await writeFile(laterPath, archive);
+    const url = await getArchiveUrl(middleware);
+    const response = await request(middleware, url, { range: 'bytes=0-126' });
+    expect(response.headers).toContain('http/1.1 206');
+    expect(response.body).toEqual(archive.subarray(0, 127));
+  });
+
   it('ignores ranges on HEAD and unknown range units, but rejects out-of-bounds byte ranges', async () => {
-    const middleware = await serveLocalSkiMap(archivePath);
+    const middleware = serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
     const head = await request(middleware, url, { method: 'HEAD', range: 'bytes=0-7' });
     expect(head.headers).toContain('http/1.1 200');
@@ -108,7 +122,7 @@ describe('serveLocalSkiMap', () => {
   });
 
   it('only serves the archive to loopback hostnames, on any dev port', async () => {
-    const middleware = await serveLocalSkiMap(archivePath);
+    const middleware = serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
     const local = await request(middleware, url, {
       host: '127.0.0.1:5184',
@@ -127,7 +141,7 @@ describe('serveLocalSkiMap', () => {
   it('does not expose unlisted files or reuse a release after replacing the archive', async () => {
     const timestamp = new Date('2026-01-01T00:00:00Z');
     await utimes(archivePath, timestamp, timestamp);
-    const middleware = await serveLocalSkiMap(archivePath);
+    const middleware = serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
     const unlisted = await request(middleware, '/runs/unlisted.pmtiles');
     expect(unlisted.headers).toContain('http/1.1 404');
@@ -138,7 +152,7 @@ describe('serveLocalSkiMap', () => {
     const old = await request(middleware, url, { range: 'bytes=0-126' });
     expect(old.headers).toContain('http/1.1 410');
     expect(old.body.toString()).toContain('Restart the dev server');
-    const restarted = await serveLocalSkiMap(archivePath);
+    const restarted = serveLocalSkiMap(archivePath);
     expect(await getArchiveUrl(restarted)).not.toBe(url);
     const stale = await request(restarted, url, { range: 'bytes=0-126' });
     expect(stale.headers).toContain('http/1.1 404');

@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
 import babel from '@rolldown/plugin-babel';
@@ -43,8 +45,6 @@ function normalizeBasePath(value: string | undefined): string {
 export default defineConfig(({ command, isPreview, mode }) => {
   const environment = loadEnv(mode, process.cwd(), '');
   const base = normalizeBasePath(environment.BASE_PATH);
-  const skiArchive =
-    command === 'serve' && !isPreview ? environment.SKI_MAP_ARCHIVE : undefined;
 
   return {
     base,
@@ -55,13 +55,15 @@ export default defineConfig(({ command, isPreview, mode }) => {
       lingui(),
       babel({ presets: [linguiTransformerBabelPreset()] }),
       babel({ presets: [reactCompilerPreset()] }),
-      skiArchive
+      command === 'serve' && !isPreview
         ? {
             name: 'local-ski-map',
-            async configureServer(server) {
+            configureServer(server) {
               server.middlewares.use(
                 `${server.config.base}__ski-map`,
-                await serveLocalSkiMap(skiArchive),
+                serveLocalSkiMap(
+                  join(homedir(), '.cache/trail-planner/ski/world-ski.pmtiles'),
+                ),
               );
             },
           }

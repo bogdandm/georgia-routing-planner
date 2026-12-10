@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -91,13 +91,17 @@ describe('serveLocalSkiMap', () => {
     expect(response.body).toEqual(archive.subarray(0, 127));
   });
 
-  it('returns size on HEAD, and rejects ranges outside the archive', async () => {
+  it('ignores ranges on HEAD and unknown range units, but rejects out-of-bounds byte ranges', async () => {
     const middleware = await serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
-    const head = await request(middleware, url, { method: 'HEAD' });
+    const head = await request(middleware, url, { method: 'HEAD', range: 'bytes=0-7' });
+    expect(head.headers).toContain('http/1.1 200');
     expect(head.headers).toContain('content-length: 128');
     expect(head.headers).toContain('accept-ranges: bytes');
     expect(head.body).toHaveLength(0);
+    const unknownUnit = await request(middleware, url, { range: 'items=0-7' });
+    expect(unknownUnit.headers).toContain('http/1.1 200');
+    expect(unknownUnit.body).toEqual(archive);
     const outside = await request(middleware, url, { range: 'bytes=128-129' });
     expect(outside.headers).toContain('http/1.1 416');
     expect(outside.headers).toContain('content-range: bytes */128');
@@ -120,16 +124,23 @@ describe('serveLocalSkiMap', () => {
     expect(nonLocal.body.includes(archive.subarray(0, 8))).toBe(false);
   });
 
-  it('does not expose another file or serve a replacement under an old release', async () => {
+  it('does not expose unlisted files or reuse a release after replacing the archive', async () => {
+    const timestamp = new Date('2026-01-01T00:00:00Z');
+    await utimes(archivePath, timestamp, timestamp);
     const middleware = await serveLocalSkiMap(archivePath);
     const url = await getArchiveUrl(middleware);
     const unlisted = await request(middleware, '/runs/unlisted.pmtiles');
     expect(unlisted.headers).toContain('http/1.1 404');
     const replacement = join(directory, 'replacement.pmtiles');
     await writeFile(replacement, archive);
+    await utimes(replacement, timestamp, timestamp);
     await rename(replacement, archivePath);
     const old = await request(middleware, url, { range: 'bytes=0-126' });
     expect(old.headers).toContain('http/1.1 410');
     expect(old.body.toString()).toContain('Restart the dev server');
+    const restarted = await serveLocalSkiMap(archivePath);
+    expect(await getArchiveUrl(restarted)).not.toBe(url);
+    const stale = await request(restarted, url, { range: 'bytes=0-126' });
+    expect(stale.headers).toContain('http/1.1 404');
   });
 });

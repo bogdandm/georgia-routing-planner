@@ -227,9 +227,11 @@ Use the relative manifest URL `__ski-map/latest.json` under the dev server's bas
 and the archive template `__ski-map/runs/{release}.pmtiles`. They use the same origin
 and port as Vite, with no Supabase credentials or downloads. For example, with the
 default base path and port, read `http://localhost:5173/__ski-map/latest.json` and
-request `Range: bytes=0-126` from the archive listed in it. Restart Vite after replacing
-the archive. The endpoints accept `localhost`, `127.0.0.1`, and `[::1]` on any dev port,
-and are absent in preview and app builds. This exposes the tile data, not a ski-mode UI.
+request `Range: bytes=0-126` from the archive listed in it. Use `ski:build` to replace
+the archive atomically, or stop Vite before overwriting it in place. Restart Vite to
+expose the new release. The endpoints accept `localhost`, `127.0.0.1`, and `[::1]` on
+any dev port, and are absent in preview and app builds. This exposes the tile data, not
+a ski-mode UI.
 
 The ski map workflow runs on Mondays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the

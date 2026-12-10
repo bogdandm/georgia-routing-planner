@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { BigIntStats } from 'node:fs';
 import { open } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -11,7 +12,7 @@ interface ByteRange {
 }
 
 function readRange(header: string, length: number): ByteRange | null {
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header);
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header);
   const [, first, last] = match ?? [];
   if (!first && !last) return null;
   if (!first) {
@@ -30,7 +31,7 @@ function readRange(header: string, length: number): ByteRange | null {
     : null;
 }
 
-/** Mount below a dev-only URL prefix. A rebuild requires a server restart so ranges never mix releases. */
+/** Mount below a dev-only URL prefix. A new server instance publishes a fresh release URL. */
 export async function serveLocalSkiMap(
   archivePath: string,
 ): Promise<Connect.NextHandleFunction> {
@@ -51,7 +52,8 @@ export async function serveLocalSkiMap(
   } finally {
     await archive.close();
   }
-  const release = `${metadata.mtime.toISOString().slice(0, 10)}.${String(metadata.mtimeNs)}`;
+  const id = BigInt(`0x${randomBytes(16).toString('hex')}`);
+  const release = `${new Date().toISOString().slice(0, 10)}.${String(id)}`;
   const manifest = JSON.stringify({ latest: release });
   const archiveUrl = `/runs/${release}.pmtiles`;
   const size = Number(metadata.size);
@@ -63,7 +65,7 @@ export async function serveLocalSkiMap(
     const path = request.url?.split('?', 1)[0];
     const head = request.method === 'HEAD';
     response.setHeader('Cache-Control', 'no-store');
-    // configureServer mounts this route before Vite's own Host check.
+    // Keep this route on loopback Host values even when Vite allows other hosts.
     if (
       !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.host ?? '')
     ) {
@@ -88,7 +90,9 @@ export async function serveLocalSkiMap(
       return;
     }
 
-    const header = request.headers.range;
+    const requestedRange = request.headers.range;
+    const header =
+      !head && /^bytes=/i.test(requestedRange ?? '') ? requestedRange : undefined;
     const range =
       header === undefined ? { start: 0, end: size - 1 } : readRange(header, size);
     if (!range) {

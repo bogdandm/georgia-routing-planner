@@ -1616,6 +1616,11 @@ msgstr "Slower"
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 
+#. js-lingui-id: ey7m3V
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth: loading season weather ({settled} of {total} models)"
+msgstr "Snow depth: loading season weather ({settled} of {total} models)"
+
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Sort preference could not be saved"

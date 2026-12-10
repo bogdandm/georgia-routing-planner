@@ -385,6 +385,59 @@ describe('TrackWeatherSection', () => {
       expect(screen.getByText('IFS')).toBeInTheDocument();
       expect(screen.queryByText('ICON-EU')).not.toBeInTheDocument();
     });
+
+    describe('while the season weather loads', () => {
+      /** IFS answers at once; ICON-EU never does. */
+      function halfLoadedForcing() {
+        const loaded = snowyForcing();
+        return {
+          fetchSnowForcing: vi.fn<SnowForcingGateway['fetchSnowForcing']>(
+            (input, signal) =>
+              input.model === 'icon_eu'
+                ? new Promise(() => undefined)
+                : loaded.fetchSnowForcing(input, signal),
+          ),
+        };
+      }
+
+      it('keeps the chart room with its progress once a card shows snow', async () => {
+        services = createTestServices({ snowForcing: halfLoadedForcing() });
+        const forecastPoint = services.pointWeatherForecast.execute.bind(
+          services.pointWeatherForecast,
+        );
+        vi.spyOn(services.pointWeatherForecast, 'execute').mockImplementation(
+          async (...args) => {
+            const forecast = await forecastPoint(...args);
+            return {
+              ...forecast,
+              days: forecast.days.map((day) => ({
+                ...day,
+                day: { ...day.day, snowDepthMaxCm: 30 },
+              })),
+            };
+          },
+        );
+        renderSection(expandedPreferences);
+
+        expect(
+          await screen.findByText('Snow depth: loading season weather (1 of 2 models)'),
+        ).toHaveAttribute('role', 'status');
+        expect(
+          screen.queryByRole('img', { name: /^Snow depth along the route/u }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('keeps no room while no card shows snow', async () => {
+        services = createTestServices({ snowForcing: halfLoadedForcing() });
+        renderSection(expandedPreferences);
+
+        const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
+        await within(highest).findByRole('article', { name: 'Day forecast' });
+        expect(
+          screen.queryByText(/^Snow depth: loading season weather/u),
+        ).not.toBeInTheDocument();
+      });
+    });
   });
 
   it('adjusts route timing with weather closed and uses it when forecasts open', async () => {

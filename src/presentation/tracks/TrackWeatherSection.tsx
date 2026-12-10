@@ -92,6 +92,7 @@ import {
   DailyPeriodRow,
   WeatherForecastCard,
 } from '@/presentation/weather/WeatherPanel';
+import { hasVisibleWeatherSnowDepth } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
 type ForecastState =
@@ -373,6 +374,20 @@ export function TrackWeatherSection({
 
   const forecastFor = (location: TrackWeatherLocation): ForecastState | undefined =>
     forecasts.get(locationKey(location));
+  // Snow in any loaded card forecast for the chosen date keeps the snow chart's room
+  // while its season weather loads; without it, the chart may push the cards down.
+  const cardsShowSnow = locations.some((location) => {
+    const state = forecastFor(location);
+    const day =
+      state?.status === 'ready'
+        ? state.forecast.days.find((value) => value.date === selectedDate)
+        : undefined;
+    return (
+      day !== undefined &&
+      (hasVisibleWeatherSnowDepth(day.day.snowDepthMaxCm) ||
+        hasVisibleWeatherSnowDepth(day.night.snowDepthMaxCm))
+    );
+  });
 
   /** Loads the full forecast for this track location in the Weather tab. */
   const openInWeather = (location: TrackWeatherLocation, placeLabel: string) => {
@@ -928,6 +943,7 @@ export function TrackWeatherSection({
               date={selectedDate}
               startHour={forecastStartHour}
               dates={dates}
+              snowExpected={cardsShowSnow}
             />
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">

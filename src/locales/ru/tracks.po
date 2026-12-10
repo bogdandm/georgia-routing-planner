@@ -1616,6 +1616,11 @@ msgstr "Медленнее"
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Глубина снега по маршруту: от {minimumLabel} до {maximumLabel}"
 
+#. js-lingui-id: ey7m3V
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth: loading season weather ({settled} of {total} models)"
+msgstr "Глубина снега: загрузка погоды сезона ({settled} из {total} моделей)"
+
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx
 msgid "Sort preference could not be saved"

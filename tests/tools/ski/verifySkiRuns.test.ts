@@ -27,4 +27,10 @@ describe('ski archive verification', () => {
       /Gudauri .*ski_lift_stations.*missing or invalid lift_type/,
     );
   });
+
+  it('rejects a point feature encoded with a LineTo command', async () => {
+    await expect(verifyArchive(fixture('invalid-station-geometry'))).rejects.toThrow(
+      /Gudauri .*ski_lift_stations.*expected point geometry/,
+    );
+  });
 });

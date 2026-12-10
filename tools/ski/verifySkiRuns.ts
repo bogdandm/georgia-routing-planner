@@ -107,7 +107,8 @@ export async function verifyArchive(path: string): Promise<void> {
               ) {
                 throw new Error(`${context}: missing or invalid lift_type`);
               }
-              if (station.type !== 1 || station.loadGeometry().length !== 1) {
+              const points = station.type === 1 ? station.loadGeometry() : undefined;
+              if (points?.length !== 1 || points[0]?.length !== 1) {
                 throw new Error(`${context}: expected point geometry`);
               }
               for (const key of Object.keys(station.properties)) {

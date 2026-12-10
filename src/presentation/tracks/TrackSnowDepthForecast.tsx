@@ -434,13 +434,38 @@ function SnowDepthChart({
   );
 }
 
-/** The chart's frame while the models' season weather loads, with their progress. */
+/**
+ * The chart's frame while the models' season weather loads: the same outlined card
+ * with a pulsing snow-profile silhouette where the lines will be, and the progress.
+ */
 function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElement {
   const { t } = useLingui();
   const total = snowForcingModels.length;
   return (
-    <Box sx={{ position: 'relative', height: chartHeight }}>
-      <Skeleton variant="rounded" height={chartHeight} sx={{ borderRadius: 1.25 }} />
+    <Paper
+      variant="outlined"
+      sx={{
+        position: 'relative',
+        height: chartHeight,
+        borderColor: 'divider',
+        borderRadius: 1.25,
+        overflow: 'hidden',
+      }}
+    >
+      <Skeleton
+        variant="rectangular"
+        sx={{
+          position: 'absolute',
+          top: topGap,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          height: 'auto',
+          // A snow profile's outline, which the chart replaces.
+          clipPath:
+            'polygon(0 75%, 18% 62%, 35% 25%, 50% 8%, 65% 15%, 80% 55%, 100% 70%, 100% 100%, 0 100%)',
+        }}
+      />
       <Typography
         role="status"
         variant="caption"
@@ -457,7 +482,7 @@ function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElem
         <AcUnitOutlinedIcon aria-hidden sx={{ fontSize: 14 }} />
         {t`Snow depth: loading season weather (${settled} of ${total} models)`}
       </Typography>
-    </Box>
+    </Paper>
   );
 }
 

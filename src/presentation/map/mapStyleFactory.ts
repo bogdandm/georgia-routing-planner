@@ -523,8 +523,19 @@ const skiRunColor: ExpressionSpecification = [
 const skiRunLabelPaint: NonNullable<SymbolLayerSpecification['paint']> = {
   'text-color': mapVisualPalette.text.primary,
   'text-halo-color': '#FFFFFF',
-  'text-halo-width': 1.2,
+  'text-halo-width': 1.6,
 };
+
+/** Piste names must stay readable across busy resort slopes, above other line labels. */
+const skiRunLabelSize: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  14,
+  14,
+  17,
+  16,
+];
 
 /** Piste references and names are drawn as mapped, never transliterated or translated. */
 const skiRunLabelFilter: ExpressionSpecification = [
@@ -535,7 +546,8 @@ const skiRunLabelFilter: ExpressionSpecification = [
 
 /**
  * OpenMapTiles transportation names split into three disjoint label layers, so ski mode
- * can hide path names and keep lift names while every other name follows Roads.
+ * can hide path names and keep lift names while every other name, including zip lines,
+ * follows Roads.
  */
 const pathNameFilter: ExpressionSpecification = [
   'any',
@@ -549,16 +561,19 @@ const pathNameFilter: ExpressionSpecification = [
     ],
   ],
 ];
-const aerialwayNameFilter: ExpressionSpecification = [
-  '==',
-  ['get', 'class'],
-  'aerialway',
+const aerialwayFilter: ExpressionSpecification = ['==', ['get', 'class'], 'aerialway'];
+const zipLineFilter: ExpressionSpecification = ['==', ['get', 'subclass'], 'zip_line'];
+const liftNameFilter: ExpressionSpecification = [
+  'all',
+  aerialwayFilter,
+  ['!', zipLineFilter],
 ];
 
 function transportationLabelLayer(
   id: string,
   sourceLayer: string,
   filter: ExpressionSpecification,
+  layout: NonNullable<SymbolLayerSpecification['layout']> = {},
 ): SymbolLayerSpecification {
   return {
     id,
@@ -572,6 +587,7 @@ function transportationLabelLayer(
       'text-field': englishFirstLabelExpression,
       'text-font': ['Noto Sans Regular'],
       'text-size': 12,
+      ...layout,
     },
     paint: {
       'text-color': mapVisualPalette.text.secondary,
@@ -1234,14 +1250,37 @@ function createBasemapLayers(
       },
     },
     {
+      // Lift type from the OSM `aerialway` tag, published as `subclass`: enclosed cabins,
+      // chairs (and lift types without their own sign), and surface lifts.
       id: mapLayerIds.aerialways,
       type: 'line',
       source,
       'source-layer': sourceLayers.transportation,
       minzoom: 12,
-      filter: ['==', ['get', 'class'], 'aerialway'],
+      filter: ['all', aerialwayFilter, ['!', zipLineFilter]],
       paint: {
-        'line-pattern': basemapImageIds.aerialwayPattern,
+        'line-pattern': [
+          'match',
+          ['get', 'subclass'],
+          ['gondola', 'cable_car', 'mixed_lift'],
+          basemapImageIds.cabinLiftPattern,
+          ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'],
+          basemapImageIds.surfaceLiftPattern,
+          basemapImageIds.aerialwayPattern,
+        ],
+        'line-width': 8,
+      },
+    },
+    {
+      // Zip lines are not lifts: ski mode hides them while it always shows lifts.
+      id: mapLayerIds.zipLines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.transportation,
+      minzoom: 12,
+      filter: ['all', aerialwayFilter, zipLineFilter],
+      paint: {
+        'line-pattern': basemapImageIds.zipLinePattern,
         'line-width': 8,
       },
     },
@@ -1321,7 +1360,9 @@ function createBasemapLayers(
         'symbol-placement': 'line',
         'text-field': ['get', 'label'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': 12,
+        'text-size': skiRunLabelSize,
+        // Line labels follow the slope, but stand up to face a tilted 3D camera.
+        'text-pitch-alignment': 'viewport',
       },
       paint: skiRunLabelPaint,
     },
@@ -1337,7 +1378,7 @@ function createBasemapLayers(
         'symbol-placement': 'point',
         'text-field': ['get', 'label'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': 12,
+        'text-size': skiRunLabelSize,
       },
       paint: skiRunLabelPaint,
     },
@@ -1556,18 +1597,21 @@ function createBasemapLayers(
     },
     transportationLabelLayer(mapLayerIds.roadLabels, sourceLayers.transportationNames, [
       'all',
-      ['!', aerialwayNameFilter],
+      ['!', liftNameFilter],
       ['!', pathNameFilter],
     ]),
     transportationLabelLayer(
       mapLayerIds.hikingPathLabels,
       sourceLayers.transportationNames,
-      ['all', ['!', aerialwayNameFilter], pathNameFilter],
+      ['all', ['!', liftNameFilter], pathNameFilter],
     ),
+    // Lift names identify lines riders navigate by: a step larger and, like piste
+    // names, upright in a tilted 3D view.
     transportationLabelLayer(
       mapLayerIds.aerialwayLabels,
       sourceLayers.transportationNames,
-      aerialwayNameFilter,
+      liftNameFilter,
+      { 'text-size': 13, 'text-pitch-alignment': 'viewport' },
     ),
     {
       id: mapLayerIds.riverLabels,

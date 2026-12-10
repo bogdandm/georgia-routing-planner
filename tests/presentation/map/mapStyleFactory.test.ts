@@ -404,20 +404,38 @@ describe('createHikingMapStyle', () => {
       [mapLayerIds.skiRunAreaLabels, 'point'],
     ] as const) {
       // Raw labels: piste references and names are not romanized or translated.
-      expect(styleLayer(style, layerId)).toMatchObject({
+      const label = styleLayer(style, layerId);
+      expect(label).toMatchObject({
         minzoom: 14,
         layout: {
           'symbol-placement': placement,
           'text-field': ['get', 'label'],
           'text-font': ['Noto Sans Regular'],
-          'text-size': 12,
         },
         paint: {
           'text-color': mapVisualPalette.text.primary,
           'text-halo-color': '#FFFFFF',
-          'text-halo-width': 1.2,
         },
       });
+      // Piste names stay readable on busy slopes: never smaller than 14 px.
+      if (label.type !== 'symbol')
+        throw new Error(`${layerId} must be a symbol layer.`);
+      const size = createExpression(label.layout?.['text-size'], {
+        type: 'number',
+        'property-type': 'data-constant',
+        expression: { interpolated: true, parameters: ['zoom'] },
+      } as never);
+      if (size.result !== 'success') throw new Error(JSON.stringify(size.value));
+      for (const zoom of [14, 16, 18]) {
+        expect(size.value.evaluate({ zoom })).toBeGreaterThanOrEqual(14);
+      }
+    }
+    // Pitched 3D views keep piste and lift names upright instead of lying on the slope.
+    for (const layerId of [mapLayerIds.skiRunLabels, mapLayerIds.aerialwayLabels]) {
+      expect(styleLayer(style, layerId), layerId).toHaveProperty(
+        'layout.text-pitch-alignment',
+        'viewport',
+      );
     }
   });
 
@@ -483,6 +501,10 @@ describe('createHikingMapStyle', () => {
     expect(owners({ class: 'aerialway', subclass: 'chair_lift' })).toEqual([
       mapLayerIds.aerialwayLabels,
     ]);
+    // Zip lines are not lifts, so their names follow Roads rather than ski mode.
+    expect(owners({ class: 'aerialway', subclass: 'zip_line' })).toEqual([
+      mapLayerIds.roadLabels,
+    ]);
     for (const layerId of labelLayerIds) {
       expect(styleLayer(style, layerId), layerId).toMatchObject({
         'source-layer': configuration.vector.sourceLayers.transportationNames,
@@ -491,7 +513,6 @@ describe('createHikingMapStyle', () => {
           'symbol-placement': 'line',
           'text-field': englishFirstLabelExpression,
           'text-font': ['Noto Sans Regular'],
-          'text-size': 12,
         },
       });
       for (const mode of ['vector', 'satellite'] as const) {
@@ -500,6 +521,48 @@ describe('createHikingMapStyle', () => {
         );
       }
     }
+    const textSize = (layerId: string) => {
+      const label = styleLayer(style, layerId);
+      return label.type === 'symbol' ? Number(label.layout?.['text-size']) : Number.NaN;
+    };
+    expect(textSize(mapLayerIds.aerialwayLabels)).toBeGreaterThan(
+      textSize(mapLayerIds.roadLabels),
+    );
+  });
+
+  it('draws cabin, chair, and surface lifts distinctly and zip lines apart', () => {
+    const style = createHikingMapStyle(configuration);
+    const lifts = styleLayer(style, mapLayerIds.aerialways);
+    if (lifts.type !== 'line') throw new Error('Lifts must be a line layer.');
+    const pattern = createExpression(lifts.paint?.['line-pattern'], {
+      type: 'resolvedImage',
+      'property-type': 'data-driven',
+      expression: { interpolated: false, parameters: ['zoom', 'feature'] },
+    } as never);
+    if (pattern.result !== 'success') throw new Error(JSON.stringify(pattern.value));
+    const patternOf = (subclass: string) =>
+      String(
+        pattern.value.evaluate(
+          { zoom: 14 },
+          { type: 'LineString', properties: { subclass } },
+        ),
+      );
+
+    for (const subclass of ['gondola', 'cable_car', 'mixed_lift']) {
+      expect(patternOf(subclass), subclass).toBe(basemapImageIds.cabinLiftPattern);
+    }
+    for (const subclass of ['chair_lift', 'goods']) {
+      expect(patternOf(subclass), subclass).toBe(basemapImageIds.aerialwayPattern);
+    }
+    for (const subclass of ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow']) {
+      expect(patternOf(subclass), subclass).toBe(basemapImageIds.surfaceLiftPattern);
+    }
+    const lift = { class: 'aerialway', subclass: 'gondola' };
+    const zipLine = { class: 'aerialway', subclass: 'zip_line' };
+    expect(drawsFeature(style, mapLayerIds.aerialways, 2, lift)).toBe(true);
+    expect(drawsFeature(style, mapLayerIds.aerialways, 2, zipLine)).toBe(false);
+    expect(drawsFeature(style, mapLayerIds.zipLines, 2, zipLine)).toBe(true);
+    expect(drawsFeature(style, mapLayerIds.zipLines, 2, lift)).toBe(false);
   });
 
   it('applies paint changes instantly so 3D-draped textures never freeze mid-fade', () => {

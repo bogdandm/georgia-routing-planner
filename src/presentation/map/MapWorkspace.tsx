@@ -33,6 +33,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import Map, {
+  AttributionControl,
   GeolocateControl,
   NavigationControl,
   Marker,
@@ -534,6 +535,10 @@ export function MapWorkspace({
   const openStreetMapOpacity = useStore(
     mapLayerStore,
     (state) => state.openStreetMapOpacity,
+  );
+  const skiModeEnabled = useStore(
+    mapLayerStore,
+    (state) => state.visibility['ski-runs'],
   );
   const appliedImagery = useStore(mapLayerStore, (state) => state.appliedImagery);
   const appliedMosaic = useStore(mapLayerStore, (state) => state.appliedMosaic);
@@ -1239,10 +1244,13 @@ export function MapWorkspace({
   // controls in place, so they keep their state, such as the shown user location.
   const nativeMap = useRef<MapLibreMap | null>(null);
   const [attributionMap, setAttributionMap] = useState<MapLibreMap | null>(null);
+  // Phones show no native attribution, except while ski mode draws the piste data that
+  // must be credited on the map.
+  const nativeAttributionShown = !smartphoneViewport || skiModeEnabled;
   useEffect(() => {
-    if (smartphoneViewport || attributionMap === null) return;
+    if (!nativeAttributionShown || attributionMap === null) return;
     return synchronizeMapAttributionDisclosure(attributionMap);
-  }, [attributionMap, smartphoneViewport]);
+  }, [attributionMap, nativeAttributionShown]);
   const mapLibreLocale = useMemo(
     () => ({
       'AttributionControl.ToggleAttribution': t`Toggle attribution`,
@@ -1881,6 +1889,14 @@ export function MapWorkspace({
     },
     [mapLayers],
   );
+  const handleSkiModeChange = useCallback(
+    (enabled: boolean) => {
+      if (mapLayers === null) return;
+      const result = mapLayers.setLayerVisibility('ski-runs', enabled);
+      if (result.status === 'failed') setLayerChangeFailed(true);
+    },
+    [mapLayers],
+  );
   const handleWeatherMapChange = useCallback(
     (enabled: boolean) => {
       void mapLayers?.setWeatherEnabled(enabled);
@@ -2209,6 +2225,10 @@ export function MapWorkspace({
         if (hybridOverlayDisabled) return;
         handleHybridOverlayChange(!hybridOverlayEnabled);
         break;
+      case 'toggle-ski-mode':
+        if (layerPresetDisabled) return;
+        handleSkiModeChange(!skiModeEnabled);
+        break;
       case 'next-basemap':
       case 'previous-basemap': {
         if (layerPresetDisabled) return;
@@ -2344,6 +2364,9 @@ export function MapWorkspace({
               showUserLocation
               trackUserLocation={false}
             />
+            {smartphoneViewport && skiModeEnabled ? (
+              <AttributionControl compact position="bottom-right" />
+            ) : null}
             <MapLibreControlTooltip map={attributionMap} />
             <MapViewControlsControl
               activeLayerPreset={activeLayerPreset}
@@ -2356,6 +2379,9 @@ export function MapWorkspace({
               onOpenLayersTab={handleOpenLayersTab}
               onOpenComparison={smartphoneViewport ? null : handleOpenComparison}
               onWeatherMapChange={handleWeatherMapChange}
+              onSkiModeChange={handleSkiModeChange}
+              skiModeDisabled={layerPresetDisabled}
+              skiModeEnabled={skiModeEnabled}
               onTerrainModeChange={handleTerrainControlChange}
               terrainState={terrainState}
               weatherMapDisabled={mapLayers === null || weatherMap.status === 'loading'}
@@ -2512,6 +2538,9 @@ export function MapWorkspace({
           onOpenLayersTab={handleOpenLayersTab}
           onOpenComparison={smartphoneViewport ? null : handleOpenComparison}
           onWeatherMapChange={handleWeatherMapChange}
+          onSkiModeChange={handleSkiModeChange}
+          skiModeDisabled={layerPresetDisabled}
+          skiModeEnabled={skiModeEnabled}
           onTerrainModeChange={handleTerrainControlChange}
           terrainState={terrainState}
           weatherMapDisabled={mapLayers === null || weatherMap.status === 'loading'}

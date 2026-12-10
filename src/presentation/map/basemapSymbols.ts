@@ -65,7 +65,7 @@ const cliffPattern = {
   ],
 } as const satisfies PatternGeometry;
 
-/** Cable line with short symmetric crossbars, as aerial ropeways are drawn on topo maps. */
+/** Chairlifts and other open lifts: a cable with short crossbars, as on topo maps. */
 const aerialwayPattern = {
   widthCss: 14,
   heightCss: 8,
@@ -73,6 +73,30 @@ const aerialwayPattern = {
     [0, 3.5, 14, 4.5],
     [6.5, 1, 7.5, 7],
   ],
+} as const satisfies PatternGeometry;
+
+/** Gondolas and cable cars: a heavier cable carrying enclosed cabins. */
+const cabinLiftPattern = {
+  widthCss: 16,
+  heightCss: 8,
+  rectangles: [
+    [0, 3.25, 16, 4.75],
+    [6, 1.5, 10, 6.5],
+  ],
+} as const satisfies PatternGeometry;
+
+/** Drag lifts, T-bars, rope tows, and carpets run on the ground: a thin dashed line. */
+const surfaceLiftPattern = {
+  widthCss: 10,
+  heightCss: 8,
+  rectangles: [[0, 3.5, 6, 4.5]],
+} as const satisfies PatternGeometry;
+
+/** Zip lines are not lifts: a bare thin cable. */
+const zipLinePattern = {
+  widthCss: 8,
+  heightCss: 8,
+  rectangles: [[0, 3.6, 8, 4.4]],
 } as const satisfies PatternGeometry;
 
 /**
@@ -384,6 +408,18 @@ const patterns: Readonly<
   },
   [basemapImageIds.aerialwayPattern]: {
     geometry: aerialwayPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.cabinLiftPattern]: {
+    geometry: cabinLiftPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.surfaceLiftPattern]: {
+    geometry: surfaceLiftPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.zipLinePattern]: {
+    geometry: zipLinePattern,
     color: mapVisualPalette.transport.aerialway,
   },
   [basemapImageIds.wetlandPattern]: {

@@ -27,7 +27,8 @@ export type KeyboardShortcutAction =
   | 'copy-map-link'
   | 'open-google-maps'
   | 'open-yandex-maps'
-  | 'toggle-sun-shadows';
+  | 'toggle-sun-shadows'
+  | 'toggle-ski-mode';
 
 /** Sun-shadow time steps of `[` and `]`, in minutes; Shift selects the 10-minute step. */
 export type SunShadowTimeStep = -10 | -1 | 1 | 10;
@@ -154,6 +155,7 @@ const bindings: readonly ShortcutBinding[] = [
   })),
   plain('Digit7', '7', 'show-sentinel-2'),
   plain('Digit8', '8', 'toggle-osm-overlay'),
+  plain('Digit9', '9', 'toggle-ski-mode'),
   plain('Digit0', '0', 'next-basemap'),
   {
     code: 'Digit0',

@@ -55,6 +55,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -91,6 +94,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -114,6 +120,7 @@ describe('MapViewControls', () => {
     const onHybridOverlayChange = vi.fn();
     const onOpenLayersTab = vi.fn();
     const onWeatherMapChange = vi.fn();
+    const onSkiModeChange = vi.fn();
     renderWithI18n(
       <MapViewControls
         activeLayerPreset="google-satellite"
@@ -125,6 +132,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={onWeatherMapChange}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={onSkiModeChange}
         onLayerPresetChange={() => 'map'}
         onOpenLayersTab={onOpenLayersTab}
         onOpenComparison={null}
@@ -175,7 +185,17 @@ describe('MapViewControls', () => {
     const weatherToggle = screen.getByRole('menuitemcheckbox', { name: /Weather/ });
     await user.click(weatherToggle);
     expect(onWeatherMapChange).toHaveBeenCalledWith(true);
+    const skiToggle = screen.getByRole('menuitemcheckbox', { name: /Ski mode/ });
+    expect(skiToggle).toHaveAttribute('aria-checked', 'false');
+    expect(skiToggle).toHaveTextContent('Runs, lifts, and toilets');
+    expect(skiToggle).toHaveTextContent(/9$/u);
+    await user.click(skiToggle);
+    expect(onSkiModeChange).toHaveBeenCalledWith(true);
+    // Like the other overlays, ski mode leaves the chooser open.
+    expect(screen.getByRole('menu')).toBeVisible();
     weatherToggle.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(skiToggle).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitemradio', { name: 'Sentinel-2' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
@@ -200,6 +220,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -236,6 +259,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -274,6 +300,9 @@ describe('MapViewControls', () => {
           weatherMapEnabled={false}
           weatherMapDisabled={false}
           onWeatherMapChange={vi.fn()}
+          skiModeEnabled={false}
+          skiModeDisabled={false}
+          onSkiModeChange={vi.fn()}
           onOpenLayersTab={vi.fn()}
           onOpenComparison={null}
           measurementActive={false}
@@ -314,6 +343,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -354,6 +386,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}
@@ -396,6 +431,9 @@ describe('MapViewControls', () => {
         weatherMapEnabled={false}
         weatherMapDisabled={false}
         onWeatherMapChange={vi.fn()}
+        skiModeEnabled={false}
+        skiModeDisabled={false}
+        onSkiModeChange={vi.fn()}
         onOpenLayersTab={vi.fn()}
         onOpenComparison={null}
         measurementActive={false}

@@ -224,6 +224,11 @@ msgstr "Снимки Google для видимой области карты."
 msgid "Green outlines, sparse NR signs, and one name label for national parks and nature reserves."
 msgstr "Зелёные контуры, редкие знаки NR и одна подпись с названием для национальных парков и заповедников."
 
+#. js-lingui-id: zuMn5o
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Hidden in ski mode; your setting will be restored when you turn it off."
+msgstr "Тропы скрыты в горнолыжном режиме. Настройка восстановится, когда вы его выключите."
+
 #. js-lingui-id: VL5S_6
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Hiking paths"
@@ -346,6 +351,11 @@ msgstr "Дороги с обводкой и подписями."
 msgid "Roads"
 msgstr "Дороги"
 
+#. js-lingui-id: RxzSnj
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Runs, lifts, and toilets"
+msgstr "Трассы, подъёмники и туалеты"
+
 #. js-lingui-id: K7ecHl
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Satellite basemaps and applied observation scenes."
@@ -380,6 +390,11 @@ msgstr "Населённые пункты, вершины и туристиче�
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Shading"
 msgstr "Затенение"
+
+#. js-lingui-id: ChHrrY
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Ski mode"
+msgstr "Горнолыжный режим"
 
 #. js-lingui-id: aE74-n
 #: src/presentation/layers/LayersPanel.tsx

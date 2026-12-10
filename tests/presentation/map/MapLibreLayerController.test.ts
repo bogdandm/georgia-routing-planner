@@ -1053,6 +1053,7 @@ describe('MapLibreLayerController', () => {
     mapLayerIds.hikingBridleways,
     mapLayerIds.hikingSteps,
     mapLayerIds.fords,
+    mapLayerIds.zipLines,
     mapLayerIds.hikingPathLabels,
     mapLayerIds.landcover,
     mapLayerIds.landcoverDetails,

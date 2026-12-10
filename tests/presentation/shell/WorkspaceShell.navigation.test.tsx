@@ -501,6 +501,44 @@ describe('WorkspaceShell', () => {
     expect(screen.getByText(/Applying true-color imagery/)).toBeVisible();
   });
 
+  it('hides hiking paths in ski mode without changing their saved choice', async () => {
+    const user = userEvent.setup();
+    renderWorkspaceShell();
+    await user.click(screen.getByRole('tab', { name: 'Layers' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Hiking paths' })).toBeChecked();
+    const skiMode = screen.getByRole('checkbox', { name: 'Ski mode' });
+    expect(skiMode).not.toBeChecked();
+    expect(screen.getAllByText('Runs, lifts, and toilets')[0]).toBeVisible();
+    act(() => {
+      mapLayerStore.setState((state) => ({
+        visibility: { ...state.visibility, 'ski-runs': true },
+      }));
+    });
+    // Ski mode hides paths without rewriting their saved choice; Area patterns stay.
+    const hikingPaths = screen.getByRole('checkbox', { name: 'Hiking paths' });
+    expect(skiMode).toBeChecked();
+    expect(hikingPaths).toBeDisabled();
+    expect(hikingPaths).not.toBeChecked();
+    expect(
+      screen.getByText(
+        'Hidden in ski mode; your setting will be restored when you turn it off.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: 'Area patterns' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Area patterns' })).not.toHaveAttribute(
+      'disabled',
+    );
+    expect(mapLayerStore.getState().visibility['hiking-paths']).toBe(true);
+    act(() => {
+      mapLayerStore.setState((state) => ({
+        visibility: { ...state.visibility, 'ski-runs': false },
+      }));
+    });
+    expect(hikingPaths).toBeChecked();
+    expect(screen.getByText('Paths, tracks, footways, and steps.')).toBeVisible();
+  });
+
   it('navigates the contextual feature panels without covering the map', async () => {
     const user = userEvent.setup();
     services.mapViewport.update(testViewport);

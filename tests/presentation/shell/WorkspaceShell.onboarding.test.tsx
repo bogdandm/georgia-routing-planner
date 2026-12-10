@@ -73,6 +73,28 @@ describe('WorkspaceShell onboarding tour', () => {
     expect(
       within(controls).getByText('Actions for a point').nextElementSibling,
     ).toContainElement(within(controls).getByRole('img', { name: 'Right-click' }));
+    const skiShortcut = within(controls).getByText('Turn ski mode on or off');
+    expect(skiShortcut.nextSibling).toHaveTextContent('9');
+    expect(
+      within(controls).getByText('Turn the OSM overlay on or off').parentElement
+        ?.nextElementSibling,
+    ).toBe(skiShortcut.parentElement);
+    const legend = within(help).getByRole('region', { name: 'Map legend' });
+    expect(within(legend).getByText('Ski runs')).toBeVisible();
+    expect(
+      within(legend).getByText(
+        'Map data does not show current slope, lift, or facility status.',
+      ),
+    ).toBeVisible();
+    for (const entry of [
+      'Red — intermediate in Europe and Japan',
+      'Grey — unknown difficulty or convention',
+      'Downhill direction',
+      'Lift station',
+      'Toilets',
+    ]) {
+      expect(within(legend).getByText(entry)).toBeVisible();
+    }
 
     await user.click(within(help).getByRole('button', { name: 'Take a tour!' }));
 

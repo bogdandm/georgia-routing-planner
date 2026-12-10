@@ -174,10 +174,10 @@ primary name (`@name`) like other map labels. Other classes are ignored.
 
 Overture publishes a release roughly monthly and keeps only the latest few archives
 online, so a fixed URL would break within weeks. On the first tile request the `pmtiles`
-protocol (`src/presentation/map/PointFeaturesProtocol.ts`) reads `latest` from the
-release catalog `https://stac.overturemaps.org/catalog.json` (also CORS `*`) and keeps
-that archive for the session. A failed catalog request leaves the source without tiles
-for the session, and a failed or stalled archive read (the configured request timeout
+protocol (`src/presentation/map/PmtilesProtocol.ts`) reads `latest` from the release
+catalog `https://stac.overturemaps.org/catalog.json` (also CORS `*`) and keeps that
+archive for the session. A failed catalog request leaves the source without tiles for
+the session, and a failed or stalled archive read (the configured request timeout
 applies) fails only its tiles; both show the recoverable basemap-tile notice, with no
 retry or fallback. The points follow their Layers tab choice and the OSM overlay
 opacity; like other Natural features, springs, waterfalls, and caves are off in imagery
@@ -237,8 +237,32 @@ default base path and port, read `http://localhost:5173/__ski-map/latest.json` a
 request `Range: bytes=0-126` from the archive listed in it. Use `ski:build` to replace
 the archive atomically, or stop Vite before overwriting it in place. Restart Vite to
 expose the new release. The endpoints accept `localhost`, `127.0.0.1`, and `[::1]` on
-any dev port, and are absent in preview and app builds. This exposes the tile data, not
-a ski-mode UI.
+any dev port, and are absent in preview and app builds.
+
+The app selects the archive automatically. A Vite development build points the `skiRuns`
+provider at the two `__ski-map/` paths above under its own base path, unless
+`VITE_MAP_PROVIDER_CONFIGURATION` configures `skiRuns` itself. Production and
+`vite preview` read the public release manifest below. A missing local archive or a
+missing hosted manifest only leaves pistes blank: it shows the recoverable basemap-tile
+notice for the `ski-runs` source, with no fallback to the other location and no retry
+before the page is reloaded. Lifts, ski facilities, and the rest of the map keep
+working.
+
+The same `pmtiles` protocol that reads Overture serves this archive under its own ID.
+The style references it with inline `pmtiles://ski-runs/{z}/{x}/{y}` tiles instead of a
+TileJSON URL, and every piste layer starts hidden, so nothing is requested from the
+manifest or archive until ski mode is on. Ski mode draws area fills, white-cased lines
+in the `color` of each run, downhill arrows on `directed` lines from z14, and the
+`label` of runs and areas from z14. Unlike other map labels, piste references and names
+are drawn exactly as mapped, without romanization or translation. Lift lines and names,
+lift stations (`aerialway` / `station`), and toilets (`toilets`) come from the
+OpenFreeMap tiles; none of them reflects whether a run, lift, or facility is open. The
+OpenMapTiles `subclass` of a lift line is its OSM `aerialway` value, so the style draws
+enclosed cabins (`gondola`, `cable_car`, `mixed_lift`), surface lifts (`drag_lift`,
+`t-bar`, `j-bar`, `platter`, `rope_tow`, `magic_carpet`), and every other lift type
+(`chair_lift` and less common values) differently. Zip lines (`zip_line`) are a separate
+layer that ski mode hides. Station points carry no lift type, so every station uses the
+same icon.
 
 The ski map workflow runs on Fridays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the
@@ -263,7 +287,8 @@ Derivative data is distributed under the
 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
 [Skimap.org](https://skimap.org/),
 [Who's On First](https://whosonfirst.org/docs/licenses/), and
-[© Mapterhorn](https://mapterhorn.com/attribution).
+[© Mapterhorn](https://mapterhorn.com/attribution). The map credits them while ski mode
+shows pistes, including in the satellite comparison grid.
 
 ## Routing tiles
 

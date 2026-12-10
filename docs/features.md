@@ -756,7 +756,23 @@ control.
   nested reserves do not darken. **Border zones** (default on) draws the zones near the
   active track described under Tracks; its indented **Always show** (default off, usable
   only while Border zones is on) also draws them across the visible map from zoom 10
-  without a track.
+  without a track. **Ski mode** (default off) is described below.
+
+**Ski mode** shows downhill pistes worldwide: area fills and white-cased lines in their
+difficulty colour, downhill arrows on runs mapped as one-way from zoom 14, and run
+references and names exactly as mapped, plus lift lines and names, lift stations, and
+mapped toilets. Piste and lift names stay upright in tilted 3D views. Gondolas and cable
+cars, chairlifts, and surface lifts have their own line signs on every map; zip lines
+are drawn apart from lifts. The legend explains that colours follow regional conventions
+and that the map does not show whether runs, lifts, or toilets are open. While it is on,
+hiking paths and their names, fords, zip lines, and vegetation fills and signs are
+hidden and lifts show even with Roads off; water, glaciers, protected areas, relief,
+isolines, and POIs keep their own choices. The Layers tab shows Hiking paths disabled
+and unchecked with a note that the setting returns; turning ski mode off restores every
+hidden layer from its saved choice. The choice persists locally like other layer
+choices, applies to 2D, 3D, and imagery, and is inherited by comparison panes opened
+while it is on. On phones, where map credits are otherwise hidden, a compact credits
+button appears while it is on. A piste data outage leaves only the pistes blank.
 
 Visibility, opacities, imagery choice, rendering mode, stretch, and terrain preferences
 persist locally. Sentinel scene data is never persisted; imagery starts empty unless a
@@ -766,14 +782,14 @@ offered.
 The quick map-layer chooser lists **Vector OSM**, **Google Satellite**, **Bing Aerial**,
 **Esri World Imagery**, **NAPR Orthophoto**, and **Soviet Topographic** (with an
 adjacent help item that opens a scanned 1966 guide to Soviet topographic map symbols in
-a new tab), then **OSM overlay** and **Weather** checkboxes, and a final row with
-**Sentinel-2** (activates the applied scene or opens Satellite) and **Layers tab**.
-Vector OSM shows the vector map at full opacity without changing the saved overlay
-setting. The chooser is non-modal and belongs to the map: it stays open while choices
-are toggled, the layer button, Escape, or any press outside it closes it, and that press
-still reaches the map, so panning or clicking the map works immediately. It closes when
-an entry opens a workspace panel, and workspace panels drawn above the map also cover
-it.
+a new tab), then **OSM overlay**, **Weather**, and **Ski mode** (`9`) checkboxes, and a
+final row with **Sentinel-2** (activates the applied scene or opens Satellite) and
+**Layers tab**. Vector OSM shows the vector map at full opacity without changing the
+saved overlay setting. The chooser is non-modal and belongs to the map: it stays open
+while choices are toggled, the layer button, Escape, or any press outside it closes it,
+and that press still reaches the map, so panning or clicking the map works immediately.
+It closes when an entry opens a workspace panel, and workspace panels drawn above the
+map also cover it.
 
 ### Satellite
 

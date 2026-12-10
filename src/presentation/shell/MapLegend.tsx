@@ -28,7 +28,12 @@ type LegendSymbol =
       readonly casing?: string;
     }
   | { readonly kind: 'line-pattern'; readonly pattern: string }
-  | { readonly kind: 'icon'; readonly image: string }
+  | {
+      readonly kind: 'icon';
+      readonly image: string;
+      /** Fills the swatch first, for a light icon that needs contrast. */
+      readonly background?: string;
+    }
   | { readonly kind: 'dot'; readonly color: string };
 
 interface LegendEntry {
@@ -36,8 +41,18 @@ interface LegendEntry {
   readonly symbol: LegendSymbol;
 }
 
+/** A piste as the map draws it: its difficulty colour on a white casing. */
+function skiRunSymbol(color: string): LegendSymbol {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour of the map casing.
+  return { kind: 'line', color, width: 3.5, casing: '#FFFFFF' };
+}
+
 const legendGroups: readonly {
   readonly title: MessageDescriptor;
+  /** A note below the title that scopes every entry of the group. */
+  readonly caption?: MessageDescriptor;
+  /** From `lg`, the group takes the second column beside the other groups. */
+  readonly sidebar?: true;
   readonly entries: readonly LegendEntry[];
 }[] = [
   {
@@ -153,8 +168,20 @@ const legendGroups: readonly {
         symbol: { kind: 'line-pattern', pattern: basemapImageIds.cliffPattern },
       },
       {
-        label: msg`Cable car or ski lift`,
+        label: msg`Gondola or cable car`,
+        symbol: { kind: 'line-pattern', pattern: basemapImageIds.cabinLiftPattern },
+      },
+      {
+        label: msg`Chairlift`,
         symbol: { kind: 'line-pattern', pattern: basemapImageIds.aerialwayPattern },
+      },
+      {
+        label: msg`Drag lift or other surface lift`,
+        symbol: { kind: 'line-pattern', pattern: basemapImageIds.surfaceLiftPattern },
+      },
+      {
+        label: msg`Zip line`,
+        symbol: { kind: 'line-pattern', pattern: basemapImageIds.zipLinePattern },
       },
       {
         label: msg`Country border`,
@@ -173,6 +200,7 @@ const legendGroups: readonly {
   },
   {
     title: msg`Points`,
+    sidebar: true,
     entries: [
       {
         label: msg`Peak`,
@@ -245,6 +273,52 @@ const legendGroups: readonly {
       {
         label: msg`Other attraction`,
         symbol: { kind: 'icon', image: basemapImageIds.attraction },
+      },
+    ],
+  },
+  {
+    title: msg`Ski runs`,
+    caption: msg`Map data does not show current slope, lift, or facility status.`,
+    entries: [
+      {
+        label: msg`Green — novice; also easy in Japan and North America`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.green),
+      },
+      {
+        label: msg`Blue — easy in Europe, intermediate in North America`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.blue),
+      },
+      {
+        label: msg`Red — intermediate in Europe and Japan`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.red),
+      },
+      {
+        label: msg`Black — advanced or expert`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.black),
+      },
+      {
+        label: msg`Orange — freeride or extreme`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.orange),
+      },
+      {
+        label: msg`Grey — unknown difficulty or convention`,
+        symbol: skiRunSymbol(mapVisualPalette.ski.grey),
+      },
+      {
+        label: msg`Downhill direction`,
+        symbol: {
+          kind: 'icon',
+          image: basemapImageIds.skiRunArrow,
+          background: mapVisualPalette.ski.black,
+        },
+      },
+      {
+        label: msg`Lift station`,
+        symbol: { kind: 'icon', image: basemapImageIds.skiLiftStation },
+      },
+      {
+        label: msg`Toilets`,
+        symbol: { kind: 'icon', image: basemapImageIds.skiToilet },
       },
     ],
   },
@@ -360,6 +434,10 @@ async function drawSwatch(
       if (loaded === null) return;
       const source = imageSource(loaded.image);
       if (!('width' in source) || !('height' in source)) return;
+      if (symbol.background !== undefined) {
+        context.fillStyle = symbol.background;
+        context.fillRect(0, 0, width, height);
+      }
       const iconWidth = (Number(source.width) / loaded.pixelRatio) * swatchPixelRatio;
       const iconHeight = (Number(source.height) / loaded.pixelRatio) * swatchPixelRatio;
       context.drawImage(
@@ -466,8 +544,9 @@ function LegendSwatch({ symbol }: { readonly symbol: LegendSymbol }) {
  * what the map shows.
  *
  * The groups take one column on phones and three when the help screen stacks the legend
- * above the shortcuts. From `lg`, where the legend sits beside the shortcuts, Areas and
- * Lines share the first of two columns so the legend is about as tall as the shortcuts.
+ * above the shortcuts. From `lg`, where the legend sits beside the shortcuts, Areas,
+ * Lines, and Ski runs share the first of two columns and the `sidebar` Points group
+ * takes the second, so the legend is about as tall as the shortcuts.
  */
 export function MapLegend() {
   const { i18n } = useLingui();
@@ -494,12 +573,12 @@ export function MapLegend() {
           columnGap: 4,
         }}
       >
-        {legendGroups.map((group, index) => (
+        {legendGroups.map((group) => (
           <Stack
             key={group.title.id}
             spacing={0.75}
             sx={
-              index === legendGroups.length - 1
+              group.sidebar === true
                 ? { gridColumn: { lg: '2' }, gridRow: { lg: '1 / span 2' } }
                 : { gridColumn: { lg: '1' } }
             }
@@ -511,6 +590,11 @@ export function MapLegend() {
             >
               {i18n._(group.title)}
             </Typography>
+            {group.caption === undefined ? null : (
+              <Typography variant="caption" color="text.secondary">
+                {i18n._(group.caption)}
+              </Typography>
+            )}
             {group.entries.map((entry) => (
               <Stack
                 key={entry.label.id}

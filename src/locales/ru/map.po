@@ -564,6 +564,11 @@ msgstr "Сбросить всё"
 msgid "Reset section"
 msgstr "Сбросить раздел"
 
+#. js-lingui-id: RxzSnj
+#: src/presentation/map/MapViewControls.tsx
+msgid "Runs, lifts, and toilets"
+msgstr "Трассы, подъёмники и туалеты"
+
 #. js-lingui-id: ZoGI0k
 #: src/presentation/map/MapShareDialog.tsx
 msgid "Satellite layer"
@@ -618,6 +623,11 @@ msgstr "Показать покрытие Google Просмотра улиц; щ
 #: src/presentation/map/MapPointInspectorContent.tsx
 msgid "Show weather forecast"
 msgstr "Показать прогноз погоды"
+
+#. js-lingui-id: ChHrrY
+#: src/presentation/map/MapViewControls.tsx
+msgid "Ski mode"
+msgstr "Горнолыжный режим"
 
 #. js-lingui-id: 7-RyoQ
 #: src/presentation/map/TerrainLightingTuningPanel.tsx

@@ -78,6 +78,7 @@ function describeGeolocateTransition(children: ReactNode): string {
 
 vi.mock('react-map-gl/maplibre', () => ({
   default: ({
+    attributionControl,
     boxZoom,
     children,
     dragRotate,
@@ -85,6 +86,7 @@ vi.mock('react-map-gl/maplibre', () => ({
     onContextMenu,
     onMoveStart,
   }: {
+    readonly attributionControl?: false | { readonly compact?: boolean };
     readonly boxZoom?: boolean;
     readonly children?: ReactNode;
     readonly dragRotate?: boolean;
@@ -99,6 +101,7 @@ vi.mock('react-map-gl/maplibre', () => ({
     readonly onMoveStart?: (event: { readonly originalEvent?: Event }) => void;
   }) => (
     <div
+      data-attribution-control={JSON.stringify(attributionControl)}
       data-box-zoom={String(boxZoom)}
       data-geolocate-transition={describeGeolocateTransition(children)}
       data-drag-rotate={String(dragRotate)}
@@ -124,6 +127,19 @@ vi.mock('react-map-gl/maplibre', () => ({
     >
       {children}
     </div>
+  ),
+  AttributionControl: ({
+    compact,
+    position,
+  }: {
+    readonly compact?: boolean;
+    readonly position?: string;
+  }) => (
+    <div
+      data-compact={String(compact)}
+      data-position={position}
+      data-testid="explicit-attribution"
+    />
   ),
   GeolocateControl: () => null,
   NavigationControl: () => null,
@@ -3166,6 +3182,88 @@ describe('MapWorkspace', () => {
     });
     expect(window.location.hash).toBe('#layers');
   });
+
+  it('toggles ski mode from the quick menu and the 9 key, but not while typing', async () => {
+    const user = userEvent.setup();
+    const services = createTestServices();
+    const mapLayers = services.mapLayers;
+    if (mapLayers === null) return;
+    const setLayerVisibility = vi
+      .spyOn(mapLayers, 'setLayerVisibility')
+      .mockImplementation((layerId, visible) => {
+        mapLayerStore.setState((state) => ({
+          visibility: { ...state.visibility, [layerId]: visible },
+        }));
+        return { status: 'success' };
+      });
+    const facade = new FakeMapFacade();
+    facade.setSnapshot({ lifecycle: 'ready' });
+    renderWithI18n(
+      <RuntimeServicesProvider services={services}>
+        <input aria-label="Notes" />
+        <MapWorkspace facade={facade} mapCanvas={<div>Ski map</div>} />
+      </RuntimeServicesProvider>,
+    );
+
+    await screen.findByText('Ski map');
+    await user.click(screen.getByRole('button', { name: 'Choose map layer preset' }));
+    const skiToggle = screen.getByRole('menuitemcheckbox', { name: /Ski mode/ });
+    expect(skiToggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(skiToggle);
+
+    expect(setLayerVisibility).toHaveBeenLastCalledWith('ski-runs', true);
+    expect(skiToggle).toHaveAttribute('aria-checked', 'true');
+    await user.keyboard('9');
+    expect(setLayerVisibility).toHaveBeenLastCalledWith('ski-runs', false);
+    expect(skiToggle).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(screen.getByRole('textbox', { name: 'Notes' }));
+    await user.keyboard('9');
+    expect(setLayerVisibility).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('9');
+  });
+
+  it.each([
+    ['a phone in ski mode', true, true, true],
+    ['a phone outside ski mode', true, false, false],
+    ['a desktop in ski mode', false, true, false],
+  ] as const)(
+    'adds the explicit piste attribution only on %s',
+    async (_, phone, skiMode, explicit) => {
+      if (phone) mockMatchingMediaQueries('(width < 900px)');
+      // Stored and shown alike, so a preference restore keeps the tested mode.
+      const services = createTestServices();
+      const preferences = await services.database.loadMapLayerPreferences();
+      await services.database.saveMapLayerPreferences({
+        ...preferences,
+        visibility: { ...preferences.visibility, 'ski-runs': skiMode },
+      });
+      act(() => {
+        mapLayerStore.setState((state) => ({
+          visibility: { ...state.visibility, 'ski-runs': skiMode },
+        }));
+      });
+      renderWithI18n(
+        <RuntimeServicesProvider services={services}>
+          <MapWorkspace facade={new FakeMapFacade()} />
+        </RuntimeServicesProvider>,
+      );
+
+      const nativeMap = await screen.findByTestId('native-map');
+      // MapLibre's own control stays compact on desktop and absent on phones.
+      expect(nativeMap).toHaveAttribute(
+        'data-attribution-control',
+        phone ? 'false' : '{"compact":true}',
+      );
+      if (explicit) {
+        expect(screen.getByTestId('explicit-attribution')).toMatchObject({
+          dataset: { compact: 'true', position: 'bottom-right' },
+        });
+      } else {
+        expect(screen.queryByTestId('explicit-attribution')).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it('opens the image comparison in Satellite, in the stored layout, from the map controls', async () => {
     const user = userEvent.setup();

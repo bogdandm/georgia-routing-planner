@@ -195,6 +195,7 @@ function keyGuide(): {
         },
         shortcutRow(msg`Show Sentinel-2 imagery`, 'show-sentinel-2'),
         shortcutRow(msg`Turn the OSM overlay on or off`, 'toggle-osm-overlay'),
+        shortcutRow(msg`Turn ski mode on or off`, 'toggle-ski-mode'),
         shortcutRow(msg`Turn the ruler on or off`, 'toggle-ruler'),
         shortcutRow(msg`Turn sun shadows on or off`, 'toggle-sun-shadows'),
         sunTimeRow(msg`Sun time one minute earlier or later`, 1, false),

@@ -22,6 +22,7 @@ import {
   type Map as MapLibreMap,
   type MapSourceDataEvent,
 } from 'maplibre-gl';
+import { useStore } from 'zustand';
 import {
   useCallback,
   useEffect,
@@ -142,6 +143,10 @@ export function SatelliteCompareMaps({
   // A compare link can open the grid before stored layer choices, rendering mode, and
   // imagery tuning are loaded; every pane reads them once when it mounts.
   const [preferencesRestored, setPreferencesRestored] = useState(false);
+  const skiModeEnabled = useStore(
+    mapLayerStore,
+    (state) => state.visibility['ski-runs'],
+  );
   useEffect(() => {
     if (mapLayers === null) return undefined;
     let active = true;
@@ -186,22 +191,23 @@ export function SatelliteCompareMaps({
     );
   }
   // One attribution at the grid's bottom-right also credits what only other panes use:
-  // Sentinel imagery on scene panes, static imagery on basemap panes, and the DEM behind
-  // plain panes' relief and isolines.
+  // Sentinel imagery on scene panes, static imagery on basemap panes, the DEM behind
+  // plain panes' relief and isolines, and pistes, which every pane draws in ski mode.
   const configuration = mapProviderConfiguration.value;
   const shownBasemaps = new Set(
     slots.filter((slot) => slot !== null).filter(isComparisonBasemap),
   );
   const gridAttributions = [
-    ...new Set(
-      slots.map((slot) =>
+    ...new Set([
+      ...slots.map((slot) =>
         slot === null
           ? configuration.terrain.attribution
           : isComparisonBasemap(slot)
             ? basemapAttribution(configuration, slot)
             : configuration.satellite.renderer.attribution,
       ),
-    ),
+      ...(skiModeEnabled ? [configuration.skiRuns.attribution] : []),
+    ]),
   ].sort();
 
   return (

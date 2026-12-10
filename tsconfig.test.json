@@ -29,6 +29,7 @@
     "tests",
     "tools/diagnostics/summarizeDiagnostics.ts",
     "tools/repository/artifactPolicy.ts",
+    "tools/ski/**/*.ts",
     "tools/localization/catalogValidator.ts",
     "tools/localization/translationAllowlist.ts"
   ]

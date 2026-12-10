@@ -21,6 +21,14 @@ Never request, retrieve, print, log, persist, or commit a service-role key, pers
 access token, database password, refresh token, or administrative credential. Browser
 and ordinary CI paths receive no privileged Supabase credential.
 
+The only automated exception is the scheduled ski-map publisher on the default branch.
+Its publication step may use the existing `SUPABASE_ACCESS_TOKEN` repository secret to
+resolve the named `ski-map-publisher` project API key inside its process. Neither value
+may be shared with operators or agents, printed, or persisted. The project secret key
+bypasses RLS and is not scoped to a bucket. Checks, Pages, and PRs remain unprivileged;
+the privileged step must not take paths, project refs, or scripts from PRs or dispatch
+inputs.
+
 ## Migrations and Postgres
 
 - Once a migration has been deployed or merged into the deployment branch, correct it
@@ -30,9 +38,12 @@ and ordinary CI paths receive no privileged Supabase credential.
   Dashboard state for a durable contract.
 - Enable RLS on every browser-reachable table. Tenant isolation must derive from
   `auth.uid()`; never accept a caller-supplied user ID as authorization.
-- Keep Storage buckets private. Storage policies must isolate the first object-path
-  segment by the authenticated user ID and validate the application-owned MIME type and
-  size limits.
+- Only `ski-map-data`, which holds public reference tiles and their release pointer, may
+  be public. It needs no `storage.objects` policies or grants for public URL reads;
+  browser roles must not be allowed to write to it. Keep all user-data buckets private
+  and their policies unchanged by this exception. Private Storage policies must isolate
+  the first object-path segment by authenticated user ID and validate the
+  application-owned MIME type and size limits.
 - Revoke default execution from `public`, `anon`, and `authenticated` before granting
   only the RPCs each role needs. Administrative functions remain unavailable to browser
   roles.

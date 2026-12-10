@@ -204,9 +204,10 @@ operating and with a `downhill` activity; this is not live slope or lift status.
 
 The `ski_lift_stations` vector layer contains points at z12–13. OpenSkiData embeds
 mapped station points (including mid-stations) in each lift's `stations` array. The
-builder uses the explicit `liftId` to take the type from the owning lift, not from a
-nearby lift line. It skips unlinked and zip-line stations, collapses coincident points
-with the same type, and does not infer stations from lift endpoints.
+builder assigns their type using the explicit `liftId`, not a nearby lift line. It adds
+a point at each lift-line endpoint that has no linked station within 50 m. It skips
+unlinked points and zip lines, and collapses coincident points with the same type. An
+inferred endpoint does not confirm a mapped boarding point.
 
 | Field       | Meaning                                                                                 |
 | ----------- | --------------------------------------------------------------------------------------- |

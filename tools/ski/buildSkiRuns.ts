@@ -19,9 +19,29 @@ const minimumRuns = 50_000;
 const maximumArchiveBytes = 45_000_000;
 const attribution =
   'OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who’s On First, © Mapterhorn';
+const radians = Math.PI / 180;
+const endpointMatchMeters = 50;
+const earthRadiusMeters = 6_371_008.8;
+const endpointHaversineLimit =
+  Math.sin(endpointMatchMeters / (2 * earthRadiusMeters)) ** 2;
+
+const liftPosition = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+  z.number().optional(),
+]);
+const liftLine = z.array(liftPosition).min(2);
+type LiftPosition = z.infer<typeof liftPosition>;
 
 const liftSchema = z.object({
   type: z.literal('Feature'),
+  geometry: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('LineString'), coordinates: liftLine }),
+    z.object({
+      type: z.literal('MultiLineString'),
+      coordinates: z.array(liftLine).min(1),
+    }),
+  ]),
   properties: z.object({
     type: z.literal('lift'),
     id: z.string().min(1),
@@ -37,11 +57,7 @@ const liftSchema = z.object({
         }),
         geometry: z.object({
           type: z.literal('Point'),
-          coordinates: z.tuple([
-            z.number().min(-180).max(180),
-            z.number().min(-90).max(90),
-            z.number().optional(),
-          ]),
+          coordinates: liftPosition,
         }),
       }),
     ),
@@ -101,29 +117,70 @@ export function readSkiRunFeatures(lines: AsyncIterable<string>) {
   return readOpenSkiDataFeatures(lines, toSkiRunFeature);
 }
 
+function nearEndpoint(
+  [lon, lat]: LiftPosition,
+  [endLon, endLat]: LiftPosition,
+): boolean {
+  const haversine =
+    Math.sin(((lat - endLat) * radians) / 2) ** 2 +
+    Math.cos(lat * radians) *
+      Math.cos(endLat * radians) *
+      Math.sin(((lon - endLon) * radians) / 2) ** 2;
+  return haversine <= endpointHaversineLimit;
+}
+
 export async function* readSkiLiftStations(lines: AsyncIterable<string>) {
   const seen = new Set<string>();
-  for await (const { properties: lift } of readOpenSkiDataFeatures(lines, (input) =>
-    liftSchema.parse(input),
+  function uniqueStation(
+    liftType: string,
+    [longitude, latitude]: LiftPosition,
+    name?: string,
+  ) {
+    const key = `${String(longitude)},${String(latitude)},${liftType}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const properties: { lift_type: string; name?: string } = { lift_type: liftType };
+    if (name) properties.name = name;
+    return {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [longitude, latitude] },
+      properties,
+    };
+  }
+
+  for await (const { properties: lift, geometry } of readOpenSkiDataFeatures(
+    lines,
+    (input) => liftSchema.parse(input),
   )) {
     if (lift.liftType === 'zip_line') continue;
-    for (const { properties: station, geometry } of lift.stations) {
+    for (const { properties: station, geometry: point } of lift.stations) {
       // Use OpenSkiData's explicit owner, not a nearby (potentially different) lift.
       if (station.liftId !== lift.id) continue;
-      const [longitude, latitude] = geometry.coordinates;
-      const key = `${String(longitude)},${String(latitude)},${lift.liftType}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const name = station.name?.trim();
-      const properties: { lift_type: string; name?: string } = {
-        lift_type: lift.liftType,
-      };
-      if (name) properties.name = name;
-      yield {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [longitude, latitude] },
-        properties,
-      };
+      const feature = uniqueStation(
+        lift.liftType,
+        point.coordinates,
+        station.name?.trim(),
+      );
+      if (feature) yield feature;
+    }
+
+    const parts =
+      geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+    for (const line of parts) {
+      for (const endpoint of [line[0], line.at(-1)]) {
+        if (
+          !endpoint ||
+          lift.stations.some(
+            (station) =>
+              station.properties.liftId === lift.id &&
+              nearEndpoint(station.geometry.coordinates, endpoint),
+          )
+        ) {
+          continue;
+        }
+        const feature = uniqueStation(lift.liftType, endpoint);
+        if (feature) yield feature;
+      }
     }
   }
 }

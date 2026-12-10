@@ -31,15 +31,11 @@ function readRange(header: string, length: number): ByteRange | null {
     : null;
 }
 
-/** Mount below a dev-only URL prefix. A new server instance publishes a fresh release URL. */
-export async function serveLocalSkiMap(
-  archivePath: string,
-): Promise<Connect.NextHandleFunction> {
+async function inspectArchive(archivePath: string): Promise<BigIntStats> {
   const archive = await open(archivePath, 'r');
-  let metadata: BigIntStats;
+  const header = Buffer.alloc(8);
   try {
-    metadata = await archive.stat({ bigint: true });
-    const header = Buffer.alloc(8);
+    const metadata = await archive.stat({ bigint: true });
     if (
       !metadata.isFile() ||
       metadata.size < 127n ||
@@ -47,16 +43,21 @@ export async function serveLocalSkiMap(
       header.toString('latin1', 0, 7) !== 'PMTiles' ||
       header[7] !== 3
     ) {
-      throw new Error('SKI_MAP_ARCHIVE must point to a PMTiles v3 archive');
+      throw new Error('Local ski cache must contain a PMTiles v3 archive');
     }
+    return metadata;
   } finally {
     await archive.close();
   }
+}
+
+/** Mount below a dev-only URL prefix. Check the local cache only when tiles are requested. */
+export function serveLocalSkiMap(archivePath: string): Connect.NextHandleFunction {
+  let archive: Promise<BigIntStats | null> | undefined;
   const id = BigInt(`0x${randomBytes(16).toString('hex')}`);
   const release = `${new Date().toISOString().slice(0, 10)}.${String(id)}`;
   const manifest = JSON.stringify({ latest: release });
   const archiveUrl = `/runs/${release}.pmtiles`;
-  const size = Number(metadata.size);
 
   async function respond(
     request: IncomingMessage,
@@ -80,6 +81,26 @@ export async function serveLocalSkiMap(
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
+    archive ??= inspectArchive(archivePath).catch((error: unknown) => {
+      archive = undefined;
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ) {
+        return null;
+      }
+      throw error;
+    });
+    const metadata = await archive;
+    if (metadata === null) {
+      response
+        .writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+        .end(head ? undefined : 'Local ski archive has not been built.');
+      return;
+    }
+
     if (path === '/latest.json') {
       response
         .writeHead(200, {
@@ -90,6 +111,7 @@ export async function serveLocalSkiMap(
       return;
     }
 
+    const size = Number(metadata.size);
     const requestedRange = request.headers.range;
     const header =
       !head && /^bytes=/i.test(requestedRange ?? '') ? requestedRange : undefined;

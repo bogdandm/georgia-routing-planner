@@ -217,11 +217,18 @@ only after a successful build no larger than 45,000,000 bytes. It does not downl
 hotlink OpenSkiMap's own map tiles. Verification decodes maximum-zoom samples around
 Gudauri, Whistler, and Niseko before any release can go live.
 
-For offline tile development, point Vite at a verified local archive:
+When running `pnpm dev`, Vite automatically serves
+`~/.cache/trail-planner/ski/world-ski.pmtiles` if it exists. No configuration or
+environment variable is required. If it has not been built, the tile endpoints return
+404 without affecting the app or starting a download. For a local build from a
+previously downloaded dump:
 
 ```bash
-SKI_MAP_ARCHIVE="$HOME/.cache/trail-planner/ski/world-ski.pmtiles" pnpm dev
+pnpm ski:build "$HOME/.cache/trail-planner/ski/world-ski.pmtiles" \
+  --input "$HOME/.cache/trail-planner/ski/world-runs.geojson.gz"
 ```
+
+The next tile request can discover the first build without a Vite restart.
 
 Use the relative manifest URL `__ski-map/latest.json` under the dev server's base path
 and the archive template `__ski-map/runs/{release}.pmtiles`. They use the same origin

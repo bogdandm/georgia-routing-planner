@@ -217,6 +217,20 @@ only after a successful build no larger than 45,000,000 bytes. It does not downl
 hotlink OpenSkiMap's own map tiles. Verification decodes maximum-zoom samples around
 Gudauri, Whistler, and Niseko before any release can go live.
 
+For offline tile development, point Vite at a verified local archive:
+
+```bash
+SKI_MAP_ARCHIVE="$HOME/.cache/trail-planner/ski/world-ski.pmtiles" pnpm dev
+```
+
+Use the relative manifest URL `__ski-map/latest.json` under the dev server's base path
+and the archive template `__ski-map/runs/{release}.pmtiles`. They use the same origin
+and port as Vite, with no Supabase credentials or downloads. For example, with the
+default base path and port, read `http://localhost:5173/__ski-map/latest.json` and
+request `Range: bytes=0-126` from the archive listed in it. Restart Vite after replacing
+the archive. The endpoints exist only in the opt-in dev server, not in preview or app
+builds. This exposes the tile data, not a ski-mode UI.
+
 The ski map workflow runs on Mondays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the
 [public release manifest](https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json)

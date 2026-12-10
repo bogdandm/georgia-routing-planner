@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+
 import { describe, expect, it } from 'vitest';
 
 import { readSkiRunFeatures } from '../../../tools/ski/buildSkiRuns';
@@ -195,11 +197,8 @@ const record = JSON.stringify(feature);
 const close = ']}';
 
 async function collect(lines: string[]) {
-  async function* input() {
-    yield* lines;
-  }
   const features = [];
-  for await (const run of readSkiRunFeatures(input())) features.push(run);
+  for await (const run of readSkiRunFeatures(Readable.from(lines))) features.push(run);
   return features;
 }
 

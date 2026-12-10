@@ -47,10 +47,11 @@ function mockFetch(overrides: Partial<Record<string, () => Response>> = {}) {
     [bucketUrl]: () => Response.json([]),
     ...overrides,
   };
-  const fetch = vi.fn(async (url: string, _init: RequestInit) => {
+  const fetch = vi.fn((url: string, _init: RequestInit) => {
     const reply = responses[url];
-    if (!reply) throw new Error('Unexpected request');
-    return reply();
+    return reply
+      ? Promise.resolve(reply())
+      : Promise.reject(new Error('Unexpected request'));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;

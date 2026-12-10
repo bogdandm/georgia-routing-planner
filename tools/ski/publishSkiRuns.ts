@@ -18,6 +18,10 @@ const revealedKey = z.object({
 });
 const objectList = z.array(z.object({ name: z.string() }));
 
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
+}
+
 async function request(
   operation: string,
   url: string,
@@ -37,8 +41,8 @@ async function request(
   if (
     expectedStatus === undefined ? !response.ok : response.status !== expectedStatus
   ) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error(`${operation} failed (HTTP ${response.status})`);
+    await discardBody(response);
+    throw new Error(`${operation} failed (HTTP ${String(response.status)})`);
   }
   return response;
 }
@@ -51,7 +55,9 @@ async function readJson<T>(
   try {
     return schema.parse(await response.json());
   } catch {
-    throw new Error(`${operation} returned invalid data (HTTP ${response.status})`);
+    throw new Error(
+      `${operation} returned invalid data (HTTP ${String(response.status)})`,
+    );
   }
 }
 
@@ -130,7 +136,7 @@ async function cleanOldArchives(
         }),
       },
     );
-    await response.body?.cancel().catch(() => {});
+    await discardBody(response);
   }
 }
 
@@ -148,7 +154,7 @@ export async function publishSkiRuns(
     throw new Error('Expected release in YYYY-MM-DD.<digits> format');
   if (archive.size < pmtilesHeaderBytes || archive.size > maximumArchiveBytes) {
     throw new Error(
-      `Invalid PMTiles archive size (expected ${pmtilesHeaderBytes}–${maximumArchiveBytes} bytes)`,
+      `Invalid PMTiles archive size (expected ${String(pmtilesHeaderBytes)}–${String(maximumArchiveBytes)} bytes)`,
     );
   }
 
@@ -169,23 +175,26 @@ export async function publishSkiRuns(
       body: archive,
     },
   );
-  await upload.body?.cancel().catch(() => {});
+  await discardBody(upload);
 
   const range = await request(
     'Verify public ski archive range',
     `${objectsUrl}/public/${path}`,
     {
-      headers: { Range: `bytes=0-${pmtilesHeaderBytes - 1}`, Origin: browserOrigin },
+      headers: {
+        Range: `bytes=0-${String(pmtilesHeaderBytes - 1)}`,
+        Origin: browserOrigin,
+      },
     },
     206,
   );
   const allowOrigin = range.headers.get('Access-Control-Allow-Origin');
   if (
     range.headers.get('Content-Range') !==
-      `bytes 0-${pmtilesHeaderBytes - 1}/${archive.size}` ||
+      `bytes 0-${String(pmtilesHeaderBytes - 1)}/${String(archive.size)}` ||
     (allowOrigin !== browserOrigin && allowOrigin !== '*')
   ) {
-    await range.body?.cancel().catch(() => {});
+    await discardBody(range);
     throw new Error(
       'Public ski archive returned invalid Content-Range or CORS (HTTP 206)',
     );
@@ -218,13 +227,14 @@ export async function publishSkiRuns(
       body: JSON.stringify({ latest: release }),
     },
   );
-  await manifest.body?.cancel().catch(() => {});
+  await discardBody(manifest);
   try {
     await cleanOldArchives(objectsUrl, key, name);
   } catch (error) {
     const details = error instanceof Error ? `: ${error.message}` : '';
     throw new Error(
       `Ski release ${release} is live, but archive cleanup failed${details}`,
+      { cause: error },
     );
   }
 }

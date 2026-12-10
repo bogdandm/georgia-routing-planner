@@ -26,7 +26,7 @@ async function verifyArchive(path: string): Promise<void> {
     const { size } = stats;
     if (!stats.isFile() || size < headerSizeBytes || size > maxArchiveBytes) {
       throw new Error(
-        `Expected a regular PMTiles file within the size limit; got ${size} bytes`,
+        `Expected a regular PMTiles file within the size limit; got ${String(size)} bytes`,
       );
     }
 
@@ -43,7 +43,7 @@ async function verifyArchive(path: string): Promise<void> {
           offset + length > size
         ) {
           throw new Error(
-            `PMTiles range is outside the archive: ${offset} + ${length}`,
+            `PMTiles range is outside the archive: ${String(offset)} + ${String(length)}`,
           );
         }
         const bytes = new Uint8Array(length);
@@ -97,7 +97,7 @@ async function verifyArchive(path: string): Promise<void> {
           for (let i = 0; i < layer.length; i++) {
             const { properties, type } = layer.feature(i);
             const { color, label, directed } = properties;
-            const context = `${name} tile ${zoom}/${x}/${y}, feature ${i}`;
+            const context = `${name} tile ${String(zoom)}/${String(x)}/${String(y)}, feature ${String(i)}`;
             for (const key of Object.keys(properties)) {
               if (key !== 'color' && key !== 'label' && key !== 'directed') {
                 throw new Error(`${context}: unexpected property ${key}`);
@@ -126,8 +126,8 @@ async function verifyArchive(path: string): Promise<void> {
         }
       }
       if (features === 0)
-        throw new Error(`${name}: no ski_runs features at zoom ${zoom}`);
-      counts.push(`${name}: ${features}`);
+        throw new Error(`${name}: no ski_runs features at zoom ${String(zoom)}`);
+      counts.push(`${name}: ${String(features)}`);
     }
 
     if (colored === 0 || directional === 0) {
@@ -136,7 +136,7 @@ async function verifyArchive(path: string): Promise<void> {
       );
     }
     console.log(
-      `Verified ${size} bytes at z${zoom}: ${counts.join(', ')}; ${colored} colored, ${directional} directed`,
+      `Verified ${String(size)} bytes at z${String(zoom)}: ${counts.join(', ')}; ${String(colored)} colored, ${String(directional)} directed`,
     );
   } finally {
     await file.close();

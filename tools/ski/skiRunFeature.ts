@@ -30,19 +30,19 @@ const ring = z
   .refine((points) => {
     const start = points[0];
     const end = points.at(-1);
-    return start && end && start[0] === end[0] && start[1] === end[1];
+    return end !== undefined && start?.[0] === end[0] && start[1] === end[1];
   }, 'Polygon rings must close');
 const polygon = z.array(ring).min(1);
 
 type SkiColor = 'green' | 'blue' | 'red' | 'black' | 'orange' | 'grey';
 type Position = [longitude: number, latitude: number];
-type SkiRunFeature = {
+export interface SkiRunFeature {
   type: 'Feature';
   geometry:
     | { type: 'LineString'; coordinates: Position[] }
     | { type: 'Polygon'; coordinates: Position[][] };
   properties: { color: SkiColor; label?: string; directed?: true };
-};
+}
 
 function skiColor(
   convention: string | null | undefined,
@@ -85,7 +85,8 @@ export function toSkiRunFeature(input: unknown): SkiRunFeature | null {
 
   const ref = properties.ref?.trim();
   const name = properties.name?.trim();
-  const label = ref && name && ref !== name ? `${ref} · ${name}` : ref || name;
+  let label = name;
+  if (ref) label = name && ref !== name ? `${ref} · ${name}` : ref;
   const output: SkiRunFeature['properties'] = {
     color: skiColor(properties.difficultyConvention, properties.difficulty),
   };

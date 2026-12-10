@@ -47,13 +47,15 @@ export async function* readSkiRunFeatures(lines: AsyncIterable<string>) {
       try {
         feature = toSkiRunFeature(JSON.parse(line));
       } catch (cause) {
-        throw new Error(`Invalid OpenSkiData feature at line ${lineNumber}`, { cause });
+        throw new Error(`Invalid OpenSkiData feature at line ${String(lineNumber)}`, {
+          cause,
+        });
       }
       expected = 'separator or end';
       if (feature) yield feature;
     } else {
       throw new Error(
-        `Invalid OpenSkiData framing at line ${lineNumber}: expected ${expected}`,
+        `Invalid OpenSkiData framing at line ${String(lineNumber)}: expected ${expected}`,
       );
     }
   }
@@ -64,7 +66,7 @@ export async function* readSkiRunFeatures(lines: AsyncIterable<string>) {
 async function openRuns(input: string | undefined): Promise<Readable> {
   if (input) {
     const file = createReadStream(input);
-    return input.endsWith('.gz') ? file.compose(createGunzip()) : file;
+    return input.endsWith('.gz') ? file.compose<Readable>(createGunzip()) : file;
   }
 
   const response = await fetch(runsUrl, {
@@ -73,7 +75,7 @@ async function openRuns(input: string | undefined): Promise<Readable> {
   });
   if (response.status !== 200 || !response.body) {
     await response.body?.cancel();
-    throw new Error(`OpenSkiData download failed (HTTP ${response.status})`);
+    throw new Error(`OpenSkiData download failed (HTTP ${String(response.status)})`);
   }
   return Readable.fromWeb(response.body as ReadableStream<Uint8Array>);
 }
@@ -120,7 +122,7 @@ async function main(): Promise<void> {
     );
     if (retained < minimumRuns) {
       throw new Error(
-        `Expected at least ${minimumRuns} worldwide downhill runs; retained ${retained}`,
+        `Expected at least ${String(minimumRuns)} worldwide downhill runs; retained ${String(retained)}`,
       );
     }
 
@@ -142,11 +144,13 @@ async function main(): Promise<void> {
     const { size } = await stat(archive);
     if (size > maximumArchiveBytes) {
       throw new Error(
-        `Archive is ${size} bytes; limit is ${maximumArchiveBytes} bytes`,
+        `Archive is ${String(size)} bytes; limit is ${String(maximumArchiveBytes)} bytes`,
       );
     }
     await rename(archive, destination);
-    console.log(`Built ${destination}: ${retained} downhill runs, ${size} bytes`);
+    console.log(
+      `Built ${destination}: ${String(retained)} downhill runs, ${String(size)} bytes`,
+    );
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

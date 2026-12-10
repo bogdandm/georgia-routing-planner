@@ -5,6 +5,7 @@ import {
   Checkbox,
   Divider,
   FormControlLabel,
+  Link,
   Skeleton,
   Slider,
   Stack,
@@ -48,6 +49,7 @@ import {
   summarizeTrackWeatherCheckpoint,
   trackCheckpointTimes,
   deepestTrackSnowDepth,
+  trackLocationSnowpack,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherWeekday,
@@ -97,6 +99,7 @@ import {
   DailyPeriodRow,
   WeatherForecastCard,
 } from '@/presentation/weather/WeatherPanel';
+import { SnowModelDialog } from '@/presentation/weather/SnowModelDialog';
 import { hasVisibleWeatherSnowDepth } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
@@ -443,6 +446,54 @@ export function TrackWeatherSection({
       timeline.checkpoints.some((checkpoint) =>
         hasVisibleWeatherSnowDepth(checkpointSnowDepth(checkpoint)),
       ));
+  // The heading of the snow chart opens the snow model at the highest point, run on the
+  // same IFS season weather as the cards; its forecast supplies the current hour.
+  const highest = elevationLocations.highest;
+  const highestState = forecasts.get(locationKey(highest));
+  const highestSnowpack = useMemo(
+    () =>
+      ifsForcing?.status === 'ready' && highestState?.status === 'ready'
+        ? trackLocationSnowpack(
+            highest,
+            snowForcing.locations,
+            ifsForcing.series,
+            highestState.forecast.elevationMeters,
+            highestState.forecast.current.time,
+          )
+        : null,
+    [highest, highestState, ifsForcing, snowForcing.locations],
+  );
+  const [highestReportOpen, setHighestReportOpen] = useState(false);
+  const highestReportLink =
+    highestSnowpack === null || highestState?.status !== 'ready' ? null : (
+      <>
+        <Link
+          component="button"
+          variant="body2"
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- MUI prop token.
+          underline="hover"
+          onClick={() => {
+            setHighestReportOpen(true);
+          }}
+        >
+          {t`Highest point report`}
+        </Link>
+        <SnowModelDialog
+          open={highestReportOpen}
+          onClose={() => {
+            setHighestReportOpen(false);
+          }}
+          snowpack={highestSnowpack}
+          elevationMeters={highestState.forecast.elevationMeters}
+          coordinate={{
+            longitude: highest.coordinate[0],
+            latitude: highest.coordinate[1],
+          }}
+          placeName={t`Highest point of the track`}
+          currentTime={highestState.forecast.current.time}
+        />
+      </>
+    );
 
   /** Loads the full forecast for this track location in the Weather tab. */
   const openInWeather = (location: TrackWeatherLocation, placeLabel: string) => {
@@ -1006,6 +1057,7 @@ export function TrackWeatherSection({
               date={selectedDate}
               startHour={forecastStartHour}
               snowExpected={cardsShowSnow}
+              reportLink={highestReportLink}
             />
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">

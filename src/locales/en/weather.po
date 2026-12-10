@@ -475,6 +475,11 @@ msgstr "Loading hourly forecast"
 msgid "Loading seven-day forecast"
 msgstr "Loading seven-day forecast"
 
+#. js-lingui-id: un79-G
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Loading weather…"
+msgstr "Loading weather…"
+
 #. js-lingui-id: SaTtUH
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "Low-resolution data. Use <0>Windy</0> for a precise forecast."
@@ -760,6 +765,16 @@ msgstr "Water in the snow"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Weather"
 msgstr "Weather"
+
+#. js-lingui-id: DbTOFk
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Weather · next 3 h"
+msgstr "Weather · next 3 h"
+
+#. js-lingui-id: sK0m3e
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Weather could not be loaded."
+msgstr "Weather could not be loaded."
 
 #. js-lingui-id: oUZ9_u
 #: src/presentation/weather/WeatherPanel.tsx

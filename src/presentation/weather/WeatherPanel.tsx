@@ -48,7 +48,7 @@ import {
   setWeatherMapForecastMarker,
 } from '@/presentation/map/mapInteractionStore';
 import { mapLayerStore } from '@/presentation/map/mapLayerStore';
-import type { MapCoordinate } from '@/presentation/map/mapTypes';
+import type { MapCoordinate, PointElevationState } from '@/presentation/map/mapTypes';
 import { appColors } from '@/presentation/theme/appColors';
 import {
   WeatherPeriodIcon,
@@ -817,9 +817,11 @@ function PeriodGraphic({
 function CurrentSummary({
   dateLabels,
   forecast,
+  placeName,
 }: {
   readonly dateLabels: ForecastDateLabels;
   readonly forecast: PointWeatherForecast;
+  readonly placeName: string | null;
 }) {
   const { i18n, t } = useLingui();
   const label = t`Now · next 3 h`;
@@ -940,11 +942,239 @@ function CurrentSummary({
               }}
               snowpack={forecast.snowpack}
               elevationMeters={forecast.elevationMeters}
+              coordinate={forecast.selectedCoordinate}
+              placeName={placeName}
               currentTime={forecast.current.time}
             />
           </>
         )}
       </Stack>
+    </Box>
+  );
+}
+
+type MapPointWeatherState =
+  | {
+      readonly key: string;
+      readonly status: 'ready';
+      readonly forecast: PointWeatherForecast;
+    }
+  | { readonly key: string; readonly status: 'error' };
+
+/**
+ * The next three hours at a map point for its popup: condition, temperature, wind,
+ * precipitation, and the modelled snow depth, which opens the snow model. The forecast
+ * waits for the popup's terrain elevation so the model runs at the height it shows.
+ */
+export function MapPointWeather({
+  coordinate,
+  elevation,
+  placeName,
+}: {
+  readonly coordinate: MapCoordinate;
+  readonly elevation: PointElevationState;
+  readonly placeName: string | null;
+}) {
+  const { i18n, t } = useLingui();
+  const { pointWeatherForecast } = useRuntimeServices();
+  const [state, setState] = useState<MapPointWeatherState | null>(null);
+  const [retryRevision, setRetryRevision] = useState(0);
+  const [snowModelOpen, setSnowModelOpen] = useState(false);
+  const { latitude, longitude } = coordinate;
+  const elevationMeters =
+    elevation.status === 'available' ? elevation.meters : undefined;
+  // Null while the elevation loads; a new point or elevation starts a new request.
+  const requestKey =
+    elevation.status === 'loading'
+      ? null
+      : [latitude, longitude, elevationMeters ?? '', retryRevision].join(',');
+  useEffect(() => {
+    if (requestKey === null) return undefined;
+    const controller = new AbortController();
+    const point = { latitude, longitude };
+    pointWeatherForecast
+      .execute(
+        elevationMeters === undefined
+          ? { coordinate: point, model: DEFAULT_WEATHER_MODEL, snowpack: true }
+          : {
+              coordinate: point,
+              model: DEFAULT_WEATHER_MODEL,
+              elevationMeters,
+              snowpack: true,
+            },
+        controller.signal,
+      )
+      .then(
+        (forecast) => {
+          if (!controller.signal.aborted) {
+            setState({ key: requestKey, status: 'ready', forecast });
+          }
+        },
+        () => {
+          if (!controller.signal.aborted)
+            setState({ key: requestKey, status: 'error' });
+        },
+      );
+    return () => {
+      controller.abort();
+    };
+  }, [elevationMeters, latitude, longitude, pointWeatherForecast, requestKey]);
+  const current = state?.key === requestKey ? state : null;
+  useWeatherRetryOnResume(current?.status === 'error', () => {
+    setRetryRevision((revision) => revision + 1);
+  });
+
+  const label = t`Now · next 3 h`;
+  // Two lines beside the condition icon keep the popup and the phone sheet short.
+  /* eslint-disable lingui/no-unlocalized-strings -- CSS values. */
+  const layoutSx = {
+    display: 'grid',
+    gridTemplateColumns: '40px minmax(0, 1fr)',
+    columnGap: 1,
+    rowGap: 0.25,
+    alignItems: 'center',
+    minHeight: 44,
+  } as const;
+  /* eslint-enable lingui/no-unlocalized-strings */
+  let content: ReactNode;
+  if (current === null) {
+    content = (
+      <Box aria-busy aria-label={t`Loading weather…`} sx={layoutSx}>
+        <Skeleton
+          variant="circular"
+          width={36}
+          height={36}
+          sx={{ gridRow: 'span 2', justifySelf: 'center' }}
+        />
+        <Skeleton variant="text" width="60%" />
+        <Skeleton variant="text" width="80%" />
+      </Box>
+    );
+  } else if (current.status === 'error') {
+    content = (
+      <Typography variant="body2">
+        <Trans>Weather could not be loaded.</Trans>
+      </Typography>
+    );
+  } else {
+    const { forecast } = current;
+    const period = forecast.currentThreeHours;
+    const values = periodDisplayValues(period, label, i18n);
+    const snowpack = forecast.snowpack;
+    const snowDepthLabel = values.snowDepthLabel;
+    content = (
+      <Box sx={layoutSx}>
+        <Box sx={{ gridRow: 'span 2', display: 'grid', placeItems: 'center' }}>
+          <PeriodGraphic
+            isDay={forecast.current.isDay}
+            label={label}
+            period={period}
+            size={40}
+          />
+        </Box>
+        <Stack
+          direction="row"
+          sx={{
+            flexWrap: 'wrap',
+            alignItems: 'baseline',
+            columnGap: 0.75,
+            minWidth: 0,
+          }}
+        >
+          <Typography
+            variant="body2"
+            aria-label={values.temperatureLabel}
+            sx={{
+              fontWeight: 700,
+              fontSize: '1rem',
+              lineHeight: 1.25,
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {values.temperature}
+          </Typography>
+          <Typography variant="body2" sx={{ minWidth: 0, lineHeight: 1.25 }}>
+            {values.condition}
+          </Typography>
+        </Stack>
+        <Stack
+          direction="row"
+          sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25 }}
+        >
+          <CompactMetricValue
+            kind="wind"
+            label={t`Wind`}
+            value={values.wind}
+            ariaLabel={values.windLabel}
+          />
+          <CompactMetricValue
+            kind="precipitation"
+            label={t`Precipitation`}
+            value={values.precipitation}
+            ariaLabel={values.precipitationLabel}
+          />
+          {values.snowDepth === null || snowpack === null ? null : (
+            <>
+              <ButtonBase
+                aria-label={t`${snowDepthLabel}. Show the snow model`}
+                onClick={() => {
+                  setSnowModelOpen(true);
+                }}
+                sx={{
+                  // The row height is the 16 px icon; the padding widens the hit area.
+                  mx: -0.5,
+                  px: 0.5,
+                  py: 0.25,
+                  my: -0.25,
+                  borderRadius: 0.5,
+                  '&:hover': { bgcolor: 'action.hover' },
+                  '&.Mui-focusVisible': {
+                    boxShadow: (theme) =>
+                      `inset 0 0 0 2px ${theme.palette.primary.main}`,
+                  },
+                  '& .MuiTypography-root': {
+                    color: 'text.primary',
+                    fontWeight: 500,
+                    textDecoration: 'underline dotted',
+                    textUnderlineOffset: 2,
+                  },
+                }}
+              >
+                <CompactMetricValue
+                  kind="snowDepth"
+                  label={t`Snow depth`}
+                  value={values.snowDepth}
+                  ariaLabel={values.snowDepthLabel}
+                />
+              </ButtonBase>
+              <SnowModelDialog
+                open={snowModelOpen}
+                onClose={() => {
+                  setSnowModelOpen(false);
+                }}
+                snowpack={snowpack}
+                elevationMeters={forecast.elevationMeters}
+                coordinate={coordinate}
+                placeName={placeName}
+                currentTime={forecast.current.time}
+              />
+            </>
+          )}
+        </Stack>
+      </Box>
+    );
+  }
+  return (
+    <Box role="group" aria-label={t`Weather forecast`} sx={{ minWidth: 0 }}>
+      <Typography
+        variant="caption"
+        component="div"
+        sx={{ color: 'text.secondary', mb: 0.25 }}
+      >
+        <Trans>Weather · next 3 h</Trans>
+      </Typography>
+      {content}
     </Box>
   );
 }
@@ -1319,9 +1549,11 @@ export function DailyPeriodRow({
 function ForecastSummary({
   dateLabels,
   forecast,
+  placeName,
 }: {
   readonly dateLabels: ForecastDateLabels;
   readonly forecast: PointWeatherForecast;
+  readonly placeName: string | null;
 }) {
   const { t } = useLingui();
   const firstDay = forecast.days[0];
@@ -1344,7 +1576,11 @@ function ForecastSummary({
         },
       }}
     >
-      <CurrentSummary dateLabels={dateLabels} forecast={forecast} />
+      <CurrentSummary
+        dateLabels={dateLabels}
+        forecast={forecast}
+        placeName={placeName}
+      />
       <Stack
         sx={{
           minWidth: 0,
@@ -1772,7 +2008,11 @@ export function WeatherPanel({
             </Paper>
           ) : (
             <Stack spacing={2}>
-              <ForecastSummary dateLabels={dateLabels} forecast={state.forecast} />
+              <ForecastSummary
+                dateLabels={dateLabels}
+                forecast={state.forecast}
+                placeName={nearbyPlaceLabel}
+              />
               <HourlyForecastTable
                 forecast={state.forecast}
                 sidebarCollapsed={sidebarCollapsed}

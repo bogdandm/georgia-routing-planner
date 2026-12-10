@@ -1,6 +1,6 @@
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import { useLingui } from '@lingui/react/macro';
-import { Box, Paper, Skeleton, Typography } from '@mui/material';
+import { Box, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import {
   useEffect,
   useEffectEvent,
@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 
 import type { SnowForcingModel } from '@/application/ports/WeatherForecastGateway';
@@ -564,7 +565,7 @@ function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElem
         }}
       >
         <AcUnitOutlinedIcon aria-hidden sx={{ fontSize: 14 }} />
-        {t`Snow depth: loading season weather (${settled} of ${total} models)`}
+        {t`Loading season weather (${settled} of ${total} models)`}
       </Typography>
     </Paper>
   );
@@ -575,7 +576,8 @@ function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElem
  * charts the depth in the hour the hiker passes it on the chosen date, with the IFS
  * grid's own depth as a reference. While the models load, a skeleton keeps the chart's
  * room only when `snowExpected`; otherwise nothing renders until both settle. Without
- * snow on a model line it renders nothing; a failed model drops its line.
+ * snow on a model line it renders nothing; a failed model drops its line. The chart's
+ * heading carries `reportLink` on its right.
  */
 export function TrackSnowDepthForecast({
   forcing,
@@ -584,6 +586,7 @@ export function TrackSnowDepthForecast({
   date,
   startHour,
   snowExpected,
+  reportLink,
 }: {
   readonly forcing: TrackSnowForcing;
   readonly timingRoute: TrackTimingRoute;
@@ -593,6 +596,7 @@ export function TrackSnowDepthForecast({
   readonly startHour: number;
   /** Forecast cards already show snow, so the chart's room is kept while it loads. */
   readonly snowExpected: boolean;
+  readonly reportLink: ReactNode;
 }): ReactElement | null {
   const { t } = useLingui();
   const { mapLayers } = useRuntimeServices();
@@ -616,12 +620,31 @@ export function TrackSnowDepthForecast({
     return result;
   }, [forcing, locations]);
 
+  const titled = (body: ReactElement) => (
+    <Stack spacing={1}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          columnGap: 1,
+        }}
+      >
+        <Typography component="h4" variant="subtitle2">
+          {t`Snow depth`}
+        </Typography>
+        {reportLink}
+      </Box>
+      {body}
+    </Stack>
+  );
   if (forcing.locations.length === 0) return null;
   const settledModels = trackSnowForcingModels.filter(
     (model) => forcing.models[model] !== undefined,
   ).length;
   if (settledModels < trackSnowForcingModels.length) {
-    return snowExpected ? <SnowDepthSkeleton settled={settledModels} /> : null;
+    return snowExpected ? titled(<SnowDepthSkeleton settled={settledModels} />) : null;
   }
   const read = (model: SnowForcingModel, depth: 'modelledCm' | 'gridCm') => {
     const modelHistories = histories[model];
@@ -673,7 +696,7 @@ export function TrackSnowDepthForecast({
     return null;
   }
 
-  return (
+  return titled(
     <SnowDepthChart
       lines={lines}
       routeDistanceMeters={timingRoute.points.at(-1)?.distanceMeters ?? 0}
@@ -692,6 +715,6 @@ export function TrackSnowDepthForecast({
         ).coordinate;
         requestMapNavigation({ longitude, latitude, zoom: 13 });
       }}
-    />
+    />,
   );
 }

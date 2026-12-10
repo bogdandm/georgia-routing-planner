@@ -34,7 +34,9 @@ import type {
   MapCamera,
   MapCoordinate,
   MapPointInspection,
+  NearbyPoi,
 } from '@/presentation/map/mapTypes';
+import { MapPointWeather } from '@/presentation/weather/WeatherPanel';
 import {
   meteoblueForecastUrl,
   windyForecastUrl,
@@ -64,6 +66,23 @@ const coordinateFormatter = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 5,
   maximumFractionDigits: 5,
 });
+
+/**
+ * The touch sheet is the size container of its content; the mouse popup and context
+ * menu sit outside it and keep one column.
+ */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS container name.
+export const mapPointSheetContainer = 'map-point-sheet';
+// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS container query.
+const wideSheetQuery = `@container ${mapPointSheetContainer} (min-width: 480px)`;
+
+/** Names a point after a nearby feature only when it is close enough to label it. */
+// eslint-disable-next-line react-refresh/only-export-components -- Shared with MapWorkspace.
+export function nearbyPlaceLabel(poi: NearbyPoi | null): string | null {
+  return poi !== null && poi.name !== null && poi.distanceMeters <= 500
+    ? poi.name
+    : null;
+}
 
 function elevationText(
   inspection: OpenMapPointInspection,
@@ -250,9 +269,17 @@ export function MapPointActionList({
     },
   ];
   // Dense rows keep the tap popup short; 40 px still leaves a comfortable touch target.
-  const itemSx = touch ? { minHeight: 40 } : undefined;
-  const dividerSx = touch ? { mx: 2, '&&': { my: 0.25 } } : undefined;
-  const renderItem = ({ action, icon, label, href, shortcut }: MapPointActionEntry) => {
+  // A wide sheet puts the point actions in the first column and the links in the second;
+  // dense placement fills each column from the top, and the dividers give way to it.
+  const itemSx = (column: 1 | 2) =>
+    touch ? { minHeight: 40, [wideSheetQuery]: { gridColumn: column } } : undefined;
+  const dividerSx = touch
+    ? { mx: 2, '&&': { my: 0.25 }, [wideSheetQuery]: { display: 'none' } }
+    : undefined;
+  const renderItem = (
+    { action, icon, label, href, shortcut }: MapPointActionEntry,
+    column: 1 | 2,
+  ) => {
     const select = () => {
       onSelect(action);
     };
@@ -274,7 +301,7 @@ export function MapPointActionList({
       </>
     );
     return href === undefined ? (
-      <MenuItem key={action} sx={itemSx} onClick={select}>
+      <MenuItem key={action} sx={itemSx(column)} onClick={select}>
         {content}
       </MenuItem>
     ) : (
@@ -284,7 +311,7 @@ export function MapPointActionList({
         href={href(camera)}
         target="_blank"
         rel="noopener noreferrer"
-        sx={itemSx}
+        sx={itemSx(column)}
         onClick={(event) => {
           refreshHref(event);
           select();
@@ -302,25 +329,42 @@ export function MapPointActionList({
       aria-label={t`Map point actions`}
       autoFocus={!touch}
       dense
-      sx={touch ? { py: 0, mx: -2 } : undefined}
+      sx={
+        touch
+          ? {
+              py: 0,
+              mx: -2,
+              [wideSheetQuery]: {
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gridAutoFlow: 'row dense',
+              },
+            }
+          : undefined
+      }
     >
-      {pointActions.map(renderItem)}
+      {pointActions.map((entry) => renderItem(entry, 1))}
       {/* `&&` outranks MenuItem's `+ .MuiDivider-root` 8 px margin rule. */}
       <Divider sx={dividerSx} />
-      {externalMapActions.map(renderItem)}
+      {externalMapActions.map((entry) => renderItem(entry, 2))}
       <Divider sx={dividerSx} />
-      {weatherActions.map(renderItem)}
+      {weatherActions.map((entry) => renderItem(entry, 2))}
     </MenuList>
   );
 }
 
-/** Point-inspection details for the mouse popup or the touch bottom sheet. */
+/**
+ * Point-inspection details for the mouse popup or the touch bottom sheet. A sheet at
+ * least 480 px wide, as on a landscape phone or tablet, puts the weather beside the
+ * point details and the actions in two columns to keep the map visible.
+ */
 export function MapPointInspectorContent({
   inspection,
   actions,
   onClose,
 }: {
   readonly inspection: OpenMapPointInspection;
+  /** The sheet's action list; null in the mouse popup. */
   readonly actions: ReactNode;
   readonly onClose: () => void;
 }) {
@@ -354,74 +398,109 @@ export function MapPointInspectorContent({
     closeButton.current?.focus({ preventScroll: true });
   }, []);
 
-  // Vertical rhythm: 12 px between the header and detail groups. A divider has 12 px of
-  // visual space on both sides: the stack gap above it, and 2 px plus the 10 px row
-  // padding of a 40 px action row below it.
+  // Vertical rhythm: 12 px between detail groups. A divider has 12 px of visual space on
+  // both sides: the stack gap above it, and 2 px plus the 10 px row padding of a 40 px
+  // action row below it.
   return (
     // Flex gap keeps child margins intact; Stack's margin spacing would reset them.
-    <Stack spacing={1.5} useFlexGap sx={{ minWidth: 220 }}>
+    <Stack spacing={1.5} useFlexGap sx={{ position: 'relative', minWidth: 220 }}>
+      {/* No visible title: the weather opens the details, and the dialogs keep this name. */}
       <Box
-        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+        id="map-point-inspector-title"
+        component="span"
+        sx={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+          clip: 'rect(0 0 0 0)',
+          whiteSpace: 'nowrap',
+        }}
       >
-        <Typography
-          id="map-point-inspector-title"
-          variant="subtitle2"
-          component="strong"
-          sx={{ fontWeight: 700 }}
-        >
-          {t`Map point`}
-        </Typography>
-        <IconButton
-          ref={closeButton}
-          size="small"
-          aria-label={t`Close map point details`}
-          onClick={onClose}
-          // Negative block margin keeps the 30 px button from adding space under the title.
-          sx={{ mr: -0.5, my: -0.5 }}
-        >
-          <CloseOutlinedIcon fontSize="small" />
-        </IconButton>
+        {t`Map point`}
       </Box>
-      <LabelValue
-        label={t`Coordinates`}
-        value={`${coordinateFormatter.format(inspection.coordinate.latitude)}, ${coordinateFormatter.format(inspection.coordinate.longitude)}`}
-      />
-      <LabelValue
-        label={t`Terrain elevation`}
-        value={elevationText(inspection, measurementFormatter, i18n)}
-      />
-      <LabelValue
-        label={t`Nearby map feature`}
-        value={
-          <>
-            {nearbyFeatureText(inspection, measurementFormatter, i18n)}
-            {originalName === null || originalName === nearbyPoi?.name ? null : (
-              <Box component="span" sx={{ display: 'block' }}>
-                {originalName}
-              </Box>
-            )}
-          </>
-        }
-      />
-      {featureLinks.length === 0 ? null : (
-        <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          {featureLinks.map(({ label, href }) => (
-            <Link
-              key={label}
-              variant="body2"
-              // eslint-disable-next-line lingui/no-unlocalized-strings -- MUI prop token.
-              underline="hover"
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-            >
-              {label}
-              <OpenInNewOutlinedIcon sx={{ fontSize: 14 }} />
-            </Link>
-          ))}
+      <IconButton
+        ref={closeButton}
+        size="small"
+        aria-label={t`Close map point details`}
+        onClick={onClose}
+        // Out of the flow at the top-right corner, beside the short weather caption; its
+        // 22 px below the top clear the temperature line.
+        sx={{ position: 'absolute', top: -8, right: -6, zIndex: 1 }}
+      >
+        <CloseOutlinedIcon fontSize="small" />
+      </IconButton>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gap: 1.5,
+          [wideSheetQuery]: {
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            columnGap: 3,
+          },
+        }}
+      >
+        <MapPointWeather
+          coordinate={inspection.coordinate}
+          elevation={inspection.elevation}
+          placeName={nearbyPlaceLabel(nearbyPoi)}
+        />
+        <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
+          {/* Short values share one grid: labels in the first column, values after them. */}
+          <Typography
+            variant="body2"
+            component="dl"
+            sx={{
+              m: 0,
+              display: 'grid',
+              gridTemplateColumns: 'max-content minmax(0, 1fr)',
+              columnGap: 1,
+              '& dt': { color: 'text.secondary' },
+              '& dd': { m: 0, overflowWrap: 'anywhere' },
+            }}
+          >
+            <dt>{t`Coordinates`}:</dt>
+            <dd>
+              {`${coordinateFormatter.format(inspection.coordinate.latitude)}, ${coordinateFormatter.format(inspection.coordinate.longitude)}`}
+            </dd>
+            <dt>{t`Terrain elevation`}:</dt>
+            <dd>{elevationText(inspection, measurementFormatter, i18n)}</dd>
+          </Typography>
+          <LabelValue
+            label={t`Nearby map feature`}
+            value={
+              <>
+                {nearbyFeatureText(inspection, measurementFormatter, i18n)}
+                {originalName === null || originalName === nearbyPoi?.name ? null : (
+                  <Box component="span" sx={{ display: 'block' }}>
+                    {originalName}
+                  </Box>
+                )}
+              </>
+            }
+          />
+          {featureLinks.length === 0 ? null : (
+            <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              {featureLinks.map(({ label, href }) => (
+                <Link
+                  key={label}
+                  variant="body2"
+                  // eslint-disable-next-line lingui/no-unlocalized-strings -- MUI prop token.
+                  underline="hover"
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                >
+                  {label}
+                  <OpenInNewOutlinedIcon sx={{ fontSize: 14 }} />
+                </Link>
+              ))}
+            </Stack>
+          )}
         </Stack>
-      )}
+      </Box>
       {actions === null ? null : (
         <div>
           <Divider sx={{ mb: 0.25 }} />

@@ -242,7 +242,7 @@ function intervalDate(time: string): string {
  * the preceding hour's precipitation, so each date covers the hours ending after its
  * midnight through the next midnight, and its state is the one at that next midnight.
  */
-function modelSnowpack(
+export function modelPointSnowpack(
   series: SnowForcingSeries,
   elevationMeters: number,
   currentTime: string,
@@ -316,7 +316,7 @@ function toResult(
   const snow =
     snowForcing === null
       ? null
-      : modelSnowpack(snowForcing, pointElevationMeters, data.current.time);
+      : modelPointSnowpack(snowForcing, pointElevationMeters, data.current.time);
   const hourly = data.hourly.map((hour): PointWeatherHour => ({
     ...hour,
     snowDepthCm: snow?.depthCm.get(hour.time) ?? null,

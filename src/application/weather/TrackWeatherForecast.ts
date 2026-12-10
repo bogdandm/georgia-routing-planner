@@ -1,6 +1,8 @@
 import type { SnowForcingSeries } from '@/application/ports/WeatherForecastGateway';
 import {
+  modelPointSnowpack,
   summarizeWeatherPeriod,
+  type PointSnowpack,
   type PointWeatherForecast,
   type PointWeatherForecastPeriod,
   type PointWeatherHour,
@@ -871,6 +873,24 @@ export interface TrackSnowDepthHistory {
   readonly gridCm: readonly (number | null)[];
 }
 
+/** Index of the forcing location nearest `location` along the route. */
+function nearestForcingIndex(
+  location: TrackWeatherLocation,
+  forcingLocations: readonly TrackWeatherLocation[],
+): number {
+  let nearest = 0;
+  for (const [index, candidate] of forcingLocations.entries()) {
+    const best = forcingLocations[nearest]?.distanceMeters ?? 0;
+    if (
+      Math.abs(candidate.distanceMeters - location.distanceMeters) <
+      Math.abs(best - location.distanceMeters)
+    ) {
+      nearest = index;
+    }
+  }
+  return nearest;
+}
+
 /**
  * Runs the point snow model at each chart location on the season weather of the
  * forcing location nearest along the route; `forcing[index]` belongs to
@@ -885,16 +905,7 @@ export function simulateTrackSnowDepth(
     (series) => new Map(series.hours.map((hour, index) => [hour.time, index])),
   );
   return locations.map((location) => {
-    let nearest = 0;
-    for (const [index, candidate] of forcingLocations.entries()) {
-      const best = forcingLocations[nearest]?.distanceMeters ?? 0;
-      if (
-        Math.abs(candidate.distanceMeters - location.distanceMeters) <
-        Math.abs(best - location.distanceMeters)
-      ) {
-        nearest = index;
-      }
-    }
+    const nearest = nearestForcingIndex(location, forcingLocations);
     const series = forcing[nearest];
     const hourIndex = hourIndexes[nearest];
     if (series === undefined || hourIndex === undefined) {
@@ -910,6 +921,25 @@ export function simulateTrackSnowDepth(
       gridCm: series.hours.map((hour) => hour.snowDepthCm),
     };
   });
+}
+
+/**
+ * The point snow model's season at one route location, on the season weather of the
+ * forcing location nearest along the route, as the chart and cards model it there.
+ * `currentTime` is the local `YYYY-MM-DDTHH:mm` that splits history and forecast. Null
+ * without that forcing location's weather.
+ */
+export function trackLocationSnowpack(
+  location: TrackWeatherLocation,
+  forcingLocations: readonly TrackWeatherLocation[],
+  forcing: readonly SnowForcingSeries[],
+  elevationMeters: number,
+  currentTime: string,
+): PointSnowpack | null {
+  const series = forcing[nearestForcingIndex(location, forcingLocations)];
+  return series === undefined
+    ? null
+    : modelPointSnowpack(series, elevationMeters, currentTime).snowpack;
 }
 
 export interface TrackSnowDepthSample {

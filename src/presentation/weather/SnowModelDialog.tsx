@@ -5,6 +5,7 @@ import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import CompressOutlinedIcon from '@mui/icons-material/CompressOutlined';
 import EastIcon from '@mui/icons-material/East';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ThermostatOutlinedIcon from '@mui/icons-material/ThermostatOutlined';
 import WaterDropOutlinedIcon from '@mui/icons-material/WaterDropOutlined';
 import {
@@ -30,6 +31,7 @@ import type {
   PointSnowpackDay,
 } from '@/application/weather/GetPointWeatherForecast';
 import { pointSnowModelParameters } from '@/domain/weather/pointSnowModel';
+import type { MapCoordinate } from '@/presentation/map/mapTypes';
 import { appColors } from '@/presentation/theme/appColors';
 import {
   formatWeatherSnowDepthCentimetres,
@@ -60,6 +62,12 @@ const temperatureScale = [
 const coldestCelsius = Math.min(...temperatureScale.map(({ celsius }) => celsius));
 const warmestCelsius = Math.max(...temperatureScale.map(({ celsius }) => celsius));
 const dash = '4 3';
+// Decimal-degree coordinates keep the machine-readable form of the map point popup.
+// eslint-disable-next-line lingui/no-unlocalized-strings -- BCP 47 locale token.
+const coordinateFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 5,
+  maximumFractionDigits: 5,
+});
 
 function formatNumber(value: number, i18n: I18n, fractionDigits = 0): string {
   return new Intl.NumberFormat(i18n.locale, {
@@ -393,6 +401,9 @@ interface SnowModelDialogProps {
   readonly snowpack: PointSnowpack;
   /** The point's elevation, where the model runs. */
   readonly elevationMeters: number;
+  readonly coordinate: MapCoordinate;
+  /** A named place at or near the point; null shows the coordinates alone. */
+  readonly placeName: string | null;
   /** The forecast's current local `YYYY-MM-DDTHH:mm`, which splits history and forecast. */
   readonly currentTime: string;
 }
@@ -407,6 +418,8 @@ export function SnowModelDialog({
   onClose,
   snowpack,
   elevationMeters,
+  coordinate,
+  placeName,
   currentTime,
 }: SnowModelDialogProps): ReactElement {
   const { i18n, t } = useLingui();
@@ -559,7 +572,21 @@ export function SnowModelDialog({
       onClose={onClose}
       fullWidth
       maxWidth="sm"
+      // A phone keeps 8 px around the dialog instead of MUI's 32 px, for the chart's width.
+      slotProps={{
+        paper: {
+          sx: {
+            '@media (max-width: 599.95px)': {
+              m: 1,
+              width: 'calc(100% - 16px)',
+              maxHeight: 'calc(100% - 16px)',
+            },
+          },
+        },
+      }}
       aria-labelledby="snow-model-dialog-title"
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- DOM element ID.
+      aria-describedby="snow-model-dialog-location"
     >
       {/* Before the title: MUI drops the content's top padding only right after it. */}
       <IconButton
@@ -569,8 +596,32 @@ export function SnowModelDialog({
       >
         <CloseIcon />
       </IconButton>
-      <DialogTitle id="snow-model-dialog-title" sx={{ pr: 6 }}>
-        <Trans>Snow model at {pointElevation}</Trans>
+      {/* MUI gives an unlabelled title the dialog's label ID; the name excludes the place. */}
+      <DialogTitle id="snow-model-dialog-heading" sx={{ pr: 6 }}>
+        <span id="snow-model-dialog-title">
+          <Trans>Snow model at {pointElevation}</Trans>
+        </span>
+        <Stack
+          component="span"
+          direction="row"
+          spacing={0.5}
+          sx={{ alignItems: 'center', minWidth: 0, color: 'text.secondary' }}
+        >
+          <LocationOnOutlinedIcon aria-hidden="true" sx={{ fontSize: 18 }} />
+          <Typography
+            id="snow-model-dialog-location"
+            variant="body2"
+            component="span"
+            sx={{ minWidth: 0, color: 'inherit', fontVariantNumeric: 'tabular-nums' }}
+          >
+            {[
+              placeName,
+              `${coordinateFormatter.format(coordinate.latitude)}, ${coordinateFormatter.format(coordinate.longitude)}`,
+            ]
+              .filter((part) => part !== null)
+              .join(' · ')}
+          </Typography>
+        </Stack>
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2}>

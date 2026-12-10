@@ -31,6 +31,17 @@ export class MapLibrePointInspector implements PointInspectorPopup {
   #placementFrame: number | null = null;
   #placementWindow: Window | null = null;
   #popupEnabled = true;
+  /**
+   * Content that grows after opening, such as the weather replacing its skeleton,
+   * re-anchors the popup so it can flip below the point instead of leaving the map.
+   */
+  readonly #contentResize: ResizeObserver | null =
+    'ResizeObserver' in globalThis
+      ? new ResizeObserver(() => {
+          const map = this.#map;
+          if (map !== null && this.#popup.isOpen()) this.#schedulePlacementUpdate(map);
+        })
+      : null;
 
   public constructor() {
     /* eslint-disable lingui/no-unlocalized-strings -- DOM attribute names and ARIA tokens. */
@@ -60,6 +71,7 @@ export class MapLibrePointInspector implements PointInspectorPopup {
     }).setPopup(this.#popup);
     // eslint-disable-next-line lingui/no-unlocalized-strings -- DOM attribute name.
     this.#anchor.setAttribute('tabindex', '-1');
+    this.#contentResize?.observe(this.content);
   }
 
   #cancelPlacementUpdate(): void {
@@ -154,6 +166,7 @@ export class MapLibrePointInspector implements PointInspectorPopup {
   }
 
   public destroy(): void {
+    this.#contentResize?.disconnect();
     this.close();
     this.#map = null;
   }

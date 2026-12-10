@@ -369,6 +369,35 @@ describe('TrackWeatherSection', () => {
       );
     });
 
+    it('titles the chart and opens the snow model at the highest point', async () => {
+      services = createTestServices({ snowForcing: snowyForcing() });
+      const user = userEvent.setup();
+      renderSection(expandedPreferences);
+
+      const heading = await screen.findByRole('heading', { name: 'Snow depth' });
+      const chart = await screen.findByRole('slider', {
+        name: /^Snow depth along the route/u,
+      });
+      expect(
+        heading.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).not.toBe(0);
+      await user.click(
+        await screen.findByRole('button', { name: 'Highest point report' }),
+      );
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Snow model at 2,900 m',
+      });
+      expect(dialog).toHaveAccessibleDescription(
+        /^Highest point of the track · -?\d+\.\d{5}, -?\d+\.\d{5}$/u,
+      );
+      expect(
+        within(dialog).getByRole('group', {
+          name: /^The IFS cell at 2,000 m moved to this point at 2,900 m: /u,
+        }),
+      ).toBeVisible();
+    });
+
     it('reads the chart out by keyboard and moves the map with Enter', async () => {
       services = createTestServices({ snowForcing: snowyForcing() });
       const user = userEvent.setup();
@@ -450,7 +479,7 @@ describe('TrackWeatherSection', () => {
         renderSection(expandedPreferences);
 
         expect(
-          await screen.findByText('Snow depth: loading season weather (1 of 2 models)'),
+          await screen.findByText('Loading season weather (1 of 2 models)'),
         ).toHaveAttribute('role', 'status');
         expect(
           screen.queryByRole('slider', { name: /^Snow depth along the route/u }),
@@ -464,9 +493,7 @@ describe('TrackWeatherSection', () => {
 
         const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
         await within(highest).findByRole('article', { name: 'Day forecast' });
-        expect(
-          screen.queryByText(/^Snow depth: loading season weather/u),
-        ).not.toBeInTheDocument();
+        expect(screen.queryByText(/^Loading season weather/u)).not.toBeInTheDocument();
       });
     });
   });

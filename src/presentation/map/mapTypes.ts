@@ -87,7 +87,7 @@ export interface NearbyPoi {
   readonly distanceMeters: number;
 }
 
-type PointElevationState =
+export type PointElevationState =
   | { readonly status: 'loading' }
   | { readonly status: 'available'; readonly meters: number }
   | { readonly status: 'unavailable' }

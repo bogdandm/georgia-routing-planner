@@ -163,6 +163,8 @@ import {
 import {
   MapPointActionList,
   MapPointInspectorContent,
+  mapPointSheetContainer,
+  nearbyPlaceLabel,
   type MapPointAction,
 } from '@/presentation/map/MapPointInspectorContent';
 import { externalMapViewUrl } from '@/presentation/map/externalMapViewUrl';
@@ -1735,16 +1737,6 @@ export function MapWorkspace({
     });
   };
 
-  /** Names a nearby feature for a weather point only when it is close enough to label it. */
-  const nearbyPlaceLabel = (coordinate: MapCoordinate): string | undefined => {
-    const nearestPoi = facade.getNearestPoi(coordinate);
-    return nearestPoi !== null &&
-      nearestPoi.name !== null &&
-      nearestPoi.distanceMeters <= 500
-      ? nearestPoi.name
-      : undefined;
-  };
-
   const handleMapClick = (event: MapLayerMouseEvent) => {
     const coordinate = {
       longitude: event.lngLat.lng,
@@ -1760,7 +1752,7 @@ export function MapWorkspace({
     }
     if (event.originalEvent.button !== 0 || !weatherOwnsMapClicks) return;
     event.originalEvent.preventDefault();
-    const placeLabel = nearbyPlaceLabel(coordinate);
+    const placeLabel = nearbyPlaceLabel(facade.getNearestPoi(coordinate)) ?? undefined;
     if (weatherMap.enabled) {
       requestWeatherForecast(coordinate, placeLabel);
       openWorkspaceTab('weather');
@@ -1825,7 +1817,10 @@ export function MapWorkspace({
         openWorkspaceTab('satellite');
         return;
       case 'show-weather':
-        requestWeatherForecast(coordinate, nearbyPlaceLabel(coordinate));
+        requestWeatherForecast(
+          coordinate,
+          nearbyPlaceLabel(facade.getNearestPoi(coordinate)) ?? undefined,
+        );
         openWorkspaceTab('weather');
         return;
       case 'copy-weather-link': {
@@ -2629,14 +2624,18 @@ export function MapWorkspace({
           aria-labelledby="map-point-inspector-title"
           elevation={8}
           sx={{
+            // Wide sheets on landscape phones and tablets lay their content out in columns.
+            containerType: 'inline-size',
+            containerName: mapPointSheetContainer,
             position: 'absolute',
             left: 0,
             right: 0,
             bottom: 0,
             // Above the shell's mobile track summary (z-index 5) that shares the bottom edge.
             zIndex: 6,
-            // The sheet grows to its content; it scrolls only when taller than the map.
-            maxHeight: '100%',
+            // The sheet grows to its content, up to 60% of the map so the point stays in
+            // view above it on a phone; the actions below then scroll.
+            maxHeight: '60%',
             overflowY: 'auto',
             px: 2,
             pt: 1.5,

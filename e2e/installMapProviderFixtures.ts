@@ -12,6 +12,14 @@ const satelliteRendererOrigin = 'https://titiler.xyz';
 const sentinelCogFixtureOrigin = 'https://sentinel-cogs.example.test';
 const nominatimOrigin = 'https://nominatim.openstreetmap.org';
 const overpassOrigin = 'https://overpass-api.de';
+// The map point popup requests the point forecast, its model metadata, and its season
+// history.
+const openMeteoForecastOrigins = [
+  'https://api.open-meteo.com',
+  'https://historical-forecast-api.open-meteo.com',
+];
+const openMeteoForecastPath =
+  /^\/(?:v1\/forecast|data\/[a-z_\d]+\/static\/meta\.json)$/u;
 // Terrarium RGB (128, 0, 0) decodes to 0 m. Mapterhorn serves 512 px DEM tiles; the
 // imagery renderer fixture keeps the 256 px raster tile size.
 const terrainDemFixture = createUniformPng(512, [128, 0, 0]);
@@ -433,6 +441,18 @@ export async function installMapProviderFixtures(page: Page): Promise<void> {
       json: { elements },
     });
   });
+  // No workflow reads the forecast: the point popup shows its unavailable state.
+  await page.route(
+    (url) =>
+      openMeteoForecastOrigins.includes(url.origin) &&
+      openMeteoForecastPath.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        status: 503,
+        headers: { 'access-control-allow-origin': '*' },
+        body: '',
+      }),
+  );
   // Echoes the requested point so every track endpoint lies inside the settlement.
   await page.route(`${nominatimOrigin}/reverse**`, (route) => {
     const url = new URL(route.request().url());
@@ -573,6 +593,9 @@ export function isConfiguredProviderRequest(url: URL): boolean {
     return /^\/\d+\/\d+\/\d+\.webp$/u.test(url.pathname);
   if (url.origin === nominatimOrigin) return url.pathname === '/reverse';
   if (url.origin === overpassOrigin) return url.pathname === '/api/interpreter';
+  if (openMeteoForecastOrigins.includes(url.origin)) {
+    return openMeteoForecastPath.test(url.pathname);
+  }
   if (url.origin === overtureCatalogOrigin) return url.pathname === '/catalog.json';
   if (url.origin === overtureArchiveOrigin) {
     return url.pathname === `/tiles/${overtureFixtureRelease}/base.pmtiles`;

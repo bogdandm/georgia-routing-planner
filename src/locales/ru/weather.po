@@ -475,6 +475,11 @@ msgstr "Загрузка почасового прогноза"
 msgid "Loading seven-day forecast"
 msgstr "Загрузка прогноза на 7 дней"
 
+#. js-lingui-id: un79-G
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Loading weather…"
+msgstr "Загрузка погоды…"
+
 #. js-lingui-id: SaTtUH
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "Low-resolution data. Use <0>Windy</0> for a precise forecast."
@@ -760,6 +765,16 @@ msgstr "Вода в снегу"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Weather"
 msgstr "Погода"
+
+#. js-lingui-id: DbTOFk
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Weather · next 3 h"
+msgstr "Погода · 3 ч"
+
+#. js-lingui-id: sK0m3e
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Weather could not be loaded."
+msgstr "Не удалось загрузить погоду."
 
 #. js-lingui-id: oUZ9_u
 #: src/presentation/weather/WeatherPanel.tsx

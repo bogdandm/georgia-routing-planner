@@ -879,6 +879,16 @@ msgstr "Уклон"
 msgid "Highest"
 msgstr "Верх"
 
+#. js-lingui-id: RrcfyY
+#: src/presentation/tracks/TrackWeatherSection.tsx
+msgid "Highest point of the track"
+msgstr "Высшая точка трека"
+
+#. js-lingui-id: sA5n7d
+#: src/presentation/tracks/TrackWeatherSection.tsx
+msgid "Highest point report"
+msgstr "Отчёт в высшей точке"
+
 #. js-lingui-id: kmRppW
 #: src/presentation/tracks/TrackLighting.tsx
 msgid "Hike"
@@ -997,6 +1007,11 @@ msgstr "Загрузка тайлов маршрутов…"
 #: src/presentation/tracks/RoutePlanControls.tsx
 msgid "Loading route tiles… {loadedTiles}/{totalTiles}"
 msgstr "Загрузка тайлов маршрутов… {loadedTiles}/{totalTiles}"
+
+#. js-lingui-id: xC8FvY
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Loading season weather ({settled} of {total} models)"
+msgstr "Загрузка погоды сезона ({settled} из {total} моделей)"
 
 #. js-lingui-id: 5nnEsR
 #: src/presentation/tracks/TrackShareTable.tsx
@@ -1611,15 +1626,15 @@ msgstr "Войдите, чтобы открыть публичный досту�
 msgid "Slower"
 msgstr "Медленнее"
 
+#. js-lingui-id: 2P_EGe
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth"
+msgstr "Глубина снега"
+
 #. js-lingui-id: 3ZgDIj
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Глубина снега по маршруту: от {minimumLabel} до {maximumLabel}"
-
-#. js-lingui-id: ey7m3V
-#: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Snow depth: loading season weather ({settled} of {total} models)"
-msgstr "Глубина снега: загрузка погоды сезона ({settled} из {total} моделей)"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

@@ -489,7 +489,7 @@ describe('WeatherPanel', () => {
     renderPanel(createTestServices({ snowForcing }));
 
     act(() => {
-      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 }, 'Fixture hut');
     });
     await user.click(
       await screen.findByRole('button', {
@@ -498,6 +498,7 @@ describe('WeatherPanel', () => {
     );
 
     const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
+    expect(dialog).toHaveAccessibleDescription('Fixture hut · 41.71510, 44.82710');
     expect(
       within(dialog).getByRole('group', {
         name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.5 °C, precipitation ×1.12',

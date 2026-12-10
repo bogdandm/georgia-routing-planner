@@ -1,8 +1,12 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { I18nProvider } from '@lingui/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { activateAppLocale } from '@/presentation/localization/appI18n';
+import type { SnowForcingGateway } from '@/application/ports/WeatherForecastGateway';
+import { RuntimeServicesProvider } from '@/bootstrap/RuntimeServicesProvider';
+import { activateAppLocale, appI18n } from '@/presentation/localization/appI18n';
 import {
   externalMapViewUrl,
   wikilocMapUrl,
@@ -11,9 +15,23 @@ import {
   MapPointActionList,
   MapPointInspectorContent,
 } from '@/presentation/map/MapPointInspectorContent';
+import { createTestServices } from '@test/helpers/createTestServices';
 import { renderWithI18n } from '@test/helpers/renderWithI18n';
 
 const coordinate = { longitude: 44.801234, latitude: 41.712345 };
+
+/** The popup content loads its weather through the runtime services. */
+function renderContent(ui: ReactElement, services = createTestServices()) {
+  return render(ui, {
+    wrapper: ({ children }: { readonly children: ReactNode }) => (
+      <I18nProvider i18n={appI18n}>
+        <RuntimeServicesProvider services={services}>
+          {children}
+        </RuntimeServicesProvider>
+      </I18nProvider>
+    ),
+  });
+}
 
 describe('external map view zoom', () => {
   it.each([
@@ -149,7 +167,7 @@ describe('MapPointInspectorContent', () => {
   it('renders safe formatted values and focuses the close action', async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
-    const { container } = renderWithI18n(
+    const { container } = renderContent(
       <MapPointInspectorContent
         inspection={{
           status: 'open',
@@ -208,7 +226,7 @@ describe('MapPointInspectorContent', () => {
   });
 
   it('searches the available name when the provider has no original name', () => {
-    renderWithI18n(
+    renderContent(
       <MapPointInspectorContent
         inspection={{
           status: 'open',
@@ -241,7 +259,7 @@ describe('MapPointInspectorContent', () => {
   });
 
   it('renders loading, missing, and provider-error states intentionally', () => {
-    const { container, rerender } = renderWithI18n(
+    const { container, rerender } = renderContent(
       <MapPointInspectorContent
         inspection={{
           status: 'open',
@@ -274,5 +292,77 @@ describe('MapPointInspectorContent', () => {
       screen.queryByRole('link', { name: 'Google Search' }),
     ).not.toBeInTheDocument();
     expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('loads the weather at the shown elevation and opens the snow model there', async () => {
+    // A 1,000 m cell at -5 °C with 20 mm on the first forecast night: snow at the point.
+    const snowForcing: SnowForcingGateway = {
+      fetchSnowForcing: ({ coordinates }) =>
+        Promise.resolve(
+          coordinates.map(() => ({
+            cellElevationMeters: 1_000,
+            hours: Array.from({ length: 8 * 24 }, (_, index) => ({
+              time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
+              temperatureCelsius: -5,
+              precipitationMm: index === 1 ? 20 : 0,
+              windSpeedMetresPerSecond: 0,
+              snowDepthCm: 30,
+            })),
+          })),
+        ),
+    };
+    const services = createTestServices({ snowForcing });
+    const execute = vi.spyOn(services.pointWeatherForecast, 'execute');
+    const user = userEvent.setup();
+    const inspection = (
+      elevation: Parameters<
+        typeof MapPointInspectorContent
+      >[0]['inspection']['elevation'],
+    ) => (
+      <MapPointInspectorContent
+        inspection={{
+          status: 'open',
+          coordinate,
+          elevation,
+          nearbyPoi: {
+            status: 'found',
+            poi: {
+              name: 'Korsa',
+              originalName: null,
+              category: 'peak',
+              distanceMeters: 320,
+            },
+          },
+        }}
+        actions={null}
+        onClose={() => undefined}
+      />
+    );
+    const { rerender } = renderContent(inspection({ status: 'loading' }), services);
+
+    const weather = screen.getByRole('group', { name: 'Weather forecast' });
+    expect(within(weather).getByLabelText('Loading weather…')).toBeInTheDocument();
+    expect(execute).not.toHaveBeenCalled();
+
+    rerender(inspection({ status: 'available', meters: 1_234.4 }));
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledOnce();
+    });
+    expect(execute.mock.calls[0]?.[0]).toMatchObject({
+      coordinate,
+      elevationMeters: 1_234.4,
+      snowpack: true,
+    });
+    expect(
+      await within(weather).findByLabelText(/^Now · next 3 h wind /u),
+    ).toBeInTheDocument();
+    await user.click(
+      within(weather).getByRole('button', {
+        name: /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u,
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
+    expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
   });
 });

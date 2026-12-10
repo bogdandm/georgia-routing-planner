@@ -273,9 +273,15 @@ export function MapCapturePopover({
             anchorEl?.focus();
           }}
           role="dialog"
-          // Wide enough for the longest button row, "Записать видео трека" with the
-          // lighting toggle, on one line.
-          sx={{ px: 2, py: 1.5, width: 288 }}
+          // Button labels stay on one line and set the width; notes and errors wrap
+          // within it.
+          sx={{
+            px: 2,
+            py: 1.5,
+            width: 'min-content',
+            minWidth: 240,
+            '& .MuiButton-root': { whiteSpace: 'nowrap' },
+          }}
         >
           <Stack spacing={1}>
             <Stack direction="row" spacing={1}>

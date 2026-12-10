@@ -24,8 +24,6 @@ export interface CurrentWeatherForecast extends WeatherForecastValues {
 export interface HourlyWeatherForecast extends WeatherForecastValues {
   readonly time: string;
   readonly precipitationType: number;
-  /** Snow depth on the ground, converted from the provider's metres. */
-  readonly snowDepthCm: number;
 }
 
 export interface WeatherForecastData {
@@ -70,4 +68,42 @@ export interface WeatherForecastGateway {
     },
     signal: AbortSignal,
   ): Promise<WeatherForecastData>;
+}
+
+/** Weather models whose season history drives the route snow model. */
+export type SnowForcingModel = 'ecmwf_ifs' | 'icon_eu';
+
+/** One hour of a model grid cell, at the cell's own elevation. */
+export interface SnowForcingHour {
+  /** Local `YYYY-MM-DDTHH:00` at the requested coordinate. */
+  readonly time: string;
+  readonly temperatureCelsius: number;
+  readonly precipitationMm: number;
+  /** 10 m wind, which makes fresh snow denser; null where the model omits it. */
+  readonly windSpeedMetresPerSecond: number | null;
+  /** The model's own snow depth in the cell; null where the model omits it. */
+  readonly snowDepthCm: number | null;
+}
+
+export interface SnowForcingSeries {
+  readonly cellElevationMeters: number;
+  /**
+   * Consecutive hours from the first the model covers until its first gap, so a model
+   * whose archive starts late or whose forecast ends early yields a shorter series.
+   */
+  readonly hours: readonly SnowForcingHour[];
+}
+
+/** Fetches raw hourly history and forecast of the model cells nearest several points. */
+export interface SnowForcingGateway {
+  fetchSnowForcing(
+    input: {
+      readonly coordinates: readonly ElevationCoordinate[];
+      readonly model: SnowForcingModel;
+      /** Local dates, both included. */
+      readonly startDate: string;
+      readonly endDate: string;
+    },
+    signal: AbortSignal,
+  ): Promise<readonly SnowForcingSeries[]>;
 }

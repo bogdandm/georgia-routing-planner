@@ -18,6 +18,21 @@ msgstr ""
 msgid "{centimetres} cm"
 msgstr "{centimetres} см"
 
+#. js-lingui-id: EepNRE
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{density} kg/m³"
+msgstr "{density} кг/м³"
+
+#. js-lingui-id: G4q45m
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{depth}, {water} of water, {density}"
+msgstr "{depth}, {water} воды, {density}"
+
+#. js-lingui-id: KPwAwW
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{elevation} m"
+msgstr "{elevation} м"
+
 #. js-lingui-id: dEjxW2
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} forecast"
@@ -99,6 +114,7 @@ msgid "{level, select, poor {Poor visibility overnight} other {Reduced visibilit
 msgstr "{level, select, poor {Плохая видимость ночью} other {Ухудшение видимости ночью}}"
 
 #. js-lingui-id: 4OXXLI
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/weatherFormatters.ts
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "{millimetres} mm"
@@ -158,6 +174,16 @@ msgstr "{sky, select, clear {Ясно} mostly_clear {Малооблачно} par
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{sky, select, clear {Mostly clear with occasional rain} mostly_clear {Mostly clear with occasional rain} partly_cloudy {Partly cloudy with occasional rain} mostly_cloudy {Mostly cloudy with occasional rain} other {Overcast with occasional rain}}"
 msgstr "{sky, select, clear {Малооблачно, временами дождь} mostly_clear {Малооблачно, временами дождь} partly_cloudy {Переменная облачность, временами дождь} mostly_cloudy {Облачно с прояснениями, временами дождь} other {Пасмурно, временами дождь}}"
+
+#. js-lingui-id: bR9duz
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{snowDepthLabel}. Show the snow model"
+msgstr "{snowDepthLabel}. Показать модель снега"
+
+#. js-lingui-id: 6JRilB
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{temperatureShift} °C · precipitation ×{precipitationFactor}"
+msgstr "{temperatureShift} °C · осадки ×{precipitationFactor}"
 
 #. js-lingui-id: XdCytn
 #: src/presentation/weather/HourlyForecastTable.tsx
@@ -254,6 +280,11 @@ msgstr "Ясно"
 msgid "Click the map to load its ECMWF IFS forecast."
 msgstr "Нажмите на карту, чтобы загрузить прогноз ECMWF IFS для этой точки."
 
+#. js-lingui-id: yz7wBu
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Close"
+msgstr "Закрыть"
+
 #. js-lingui-id: i4L-Zv
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Close hourly forecast"
@@ -284,6 +315,11 @@ msgstr "Сводка: сейчас, день и ночь"
 msgid "Day"
 msgstr "День"
 
+#. js-lingui-id: G_KmPV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Day of the snow season"
+msgstr "День снежного сезона"
+
 #. js-lingui-id: E0Y7iX
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Dense drizzle"
@@ -293,6 +329,16 @@ msgstr "Сильная морось"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Dense freezing drizzle"
 msgstr "Сильная переохлаждённая морось"
+
+#. js-lingui-id: 0tQ7AD
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Density"
+msgstr "Плотность"
+
+#. js-lingui-id: m7MmpT
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Density, kg/m³"
+msgstr "Плотность, кг/м³"
 
 #. js-lingui-id: TGPSD2
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -318,6 +364,11 @@ msgstr "Туман"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Fog overnight"
 msgstr "Туман ночью"
+
+#. js-lingui-id: z7J3FU
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Forecast"
+msgstr "Прогноз"
 
 #. js-lingui-id: zVEcxv
 #: src/presentation/weather/WeatherTimeControl.tsx
@@ -369,6 +420,21 @@ msgstr "Сильный ливневый снег"
 msgid "Hourly forecast"
 msgstr "Почасовой прогноз"
 
+#. js-lingui-id: 9AwNYV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid"
+msgstr "Сетка IFS"
+
+#. js-lingui-id: Y5fhmh
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid {grid}"
+msgstr "Сетка IFS {grid}"
+
+#. js-lingui-id: 284pye
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid cell"
+msgstr "Ячейка сетки IFS"
+
 #. js-lingui-id: saHs6K
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent fog"
@@ -419,10 +485,20 @@ msgstr "Данные низкого разрешения. Для точного 
 msgid "Mainly clear"
 msgstr "Преимущественно ясно"
 
+#. js-lingui-id: HiRrR8
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "melt"
+msgstr "таяние"
+
 #. js-lingui-id: L6kiFD
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "mm"
 msgstr "мм"
+
+#. js-lingui-id: I0EGvV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Model at this point"
+msgstr "Модель в этой точке"
 
 #. js-lingui-id: QfriLd
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -458,6 +534,11 @@ msgstr "Ближайшие 24 часа"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Night"
 msgstr "Ночь"
+
+#. js-lingui-id: vg7eXc
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "no snow"
+msgstr "снега нет"
 
 #. js-lingui-id: V5eHC4
 #: src/presentation/weather/WeatherPanel.tsx
@@ -570,6 +651,7 @@ msgid "Snow"
 msgstr "Снег"
 
 #. js-lingui-id: 2P_EGe
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Snow depth"
 msgstr "Глубина снега"
@@ -579,15 +661,50 @@ msgstr "Глубина снега"
 msgid "Snow grains"
 msgstr "Снежные зёрна"
 
+#. js-lingui-id: 14DU23
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Snow model at {pointElevation}"
+msgstr "Модель снега на высоте {pointElevation}"
+
 #. js-lingui-id: 7O993A
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Snow showers"
 msgstr "Ливневый снег"
 
+#. js-lingui-id: ygb0E-
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "snowfall"
+msgstr "снегопад"
+
+#. js-lingui-id: I4qMj4
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "snowfall {snowfall}, melt {melt}"
+msgstr "снегопад {snowfall}, таяние {melt}"
+
+#. js-lingui-id: vS0xOe
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Snowfall and melt, mm of water a day"
+msgstr "Снегопад и таяние, мм воды в сутки"
+
 #. js-lingui-id: U42huV
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Temp (°C)"
 msgstr "t (°C)"
+
+#. js-lingui-id: Sg8XjC
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Temperature at this point, °C"
+msgstr "Температура в этой точке, °C"
+
+#. js-lingui-id: IXA31I
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
+msgstr "Ячейка IFS на высоте {cellElevation} перенесена в эту точку на высоте {pointElevation}: {temperatureShift} °C, осадки ×{precipitationFactor}"
+
+#. js-lingui-id: jjotHJ
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "This point"
+msgstr "Эта точка"
 
 #. js-lingui-id: OyW0XY
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -633,6 +750,11 @@ msgstr "Очень сильный ливень"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Visibility (km)"
 msgstr "Видим. (км)"
+
+#. js-lingui-id: DoTzIa
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Water in the snow"
+msgstr "Вода в снегу"
 
 #. js-lingui-id: mJZLtT
 #: src/presentation/weather/HourlyForecastTable.tsx

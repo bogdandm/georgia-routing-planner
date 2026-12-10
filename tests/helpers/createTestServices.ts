@@ -6,7 +6,10 @@ import type { Clock } from '@/application/ports/Clock';
 import type { IdGenerator } from '@/application/ports/IdGenerator';
 import type { TrailRouter } from '@/application/ports/TrailRouter';
 import type { ElevationProvider } from '@/application/ports/ElevationProvider';
-import type { WeatherForecastGateway } from '@/application/ports/WeatherForecastGateway';
+import type {
+  SnowForcingGateway,
+  WeatherForecastGateway,
+} from '@/application/ports/WeatherForecastGateway';
 import {
   defaultMapProviderConfigurationInput,
   parseMapProviderConfiguration,
@@ -82,7 +85,6 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
           showersMm: 0,
           snowfallCm: 0,
           precipitationType: 0,
-          snowDepthCm: 0,
           weatherCode: 0,
           cloudCoverPercent: 10,
           visibilityMeters: 20_000,
@@ -131,6 +133,8 @@ interface CreateTestServicesOptions {
   readonly userData?: UserDataService;
   readonly trailRouter?: TrailRouter | null;
   readonly pointWeatherForecast?: GetPointWeatherForecast;
+  /** Defaults to cells without any covered hours, so no snow depth appears. */
+  readonly snowForcing?: SnowForcingGateway;
   readonly weatherMap?: WeatherMapControllerConfiguration;
   readonly findStreetViewPanorama?: RuntimeServices['findStreetViewPanorama'];
 }
@@ -154,10 +158,17 @@ export function createTestServices(
   const userData = options.userData ?? createUnconfiguredUserDataService();
   const trailRouter = options.trailRouter ?? null;
   const httpClient = createHttpClient(logger, clock, idGenerator);
+  const snowForcing: SnowForcingGateway = options.snowForcing ?? {
+    fetchSnowForcing: ({ coordinates }) =>
+      Promise.resolve(
+        coordinates.map(() => ({ cellElevationMeters: 1_000, hours: [] })),
+      ),
+  };
   const pointWeatherForecast =
     options.pointWeatherForecast ??
     new GetPointWeatherForecast(
       createTestWeatherForecastGateway(clock),
+      snowForcing,
       testElevationProvider,
       logger,
       idGenerator,
@@ -258,6 +269,7 @@ export function createTestServices(
       options.findStreetViewPanorama ?? (() => Promise.resolve(null)),
     terrainSampler: null,
     pointWeatherForecast,
+    snowForcing,
     geocodingProviderConfiguration: {
       status: 'valid',
       value: defaultGeocodingProviderConfiguration,

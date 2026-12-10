@@ -42,12 +42,17 @@ import {
   estimateRouteHikingTime,
   localCalendarDate,
   planTrackWeatherTimeline,
+  routeElapsedSeconds,
   selectTrackElevationLocations,
+  simulateTrackSnowDepth,
   summarizeTrackWeatherCheckpoint,
+  trackCheckpointTimes,
+  deepestTrackSnowDepth,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherWeekday,
   type TrackElevationLocations,
+  type TrackSnowDepthHistory,
   type TrackTimingRoute,
   type TrackWeatherCheckpoint,
   type TrackWeatherLocation,
@@ -73,12 +78,14 @@ import {
   TrackLightingSummary,
   type TrackLightingPace,
 } from '@/presentation/tracks/TrackLighting';
+import { TrackSnowDepthForecast } from '@/presentation/tracks/TrackSnowDepthForecast';
 import {
   parseIsoDate,
   showHikeDateOnMap,
   type TrackLightingView,
   zonedIsoDate,
 } from '@/presentation/tracks/useTrackLighting';
+import { useTrackSnowForcing } from '@/presentation/tracks/useTrackSnowForcing';
 import { workspaceHashForTab } from '@/presentation/shell/workspaceTabLocation';
 import type { TrackStatsMetrics } from '@/presentation/tracks/TrackSummary';
 import {
@@ -90,6 +97,7 @@ import {
   DailyPeriodRow,
   WeatherForecastCard,
 } from '@/presentation/weather/WeatherPanel';
+import { hasVisibleWeatherSnowDepth } from '@/presentation/weather/weatherFormatters';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
 type ForecastState =
@@ -230,6 +238,17 @@ export function TrackWeatherSection({
       timingRoute,
     ],
   );
+  // The snow-depth chart reads each of its locations in the hour the hiker passes it.
+  const routeElapsed = useMemo(
+    () =>
+      routeElapsedSeconds(timingRoute.points, metrics, {
+        paceFactor,
+        stopFactor,
+        ignoreRecordedTime,
+        hikingTime,
+      }).elapsed,
+    [hikingTime, ignoreRecordedTime, metrics, paceFactor, stopFactor, timingRoute],
+  );
   const recorded = timeline.durationSource === 'recorded';
   // Breaks and lunch scale linearly with the stop factor, so the slider's sum follows
   // the dragged position without estimating again.
@@ -278,6 +297,26 @@ export function TrackWeatherSection({
     }
     return all;
   }, [elevationLocations, timeline]);
+  // The cards read their snow depth from the chart's IFS season weather instead of a
+  // request each, so cards and chart agree and a track costs two history requests.
+  const snowForcing = useTrackSnowForcing(timingRoute, dates, expanded);
+  const ifsForcing = snowForcing.models.ecmwf_ifs;
+  // Cards wait for it, so their snow depth arrives with them rather than after.
+  const snowSettled = ifsForcing !== undefined || snowForcing.locations.length === 0;
+  const cardSnowHistories = useMemo(() => {
+    const histories = new Map<string, TrackSnowDepthHistory>();
+    if (ifsForcing?.status !== 'ready') return histories;
+    const simulated = simulateTrackSnowDepth(
+      locations,
+      snowForcing.locations,
+      ifsForcing.series,
+    );
+    for (const [index, location] of locations.entries()) {
+      const history = simulated[index];
+      if (history !== undefined) histories.set(locationKey(location), history);
+    }
+    return histories;
+  }, [ifsForcing, locations, snowForcing.locations]);
   const [forecasts, setForecasts] = useState<ReadonlyMap<string, ForecastState>>(
     () => new Map(),
   );
@@ -360,6 +399,50 @@ export function TrackWeatherSection({
 
   const forecastFor = (location: TrackWeatherLocation): ForecastState | undefined =>
     forecasts.get(locationKey(location));
+  /** The deepest modelled snow in an elevation card's daylight hours of the date. */
+  const elevationSnowDepth = (
+    location: TrackWeatherLocation,
+    forecast: PointWeatherForecast,
+  ) => {
+    const history = cardSnowHistories.get(locationKey(location));
+    return deepestTrackSnowDepth(
+      forecast.hourly
+        .filter(
+          (hour) =>
+            // eslint-disable-next-line lingui/no-unlocalized-strings -- ISO date-time separator.
+            hour.isDay && hour.time.startsWith(`${selectedDate}T`),
+        )
+        .map((hour) => ({ history, time: hour.time })),
+    );
+  };
+  /** The deepest modelled snow a checkpoint card covers, hour by hour where the hiker is. */
+  const checkpointSnowDepth = (checkpoint: TrackWeatherCheckpoint) => {
+    const times = trackCheckpointTimes(selectedDate, checkpoint);
+    return deepestTrackSnowDepth(
+      checkpoint.hours.map((hour, index) => ({
+        history: cardSnowHistories.get(locationKey(hour.location)),
+        time: times[index] ?? '',
+      })),
+    );
+  };
+  // Snow on any card for the chosen date keeps the snow chart's room while its other
+  // model loads; without it, the chart may push the cards down.
+  const cardsShowSnow =
+    [
+      elevationLocations.highest,
+      elevationLocations.median,
+      elevationLocations.lowest,
+    ].some((location) => {
+      const state = forecastFor(location);
+      return (
+        state?.status === 'ready' &&
+        hasVisibleWeatherSnowDepth(elevationSnowDepth(location, state.forecast))
+      );
+    }) ||
+    (timeline.status === 'available' &&
+      timeline.checkpoints.some((checkpoint) =>
+        hasVisibleWeatherSnowDepth(checkpointSnowDepth(checkpoint)),
+      ));
 
   /** Loads the full forecast for this track location in the Weather tab. */
   const openInWeather = (location: TrackWeatherLocation, placeLabel: string) => {
@@ -400,7 +483,7 @@ export function TrackWeatherSection({
           subtitle={elevation}
           sharedHeaderColumn
         >
-          {state === undefined ? (
+          {state === undefined || !snowSettled ? (
             <ForecastPlaceholder />
           ) : state.status === 'error' ? (
             <ForecastPlaceholder>
@@ -414,7 +497,10 @@ export function TrackWeatherSection({
             <DailyPeriodRow
               dateLabel={selectedDateLabel}
               label={t`Day`}
-              period={day.day}
+              period={{
+                ...day.day,
+                snowDepthMaxCm: elevationSnowDepth(location, state.forecast),
+              }}
               isDay
               showSnowDepth
               stacked
@@ -451,7 +537,7 @@ export function TrackWeatherSection({
       (hourState) => hourState?.status === 'error',
     )
       ? 'error'
-      : hourForecasts.length < hourStates.length
+      : hourForecasts.length < hourStates.length || !snowSettled
         ? 'loading'
         : 'ready';
     // The card names the highest of its hour locations; without profile elevation, an
@@ -506,8 +592,12 @@ export function TrackWeatherSection({
             <DailyPeriodRow
               dateLabel={selectedDateLabel}
               label={place}
-              period={summary.period}
+              period={{
+                ...summary.period,
+                snowDepthMaxCm: checkpointSnowDepth(checkpoint),
+              }}
               isDay={summary.isDay}
+              showSnowDepth
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {
@@ -909,6 +999,14 @@ export function TrackWeatherSection({
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
+            <TrackSnowDepthForecast
+              forcing={snowForcing}
+              timingRoute={timingRoute}
+              elapsed={routeElapsed}
+              date={selectedDate}
+              startHour={forecastStartHour}
+              snowExpected={cardsShowSnow}
+            />
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">
                 {t`By elevation`}

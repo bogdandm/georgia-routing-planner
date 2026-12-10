@@ -7,7 +7,10 @@ import {
   DEFAULT_WEATHER_MODEL,
   type PointWeatherForecast,
 } from '@/application/weather/GetPointWeatherForecast';
-import { PointWeatherForecastError } from '@/application/ports/WeatherForecastGateway';
+import {
+  PointWeatherForecastError,
+  type SnowForcingGateway,
+} from '@/application/ports/WeatherForecastGateway';
 import { RuntimeServicesProvider } from '@/bootstrap/RuntimeServicesProvider';
 import { activateAppLocale } from '@/presentation/localization/appI18n';
 import {
@@ -198,6 +201,7 @@ describe('WeatherPanel', () => {
     expect(execute.mock.calls[0]?.[0]).toEqual({
       coordinate: { longitude: 44.8271, latitude: 41.7151 },
       model: 'ecmwf_ifs',
+      snowpack: true,
     });
     expect(mapInteractionStore.getState().weatherMapForecastMarker).toMatchObject({
       coordinate: { longitude: 44.8271, latitude: 41.7151 },
@@ -398,6 +402,13 @@ describe('WeatherPanel', () => {
     const baseline = await testForecast();
     const forecast: PointWeatherForecast = {
       ...baseline,
+      snowpack: {
+        cellElevationMeters: 1_000,
+        temperatureShiftCelsius: 0,
+        precipitationFactor: 1,
+        current: null,
+        days: [],
+      },
       currentThreeHours: { ...baseline.currentThreeHours, snowDepthMaxCm: 1.2 },
       days: baseline.days.map((day, index) =>
         index === 0
@@ -453,6 +464,62 @@ describe('WeatherPanel', () => {
         within(firstDailyRow).getByRole('article', { name: 'Night forecast' }),
       ).queryByLabelText(/snow depth/u),
     ).not.toBeInTheDocument();
+  });
+
+  it('opens the snow model behind the current snow depth', async () => {
+    // A 1,000 m cell at -5 °C with 20 mm in the hour to 01:00 on the first forecast
+    // date. The test DEM puts the point at 1,234 m: 1.5 °C colder and 11.7% more
+    // precipitation, so 22 mm.
+    const snowForcing: SnowForcingGateway = {
+      fetchSnowForcing: ({ coordinates }) =>
+        Promise.resolve(
+          coordinates.map(() => ({
+            cellElevationMeters: 1_000,
+            hours: Array.from({ length: 8 * 24 }, (_, index) => ({
+              time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
+              temperatureCelsius: -5,
+              precipitationMm: index === 1 ? 20 : 0,
+              windSpeedMetresPerSecond: 0,
+              snowDepthCm: 30,
+            })),
+          })),
+        ),
+    };
+    const user = userEvent.setup();
+    renderPanel(createTestServices({ snowForcing }));
+
+    act(() => {
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u,
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
+    expect(
+      within(dialog).getByRole('group', {
+        name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.5 °C, precipitation ×1.12',
+      }),
+    ).toBeVisible();
+    const season = within(dialog).getByRole('slider', {
+      name: 'Day of the snow season',
+    });
+    expect(season).toHaveAttribute('aria-valuenow', '0');
+    expect(season.getAttribute('aria-valuetext')).toMatch(
+      /^Sat, Jul 18 · \d+ cm, 22 mm of water, \d+ kg\/m³ · snowfall 22 mm, melt 0 mm · .+ · IFS grid 30 cm$/u,
+    );
+
+    season.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(season).toHaveAttribute('aria-valuenow', '1');
+    expect(season.getAttribute('aria-valuetext')).toMatch(/^Sun, Jul 19 · /u);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   it('opens reusable 24-hour panels from midnight or six hours before night', async () => {

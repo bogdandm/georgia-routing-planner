@@ -28,6 +28,7 @@ msgstr "Треки в папке «{0}»"
 #. js-lingui-id: 3Mpfhk
 #: src/presentation/tracks/ElevationProfileChart.tsx
 #: src/presentation/tracks/trackFormatters.ts
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "{distance} km"
 msgstr "{distance} км"
 
@@ -904,6 +905,11 @@ msgstr "Отчёт о времени прохождения"
 msgid "Idle before start and after finish"
 msgstr "Простой до старта и после финиша"
 
+#. js-lingui-id: 9AwNYV
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "IFS grid"
+msgstr "Сетка IFS"
+
 #. js-lingui-id: nyzDhI
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Ignore recorded time"
@@ -1604,6 +1610,16 @@ msgstr "Войдите, чтобы открыть публичный досту�
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Slower"
 msgstr "Медленнее"
+
+#. js-lingui-id: 3ZgDIj
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Глубина снега по маршруту: от {minimumLabel} до {maximumLabel}"
+
+#. js-lingui-id: ey7m3V
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth: loading season weather ({settled} of {total} models)"
+msgstr "Глубина снега: загрузка погоды сезона ({settled} из {total} моделей)"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

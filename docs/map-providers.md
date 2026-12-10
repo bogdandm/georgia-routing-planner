@@ -523,13 +523,49 @@ metadata failure never substitutes the fetch time. Requests send the coordinate,
 `hourly` fields, and, when a local DEM sample exists, `elevation` for downscaling. They
 omit `daily` and `precipitation_probability`. The generic endpoint returns null
 `precipitation_type`, so the phase is derived from precipitation, rain, showers,
-snowfall, and WMO codes. Hourly `snow_depth` arrives in metres (validated by its unit)
-and is converted to centimetres. Coordinates and responses are not persisted or logged.
+snowfall, and WMO codes. Coordinates and responses are not persisted or logged.
 
 Forecast and `meta.json` requests retry HTTP 429, 500, 502, 503, and 504 up to three
 times with jittered exponential backoff from 1 s, or after the provider's `Retry-After`
 (capped at 10 s) for 429 and 503. Other 4xx, network failures, timeouts, and aborts are
 not retried; each attempt gets the full 15 s timeout.
+
+### Snow history
+
+Snow depth comes from the app's own snow model, run on hourly `temperature_2m`,
+`precipitation`, `wind_speed_10m` (in m/s), and `snow_depth` from
+`https://historical-forecast-api.open-meteo.com/v1/forecast`, which joins archived and
+current runs into one series, so a single request covers 1 September through the
+forecast's last date. Requests send `elevation=nan` and `cell_selection=nearest`, so
+each location returns its grid cell's own height and unadjusted values; the snow model
+applies the height difference itself, and the grid's `snow_depth` is shown only as a
+reference.
+
+The Weather panel requests one IFS coordinate alongside its forecast, from the 1
+September before the day preceding the clock's UTC date through eight days after the UTC
+date, because local forecast dates run from a day behind UTC to a day ahead; the model
+starts afresh at each local 1 September inside the series. Track cards and markers
+request no history of their own.
+
+The track snow-depth chart sends one request per model (`ecmwf_ifs`, `icon_eu`) with up
+to six route coordinates about 5 km apart, through the day after the last forecast date;
+the track's forecast cards reuse its IFS series. ICON-EU values end with its five-day
+forecast.
+
+History requests are optional, so each makes a single attempt with an 8 s timeout
+instead of the forecast's retries: a rate limit or a stalled request delays the forecast
+it accompanies by that timeout at most, and leaves no snow depth until it is retried.
+
+Open-Meteo counts each coordinate and every two weeks as one call. A point costs about
+(weeks since 1 September ÷ 2) calls: about 8 in December and 17 in April. Opening a
+track's weather costs about 2 × 6 times as many for the chart: about 100 calls in
+December and 200 in April.
+
+Reanalysis was compared on one Borjomi hike and rejected: ERA5 arrives about six days
+late, after the snowfall that mattered, and moved depths by up to 17 cm without matching
+the observed snow better; ERA5-Land returns no precipitation through Open-Meteo.
+Satellite-observed precipitation (GPM IMERG) needs a NASA Earthdata account and
+therefore a server-side proxy.
 
 ### Weather map layer
 

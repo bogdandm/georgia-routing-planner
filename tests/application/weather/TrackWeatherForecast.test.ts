@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
   HourlyWeatherForecast,
+  SnowForcingHour,
+  SnowForcingSeries,
   WeatherForecastData,
   WeatherForecastGateway,
 } from '@/application/ports/WeatherForecastGateway';
@@ -17,7 +19,12 @@ import {
   planTrackWeatherTimeline,
   routeElapsedSeconds,
   selectTrackElevationLocations,
+  selectTrackSnowDepthLocations,
+  selectTrackSnowForcingLocations,
+  simulateTrackSnowDepth,
   summarizeTrackWeatherCheckpoint,
+  trackRouteLocationAt,
+  trackSnowDepthAlongRoute,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherTimeline,
@@ -123,7 +130,6 @@ function forecastData(): WeatherForecastData {
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: 0,
-      snowDepthCm: 0,
       weatherCode: 0,
       cloudCoverPercent: 0,
       visibilityMeters: 20_000,
@@ -156,6 +162,7 @@ async function pointForecast() {
   };
   return await new GetPointWeatherForecast(
     gateway,
+    { fetchSnowForcing: vi.fn() },
     null,
     { log: vi.fn(), getEvents: () => [], subscribe: () => () => undefined },
     { generate: () => 'track-weather' },
@@ -1119,5 +1126,213 @@ describe('summarizeTrackWeatherCheckpoint', () => {
     expect(
       summarizeTrackWeatherCheckpoint('2026-07-30', checkpoint([9]), [forecast]),
     ).toBeNull();
+  });
+});
+
+describe('route snow depth', () => {
+  it('samples the route about every 2 km, at most 16 times, start and finish included', () => {
+    // Elevation is known only every 3 km, so the 1.5 km sample sits between points.
+    const coarse = profile([
+      { distanceMeters: 0, elevationMeters: 1_000 },
+      { distanceMeters: 3_000, elevationMeters: 1_600 },
+    ]);
+    expect(selectTrackSnowDepthLocations(coarse)).toEqual([
+      { coordinate: [44, 42], elevationMeters: 1_000, distanceMeters: 0 },
+      { coordinate: [44.015, 42], elevationMeters: 1_300, distanceMeters: 1_500 },
+      { coordinate: [44.03, 42], elevationMeters: 1_600, distanceMeters: 3_000 },
+    ]);
+    expect(
+      selectTrackSnowDepthLocations(ridgeProfile()).map(
+        (location) => location.distanceMeters,
+      ),
+    ).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000, 12_000]);
+
+    const long = selectTrackSnowDepthLocations(
+      profile([
+        { distanceMeters: 0, elevationMeters: 1_000 },
+        { distanceMeters: 75_000, elevationMeters: 1_000 },
+      ]),
+    );
+    expect(long).toHaveLength(16);
+    expect(long[1]?.distanceMeters).toBe(5_000);
+    expect(long.at(-1)?.distanceMeters).toBe(75_000);
+
+    expect(
+      selectTrackSnowDepthLocations(
+        profile([{ distanceMeters: 0, elevationMeters: 1_000 }]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('requests season weather about every 5 km, at most 6 times', () => {
+    expect(
+      selectTrackSnowForcingLocations(ridgeProfile()).map(
+        (location) => location.distanceMeters,
+      ),
+    ).toEqual([0, 4_000, 8_000, 12_000]);
+    expect(
+      selectTrackSnowForcingLocations(
+        profile([
+          { distanceMeters: 0, elevationMeters: 1_000 },
+          { distanceMeters: 75_000, elevationMeters: 1_000 },
+        ]),
+      ),
+    ).toHaveLength(6);
+  });
+
+  it('keeps a route point elevation even when its neighbour has none', () => {
+    const route = {
+      points: [
+        { coordinate: [44, 42] as const, distanceMeters: 0, sourceSegmentIndex: 0 },
+        {
+          coordinate: [44.02, 42] as const,
+          elevationMeters: 1_400,
+          distanceMeters: 2_000,
+          sourceSegmentIndex: 0,
+        },
+      ],
+    };
+    expect(trackRouteLocationAt(route, 2_000).elevationMeters).toBe(1_400);
+    expect(trackRouteLocationAt(route, 1_000).elevationMeters).toBeUndefined();
+  });
+
+  /** Eight local days from 18 July; `hour` gives each hour's values. */
+  function forcingSeries(
+    cellElevationMeters: number,
+    hour: (index: number) => Omit<SnowForcingHour, 'time'>,
+  ): SnowForcingSeries {
+    return {
+      cellElevationMeters,
+      hours: Array.from({ length: 8 * 24 }, (_, index) => ({
+        time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
+        ...hour(index),
+      })),
+    };
+  }
+
+  it('runs the snow model at each location on its nearest cell along the route', () => {
+    const route = profile([
+      { distanceMeters: 0, elevationMeters: 1_000 },
+      { distanceMeters: 4_000, elevationMeters: 2_000 },
+    ]);
+    // Locations at 0, 2 and 4 km climb from 1,000 to 2,000 m.
+    const locations = selectTrackSnowDepthLocations(route);
+    // 10 mm in the first hour at +4 °C on a 1,000 m cell, and a dry cold cell.
+    const wet = forcingSeries(1_000, (index) => ({
+      temperatureCelsius: 4,
+      precipitationMm: index === 0 ? 10 : 0,
+      windSpeedMetresPerSecond: 0,
+      snowDepthCm: 7,
+    }));
+    const dry = forcingSeries(1_000, () => ({
+      temperatureCelsius: -10,
+      precipitationMm: 0,
+      windSpeedMetresPerSecond: 0,
+      snowDepthCm: null,
+    }));
+    const histories = simulateTrackSnowDepth(
+      locations,
+      [
+        { coordinate: [44, 42], elevationMeters: 1_000, distanceMeters: 0 },
+        { coordinate: [44.04, 42], elevationMeters: 2_000, distanceMeters: 4_000 },
+      ],
+      [wet, dry],
+    );
+
+    // 0 km and the 2 km tie read the wet cell, 4 km the dry one. The wet cell's rain
+    // stays rain at 1,000 m; at 1,500 m it is +0.75 °C, so seven eighths of 12.5 mm
+    // fall as snow of 113.5 kg/m³, less a little melt, then settle: about 9.4 cm.
+    expect(histories.map((history) => history.modelledCm[0])).toEqual([
+      0,
+      expect.closeTo(9.37, 1),
+      0,
+    ]);
+    expect(histories.map((history) => history.gridCm[0])).toEqual([7, 7, null]);
+  });
+
+  it('turns rain on a cell into snow at a location far above it', () => {
+    const route = profile([
+      { distanceMeters: 0, elevationMeters: 2_000 },
+      { distanceMeters: 1_000, elevationMeters: 2_000 },
+    ]);
+    const [history] = simulateTrackSnowDepth(
+      selectTrackSnowDepthLocations(route),
+      [{ coordinate: [44, 42], elevationMeters: 2_000, distanceMeters: 0 }],
+      [
+        forcingSeries(1_000, (index) => ({
+          temperatureCelsius: 4,
+          precipitationMm: index === 0 ? 10 : 0,
+          windSpeedMetresPerSecond: 0,
+          snowDepthCm: 0,
+        })),
+      ],
+    );
+
+    // −2.5 °C at 2,000 m and 50% more precipitation: 15 mm of fresh snow at 94 kg/m³,
+    // which settles to about 95 kg/m³ within the hour.
+    expect(history?.modelledCm[0]).toBeCloseTo(15.8, 1);
+    expect(history?.gridCm[0]).toBe(0);
+  });
+
+  it('reads each location in the hour the hiker passes it, across midnight', () => {
+    const route = profile([
+      { distanceMeters: 0, elevationMeters: 1_000 },
+      { distanceMeters: 4_000, elevationMeters: 1_000 },
+    ]);
+    const locations = selectTrackSnowDepthLocations(route);
+    // The grid's own depth counts hours from the first date's midnight; the model
+    // omits it at 10:00.
+    const histories = simulateTrackSnowDepth(
+      locations,
+      [{ coordinate: [44, 42], elevationMeters: 1_000, distanceMeters: 0 }],
+      [
+        forcingSeries(1_000, (index) => ({
+          temperatureCelsius: 10,
+          precipitationMm: 0,
+          windSpeedMetresPerSecond: 0,
+          snowDepthCm: index === 10 ? null : index,
+        })),
+      ],
+    );
+    // Two hours from the start to the finish.
+    const elapsed = [0, 2 * hour];
+    const read = (date: string, startHour: number) =>
+      trackSnowDepthAlongRoute(
+        date,
+        startHour,
+        route,
+        elapsed,
+        locations,
+        histories,
+        'gridCm',
+      );
+
+    // The location passed at 10:00 has no grid depth: a gap, and the later one shows.
+    expect(read('2026-07-18', 9.5)).toEqual([
+      { distanceMeters: 0, snowDepthCm: 9 },
+      { distanceMeters: 2_000, snowDepthCm: null },
+      { distanceMeters: 4_000, snowDepthCm: 11 },
+    ]);
+    // A 23:00 start reaches the middle at 00:00 on the next date.
+    expect(read('2026-07-18', 23).map((sample) => sample.snowDepthCm)).toEqual([
+      23, 24, 25,
+    ]);
+    // On the history's last date the hike outlasts its final hour: only the start.
+    expect(read('2026-07-25', 23).map((sample) => sample.snowDepthCm)).toEqual([
+      191,
+      null,
+      null,
+    ]);
+    expect(
+      trackSnowDepthAlongRoute(
+        '2026-07-18',
+        9.5,
+        route,
+        elapsed,
+        locations,
+        histories,
+        'modelledCm',
+      ).map((sample) => sample.snowDepthCm),
+    ).toEqual([0, 0, 0]);
   });
 });

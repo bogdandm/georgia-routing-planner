@@ -10,7 +10,7 @@ import { mswServer } from '@test/setup/mswServer';
 const currentFields =
   'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 const hourlyFields =
-  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,snow_depth,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
+  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 
 function responseFixture(
   overrides: Record<string, unknown> = {},
@@ -68,7 +68,6 @@ function responseFixture(
       showers: 'mm',
       snowfall: 'cm',
       precipitation_type: '',
-      snow_depth: 'm',
       weather_code: 'wmo code',
       cloud_cover: '%',
       visibility: 'm',
@@ -85,7 +84,6 @@ function responseFixture(
       showers: numbers(0),
       snowfall: numbers(0),
       precipitation_type: time.map(() => null),
-      snow_depth: numbers(0.62),
       weather_code: numbers(2),
       cloud_cover: numbers(35),
       visibility: numbers(18_000),
@@ -182,7 +180,6 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       precipitationType: 1,
       isDay: false,
     });
-    expect(result.hourly[0]?.snowDepthCm).toBeCloseTo(62);
 
     await gateway.fetch(
       {
@@ -452,5 +449,175 @@ describe('OpenMeteoWeatherForecastGateway', () => {
     ).rejects.toMatchObject({ code: 'invalid-response' });
 
     services.dispose();
+  });
+
+  describe('snow history', () => {
+    /** One location's hourly cell values; null marks hours outside the model's range. */
+    function snowLocation(
+      elevation: number,
+      temperatures: readonly (number | null)[],
+    ): Record<string, unknown> {
+      const time = temperatures.map(
+        (_, index) => `2026-12-01T${String(index).padStart(2, '0')}:00`,
+      );
+      return {
+        latitude: 41.84,
+        longitude: 43.33,
+        elevation,
+        timezone: 'Asia/Tbilisi',
+        hourly_units: {
+          time: 'iso8601',
+          temperature_2m: '°C',
+          precipitation: 'mm',
+          wind_speed_10m: 'm/s',
+          snow_depth: 'm',
+        },
+        hourly: {
+          time,
+          temperature_2m: temperatures,
+          precipitation: temperatures.map((value) => (value === null ? null : 1.5)),
+          wind_speed_10m: temperatures.map((value, index) =>
+            value === null || index === 1 ? null : 4,
+          ),
+          snow_depth: temperatures.map((value, index) =>
+            value === null || index === 2 ? null : 0.25,
+          ),
+        },
+      };
+    }
+
+    it('asks for each coordinate cell as is and keeps each covered run of hours', async () => {
+      const requestUrl = vi.fn<(url: URL) => void>();
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, ({ request }) => {
+          requestUrl(new URL(request.url));
+          return HttpResponse.json([
+            snowLocation(1_260, [-2, -3, -4, -5]),
+            // ICON-EU-like: no archive at first, then its forecast ends.
+            snowLocation(1_576, [null, -1, -2, null]),
+          ]);
+        }),
+      );
+      const { services, gateway } = createGateway();
+
+      const result = await gateway.fetchSnowForcing(
+        {
+          coordinates: [
+            { longitude: 43.332_88, latitude: 41.836_31 },
+            { longitude: 43.29, latitude: 41.82 },
+          ],
+          model: 'icon_eu',
+          startDate: '2026-09-01',
+          endDate: '2026-12-17',
+        },
+        new AbortController().signal,
+      );
+
+      expect(
+        Object.fromEntries(requestUrl.mock.calls[0]?.[0].searchParams ?? []),
+      ).toEqual({
+        latitude: '41.83631,41.82000',
+        longitude: '43.33288,43.29000',
+        elevation: 'nan,nan',
+        cell_selection: 'nearest',
+        models: 'icon_eu',
+        start_date: '2026-09-01',
+        end_date: '2026-12-17',
+        timezone: 'auto',
+        timeformat: 'iso8601',
+        temperature_unit: 'celsius',
+        precipitation_unit: 'mm',
+        wind_speed_unit: 'ms',
+        hourly: 'temperature_2m,precipitation,wind_speed_10m,snow_depth',
+      });
+      expect(result.map((series) => series.cellElevationMeters)).toEqual([
+        1_260, 1_576,
+      ]);
+      expect(result[0]?.hours).toHaveLength(4);
+      expect(result[0]?.hours[0]).toEqual({
+        time: '2026-12-01T00:00',
+        temperatureCelsius: -2,
+        precipitationMm: 1.5,
+        windSpeedMetresPerSecond: 4,
+        snowDepthCm: 25,
+      });
+      // A missing grid depth or wind stays unknown without ending the series.
+      expect(result[0]?.hours[2]?.snowDepthCm).toBeNull();
+      expect(result[0]?.hours[1]?.windSpeedMetresPerSecond).toBeNull();
+      expect(result[1]?.hours.map((hour) => hour.time)).toEqual([
+        '2026-12-01T01:00',
+        '2026-12-01T02:00',
+      ]);
+      services.dispose();
+    });
+
+    it('makes one attempt, so an unavailable provider does not hold the forecast', async () => {
+      const handler = vi.fn(() => new HttpResponse(null, { status: 503 }));
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, handler),
+      );
+      const { services, gateway } = createGateway();
+
+      await expect(
+        gateway.fetchSnowForcing(
+          {
+            coordinates: [{ longitude: 43.3, latitude: 41.8 }],
+            model: 'ecmwf_ifs',
+            startDate: '2026-09-01',
+            endDate: '2026-12-17',
+          },
+          new AbortController().signal,
+        ),
+      ).rejects.toMatchObject({ code: 'provider-unavailable' });
+      expect(handler).toHaveBeenCalledOnce();
+      services.dispose();
+    });
+
+    it('accepts the object Open-Meteo returns for one coordinate', async () => {
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, () =>
+          HttpResponse.json(snowLocation(1_456, [-1])),
+        ),
+      );
+      const { services, gateway } = createGateway();
+
+      await expect(
+        gateway.fetchSnowForcing(
+          {
+            coordinates: [{ longitude: 43.3, latitude: 41.8 }],
+            model: 'ecmwf_ifs',
+            startDate: '2026-09-01',
+            endDate: '2026-12-17',
+          },
+          new AbortController().signal,
+        ),
+      ).resolves.toMatchObject([{ cellElevationMeters: 1_456 }]);
+      services.dispose();
+    });
+
+    it('rejects a response for a different number of locations', async () => {
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, () =>
+          HttpResponse.json([snowLocation(1_456, [-1])]),
+        ),
+      );
+      const { services, gateway } = createGateway();
+
+      await expect(
+        gateway.fetchSnowForcing(
+          {
+            coordinates: [
+              { longitude: 43.3, latitude: 41.8 },
+              { longitude: 43.4, latitude: 41.8 },
+            ],
+            model: 'ecmwf_ifs',
+            startDate: '2026-09-01',
+            endDate: '2026-12-17',
+          },
+          new AbortController().signal,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-response' });
+      services.dispose();
+    });
   });
 });

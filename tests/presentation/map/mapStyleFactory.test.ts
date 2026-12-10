@@ -199,6 +199,8 @@ describe('createHikingMapStyle', () => {
       ),
     ).toEqual([
       mapLayerIds.roadLabels,
+      mapLayerIds.hikingPathLabels,
+      mapLayerIds.aerialwayLabels,
       mapLayerIds.riverLabels,
       mapLayerIds.ridgeLabels,
       mapLayerIds.protectedAreaLabels,
@@ -230,6 +232,274 @@ describe('createHikingMapStyle', () => {
         .filter((layer) => drapedLayerTypes[layer.type] === true)
         .map((layer) => layer.id),
     ).toEqual([]);
+  });
+
+  const skiStyleLayerIds = [
+    mapLayerIds.skiRunAreas,
+    mapLayerIds.skiRunCasing,
+    mapLayerIds.skiRuns,
+    mapLayerIds.skiRunArrows,
+    mapLayerIds.skiRunLabels,
+    mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiPois,
+  ];
+
+  function styleLayer(style: StyleSpecification, layerId: string): LayerSpecification {
+    const found = style.layers.find((candidate) => candidate.id === layerId);
+    if (found === undefined) throw new Error(`Missing layer ${layerId}.`);
+    return found;
+  }
+
+  function drawsFeature(
+    style: StyleSpecification,
+    layerId: string,
+    type: 1 | 2 | 3,
+    properties: Record<string, unknown>,
+  ): boolean {
+    const found = styleLayer(style, layerId);
+    if (!('filter' in found)) throw new Error(`Layer ${layerId} has no filter.`);
+    return featureFilter(found.filter, 'filter').filter(
+      { zoom: 14 },
+      { type, properties },
+    );
+  }
+
+  it('reads the ski archive through inline tiles and starts every ski layer hidden', () => {
+    const style = createHikingMapStyle(configuration);
+
+    // A TileJSON `url` would read the archive header even while ski mode is off.
+    expect(style.sources[mapSourceIds.skiRuns]).toEqual({
+      type: 'vector',
+      tiles: ['pmtiles://ski-runs/{z}/{x}/{y}'],
+      minzoom: 10,
+      maxzoom: 13,
+      attribution: configuration.skiRuns.attribution,
+    });
+    expect(style.sources[mapSourceIds.pointFeatures]).toEqual({
+      type: 'vector',
+      url: 'pmtiles://overture-base',
+      attribution: configuration.pointFeatures.attribution,
+    });
+    for (const layerId of skiStyleLayerIds) {
+      expect(styleLayer(style, layerId), layerId).toHaveProperty(
+        'layout.visibility',
+        'none',
+      );
+    }
+  });
+
+  it('draws pistes under lifts in their difficulty colour with a white casing', () => {
+    const style = createHikingMapStyle(configuration);
+    const layerIds = style.layers.map((candidate) => candidate.id);
+
+    expect(
+      layerIds.slice(
+        layerIds.indexOf(mapLayerIds.skiRunAreas),
+        layerIds.indexOf(mapLayerIds.aerialways) + 1,
+      ),
+    ).toEqual([
+      mapLayerIds.skiRunAreas,
+      mapLayerIds.skiRunCasing,
+      mapLayerIds.skiRuns,
+      mapLayerIds.aerialways,
+    ]);
+    expect(layerIds.indexOf(mapLayerIds.aerialways)).toBeLessThan(
+      layerIds.indexOf(mapLayerIds.fords),
+    );
+    expect(styleLayer(style, mapLayerIds.skiRunAreas)).toMatchObject({
+      type: 'fill',
+      source: mapSourceIds.skiRuns,
+      'source-layer': 'ski_runs',
+      paint: { 'fill-opacity': 0.18 },
+    });
+    expect(drawsFeature(style, mapLayerIds.skiRunAreas, 3, {})).toBe(true);
+    expect(drawsFeature(style, mapLayerIds.skiRunAreas, 2, {})).toBe(false);
+    expect(styleLayer(style, mapLayerIds.skiRunCasing)).toMatchObject({
+      type: 'line',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#FFFFFF',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 5.5],
+      },
+    });
+    const runs = styleLayer(style, mapLayerIds.skiRuns);
+    expect(runs).toMatchObject({
+      type: 'line',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.5] },
+    });
+    // Line layers draw both piste lines and the outlines of piste areas.
+    expect(runs).not.toHaveProperty('filter');
+    if (runs.type !== 'line') throw new Error('Pistes must be a line layer.');
+    const color = createExpression(runs.paint?.['line-color'], {
+      type: 'color',
+      'property-type': 'data-driven',
+      expression: { interpolated: false, parameters: ['zoom', 'feature'] },
+    } as never);
+    if (color.result !== 'success') throw new Error(JSON.stringify(color.value));
+    const colorOf = (difficulty: string | undefined) =>
+      String(
+        color.value.evaluate(
+          { zoom: 14 },
+          {
+            type: 'LineString',
+            properties: difficulty === undefined ? {} : { color: difficulty },
+          },
+        ),
+      );
+    expect(
+      new Set(['green', 'blue', 'red', 'black', 'orange', 'grey'].map(colorOf)).size,
+    ).toBe(6);
+    expect(colorOf('purple')).toBe(colorOf('grey'));
+    expect(colorOf(undefined)).toBe(colorOf('grey'));
+  });
+
+  it('points arrows only along directed lines and labels pistes as mapped', () => {
+    const style = createHikingMapStyle(configuration);
+    const layerIds = style.layers.map((candidate) => candidate.id);
+    const fordsIndex = layerIds.indexOf(mapLayerIds.fords);
+
+    // Symbols placed later win collisions: labels and facilities above the arrows.
+    expect(layerIds.slice(fordsIndex, fordsIndex + 5)).toEqual([
+      mapLayerIds.fords,
+      mapLayerIds.skiRunArrows,
+      mapLayerIds.skiRunLabels,
+      mapLayerIds.skiRunAreaLabels,
+      mapLayerIds.skiPois,
+    ]);
+    expect(styleLayer(style, mapLayerIds.skiRunArrows)).toMatchObject({
+      minzoom: 14,
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 100,
+        'icon-image': basemapImageIds.skiRunArrow,
+        'icon-rotation-alignment': 'map',
+        'icon-keep-upright': false,
+        'icon-ignore-placement': true,
+      },
+    });
+    expect(styleLayer(style, mapLayerIds.skiRunArrows)).not.toHaveProperty(
+      'layout.icon-allow-overlap',
+    );
+    const arrows = (type: 2 | 3, properties: Record<string, unknown>) =>
+      drawsFeature(style, mapLayerIds.skiRunArrows, type, properties);
+    expect(arrows(2, { directed: true })).toBe(true);
+    expect(arrows(2, {})).toBe(false);
+    expect(arrows(2, { directed: 'true' })).toBe(false);
+    expect(arrows(3, { directed: true })).toBe(false);
+
+    const labels = (
+      layerId: string,
+      type: 2 | 3,
+      properties: Record<string, unknown>,
+    ) => drawsFeature(style, layerId, type, properties);
+    expect(labels(mapLayerIds.skiRunLabels, 2, { label: 'Sport 5' })).toBe(true);
+    expect(labels(mapLayerIds.skiRunLabels, 3, { label: 'Sport 5' })).toBe(false);
+    expect(labels(mapLayerIds.skiRunLabels, 2, {})).toBe(false);
+    expect(labels(mapLayerIds.skiRunLabels, 2, { label: '' })).toBe(false);
+    expect(labels(mapLayerIds.skiRunAreaLabels, 3, { label: 'Тесто' })).toBe(true);
+    expect(labels(mapLayerIds.skiRunAreaLabels, 2, { label: 'Тесто' })).toBe(false);
+    for (const [layerId, placement] of [
+      [mapLayerIds.skiRunLabels, 'line'],
+      [mapLayerIds.skiRunAreaLabels, 'point'],
+    ] as const) {
+      // Raw labels: piste references and names are not romanized or translated.
+      expect(styleLayer(style, layerId)).toMatchObject({
+        minzoom: 14,
+        layout: {
+          'symbol-placement': placement,
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 12,
+        },
+        paint: {
+          'text-color': mapVisualPalette.text.primary,
+          'text-halo-color': '#FFFFFF',
+          'text-halo-width': 1.2,
+        },
+      });
+    }
+  });
+
+  it('shows mapped lift stations and toilets, preferring toilets in collisions', () => {
+    const style = createHikingMapStyle(configuration);
+    const pois = styleLayer(style, mapLayerIds.skiPois);
+
+    expect(pois).toMatchObject({
+      type: 'symbol',
+      source: mapSourceIds.basemapVector,
+      'source-layer': configuration.vector.sourceLayers.pois,
+      minzoom: 14,
+      layout: {
+        'symbol-sort-key': ['case', ['==', ['get', 'class'], 'toilets'], 0, 1],
+      },
+    });
+    expect(pois).not.toHaveProperty('layout.icon-allow-overlap');
+    const shown = (properties: Record<string, string>) =>
+      drawsFeature(style, mapLayerIds.skiPois, 1, properties);
+    expect(shown({ class: 'toilets', subclass: 'toilets' })).toBe(true);
+    expect(shown({ class: 'aerialway', subclass: 'station' })).toBe(true);
+    expect(shown({ class: 'aerialway', subclass: 'pylon' })).toBe(false);
+    expect(shown({ class: 'fast_food', subclass: 'fast_food' })).toBe(false);
+    expect(shown({ class: 'shop', subclass: 'sports' })).toBe(false);
+    if (pois.type !== 'symbol') throw new Error('Ski POIs must be symbols.');
+    expect(pois.layout?.['icon-image']).toEqual([
+      'case',
+      ['==', ['get', 'class'], 'toilets'],
+      basemapImageIds.skiToilet,
+      basemapImageIds.skiLiftStation,
+    ]);
+  });
+
+  it('splits transportation names into disjoint road, path, and lift labels', () => {
+    const style = createHikingMapStyle(configuration);
+    const labelLayerIds = [
+      mapLayerIds.roadLabels,
+      mapLayerIds.hikingPathLabels,
+      mapLayerIds.aerialwayLabels,
+    ];
+    const owners = (properties: Record<string, string>) =>
+      labelLayerIds.filter((layerId) => drawsFeature(style, layerId, 2, properties));
+
+    expect(owners({ class: 'primary' })).toEqual([mapLayerIds.roadLabels]);
+    expect(owners({ class: 'minor', subclass: 'residential' })).toEqual([
+      mapLayerIds.roadLabels,
+    ]);
+    expect(owners({ class: 'track' })).toEqual([mapLayerIds.hikingPathLabels]);
+    for (const subclass of [
+      'footway',
+      'pedestrian',
+      'steps',
+      'bridleway',
+      'cycleway',
+    ]) {
+      expect(owners({ class: 'path', subclass })).toEqual([
+        mapLayerIds.hikingPathLabels,
+      ]);
+      expect(owners({ class: 'minor', subclass })).toEqual([
+        mapLayerIds.hikingPathLabels,
+      ]);
+    }
+    expect(owners({ class: 'aerialway', subclass: 'chair_lift' })).toEqual([
+      mapLayerIds.aerialwayLabels,
+    ]);
+    for (const layerId of labelLayerIds) {
+      expect(styleLayer(style, layerId), layerId).toMatchObject({
+        'source-layer': configuration.vector.sourceLayers.transportationNames,
+        minzoom: 11,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': englishFirstLabelExpression,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 12,
+        },
+      });
+      for (const mode of ['vector', 'satellite'] as const) {
+        expect(mapVisualModePaint[mode][layerId]).toEqual(
+          mapVisualModePaint[mode][mapLayerIds.roadLabels],
+        );
+      }
+    }
   });
 
   it('applies paint changes instantly so 3D-draped textures never freeze mid-fade', () => {
@@ -1147,6 +1417,96 @@ describe('createSatelliteCompareMapStyle', () => {
       ['paint', 'text-halo-color'],
       mapVisualPalette.text.haloSatellite,
     );
+  });
+
+  it.each([
+    ['satellite', 'scene'],
+    ['basemap', 'basemap'],
+    ['plain', null],
+  ] as const)('inherits ski mode on a %s pane from the main map', (_, imagery) => {
+    const skiing = compareStyle(
+      { 'ski-runs': true, roads: false, 'hiking-paths': true },
+      1,
+      imagery,
+    );
+    const notSkiing = compareStyle(
+      { 'ski-runs': false, roads: false, 'hiking-paths': true },
+      1,
+      imagery,
+    );
+
+    for (const layerId of [
+      mapLayerIds.skiRunAreas,
+      mapLayerIds.skiRuns,
+      mapLayerIds.skiRunArrows,
+      mapLayerIds.skiPois,
+      mapLayerIds.aerialways,
+      mapLayerIds.aerialwayLabels,
+    ]) {
+      expect(layer(skiing, layerId), layerId).toHaveProperty(
+        'layout.visibility',
+        'visible',
+      );
+      expect(layer(notSkiing, layerId), layerId).toHaveProperty(
+        'layout.visibility',
+        'none',
+      );
+    }
+    for (const layerId of [mapLayerIds.hikingPaths, mapLayerIds.landcover]) {
+      expect(layer(skiing, layerId), layerId).toHaveProperty(
+        'layout.visibility',
+        'none',
+      );
+      expect(layer(notSkiing, layerId), layerId).toHaveProperty(
+        'layout.visibility',
+        'visible',
+      );
+    }
+    expect(layer(skiing, mapLayerIds.roads)).toHaveProperty(
+      'layout.visibility',
+      'none',
+    );
+    expect(skiing.sources[mapSourceIds.skiRuns]).toEqual(
+      createHikingMapStyle(configuration).sources[mapSourceIds.skiRuns],
+    );
+  });
+
+  it('scales lifts, transport labels, and ski facilities by the OSM overlay opacity, not pistes', () => {
+    const style = compareStyle({ 'ski-runs': true }, 0.5);
+    const pisteStyle = createHikingMapStyle(configuration);
+
+    expect(layer(style, mapLayerIds.aerialways)).toHaveProperty(
+      ['paint', 'line-layer-opacity'],
+      0.5,
+    );
+    for (const layerId of [
+      mapLayerIds.roadLabels,
+      mapLayerIds.hikingPathLabels,
+      mapLayerIds.aerialwayLabels,
+    ]) {
+      expect(layer(style, layerId), layerId).toHaveProperty(
+        ['paint', 'text-opacity'],
+        0.5,
+      );
+      expect(layer(style, layerId), layerId).toHaveProperty(
+        ['paint', 'text-halo-color'],
+        mapVisualPalette.text.haloSatellite,
+      );
+    }
+    expect(layer(style, mapLayerIds.skiPois)).toHaveProperty(
+      ['paint', 'icon-opacity'],
+      0.5,
+    );
+    for (const layerId of [
+      mapLayerIds.skiRunAreas,
+      mapLayerIds.skiRunCasing,
+      mapLayerIds.skiRuns,
+      mapLayerIds.skiRunLabels,
+    ]) {
+      expect(layer(style, layerId).paint, layerId).toEqual(
+        layer(pisteStyle, layerId).paint,
+      );
+    }
   });
 
   it('draws an empty pane as the vector map with the relief and isolines', () => {

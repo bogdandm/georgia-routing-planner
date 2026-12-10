@@ -1,3 +1,4 @@
+import liftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_gondola.svg?raw';
 import fordSvg from '@waysidemapping/pinhead/dist/icons/arrows_left_right_above_water.svg?raw';
 import viewpointSvg from '@waysidemapping/pinhead/dist/icons/binoculars.svg?raw';
 import borderControlSvg from '@waysidemapping/pinhead/dist/icons/border_officer_with_stop_arm_with_passport.svg?raw';
@@ -14,6 +15,7 @@ import ruinsSvg from '@waysidemapping/pinhead/dist/icons/stone_wall.svg?raw';
 import drinkingWaterSvg from '@waysidemapping/pinhead/dist/icons/water_tap.svg?raw';
 import waterfallSvg from '@waysidemapping/pinhead/dist/icons/waterfall.svg?raw';
 import mountainPassSvg from '@waysidemapping/pinhead/dist/icons/x_cross.svg?raw';
+import toiletSvg from '@waysidemapping/pinhead/dist/icons/womens_and_mens_restroom_symbol.svg?raw';
 
 import { basemapImageIds } from '@/presentation/map/mapIds';
 import { mapVisualPalette } from '@/presentation/map/mapVisualPalette';
@@ -70,6 +72,20 @@ const aerialwayPattern = {
   rectangles: [
     [0, 3.5, 14, 4.5],
     [6.5, 1, 7.5, 7],
+  ],
+} as const satisfies PatternGeometry;
+
+/**
+ * Downhill chevron pointing along the line: MapLibre places line icons with their right
+ * side towards the end of the line, and directed piste lines run from high to low.
+ */
+const skiRunArrow = {
+  widthCss: 9,
+  heightCss: 9,
+  rectangles: [],
+  segments: [
+    [2, 2, 6, 4.5, 1.5],
+    [6, 4.5, 2, 7, 1.5],
   ],
 } as const satisfies PatternGeometry;
 
@@ -347,6 +363,16 @@ const pinheadIcons: Readonly<
     color: mapVisualPalette.terrain.pass,
     sizeCss: 14,
   },
+  [basemapImageIds.skiToilet]: {
+    svg: toiletSvg,
+    color: mapVisualPalette.ski.blue,
+    sizeCss: 18,
+  },
+  [basemapImageIds.skiLiftStation]: {
+    svg: liftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 16,
+  },
 };
 
 const patterns: Readonly<
@@ -391,6 +417,10 @@ const patterns: Readonly<
   [basemapImageIds.protectedAreaSparsePattern]: {
     geometry: protectedAreaPattern(192, 128),
     color: mapVisualPalette.protectedArea.line,
+  },
+  [basemapImageIds.skiRunArrow]: {
+    geometry: skiRunArrow,
+    color: '#FFFFFF',
   },
 };
 

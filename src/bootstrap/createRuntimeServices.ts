@@ -63,7 +63,7 @@ import { MapLibreLayerController } from '@/presentation/map/MapLibreLayerControl
 import { MapLibreContourTileGenerator } from '@/presentation/map/ContourTileGenerator';
 import { MapLibreSatelliteCogTileProvider } from '@/presentation/map/SatelliteCogTileProvider';
 import { MapLibreTerrainShadowTileProvider } from '@/presentation/map/TerrainShadowTileProvider';
-import { MapLibrePointFeaturesProtocol } from '@/presentation/map/PointFeaturesProtocol';
+import { MapLibrePmtilesProtocol } from '@/presentation/map/PmtilesProtocol';
 import { MapLibreStreetViewCoverageProtocol } from '@/presentation/map/StreetViewCoverageProtocol';
 import { trackVideoRecorderJobId } from '@/presentation/map/trackVideoWindow';
 import { createClient } from '@supabase/supabase-js';
@@ -173,6 +173,7 @@ export function createRuntimeServices(): RuntimeServices {
   const mapProviderConfiguration = loadMapProviderConfiguration(
     import.meta.env.VITE_MAP_PROVIDER_CONFIGURATION,
     new URL(import.meta.env.BASE_URL, globalThis.location.origin).toString(),
+    { useLocalSkiRuns: import.meta.env.DEV },
   );
   if (mapProviderConfiguration.status === 'valid') {
     const summary = summarizeMapProviderConfiguration(mapProviderConfiguration.value);
@@ -190,6 +191,8 @@ export function createRuntimeServices(): RuntimeServices {
         satelliteOrigin: summary.satelliteOrigin,
         satelliteRendererId: summary.satelliteRendererId,
         satelliteRendererOrigin: summary.satelliteRendererOrigin,
+        skiRunsId: summary.skiRunsId,
+        skiRunsOrigin: summary.skiRunsOrigin,
       },
     });
   } else {
@@ -219,11 +222,14 @@ export function createRuntimeServices(): RuntimeServices {
     mapProviderConfiguration.status === 'valid'
       ? new MapLibreSatelliteCogTileProvider()
       : null;
-  // Registered before any map exists: every hiking style references this protocol.
-  const pointFeaturesProtocol =
+  // Registered before any map exists: every hiking style references both archives.
+  const pmtilesProtocol =
     mapProviderConfiguration.status === 'valid'
-      ? new MapLibrePointFeaturesProtocol(
-          mapProviderConfiguration.value.pointFeatures,
+      ? new MapLibrePmtilesProtocol(
+          [
+            mapProviderConfiguration.value.pointFeatures,
+            mapProviderConfiguration.value.skiRuns,
+          ],
           httpClient,
           mapProviderConfiguration.value.policy.requestTimeoutMs,
         )
@@ -406,7 +412,7 @@ export function createRuntimeServices(): RuntimeServices {
     dispose: () => {
       trailRouter?.dispose();
       mapLayers?.dispose();
-      pointFeaturesProtocol?.dispose();
+      pmtilesProtocol?.dispose();
       streetViewCoverageProtocol.dispose();
       userData.dispose();
       database.close();

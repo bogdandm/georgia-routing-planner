@@ -266,7 +266,8 @@ function categorizeMapError(
   if (
     sourceId === mapSourceIds.basemapVector ||
     sourceId === mapSourceIds.basemapDetailVector ||
-    sourceId === mapSourceIds.pointFeatures
+    sourceId === mapSourceIds.pointFeatures ||
+    sourceId === mapSourceIds.skiRuns
   ) {
     return 'base-vector';
   }

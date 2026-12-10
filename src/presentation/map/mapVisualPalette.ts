@@ -127,6 +127,18 @@ export const mapVisualPalette = {
     historic: '#7A2E2E',
     attraction: '#365F70',
   },
+  /**
+   * Piste difficulty as OpenSkiData publishes it: regional conventions differ, so the
+   * legend explains each color. Shared by the map style and the legend swatches.
+   */
+  ski: {
+    green: '#16843C',
+    blue: '#155AB8',
+    red: '#CF273B',
+    black: '#20252B',
+    orange: '#C76000',
+    grey: '#646A73',
+  },
   text: {
     primary: '#29343A',
     secondary: '#58636A',
@@ -232,6 +244,14 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
+    [mapLayerIds.hikingPathLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
+    [mapLayerIds.aerialwayLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
     [mapLayerIds.protectedAreaLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
@@ -312,6 +332,14 @@ export const mapVisualModePaint = {
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },
     [mapLayerIds.roadLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.hikingPathLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.aerialwayLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },

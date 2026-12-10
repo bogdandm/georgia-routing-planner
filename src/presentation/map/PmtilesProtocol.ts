@@ -11,13 +11,17 @@ import { z } from 'zod';
 
 import type { MapProviderConfiguration } from '@/bootstrap/configuration/MapProviderConfiguration';
 
-type PointFeaturesConfiguration = MapProviderConfiguration['pointFeatures'];
+/** The release-catalog fields shared by every PMTiles archive the map reads. */
+type ReleaseArchiveConfiguration = Pick<
+  MapProviderConfiguration['pointFeatures'] & MapProviderConfiguration['skiRuns'],
+  'id' | 'releaseCatalogUrl' | 'archiveUrlTemplate'
+>;
 
 const pmtilesProtocolId = 'pmtiles';
 
-/** Style URL of the point-feature archive; the registered protocol resolves it. */
-export function pointFeaturesSourceUrl(
-  configuration: PointFeaturesConfiguration,
+/** Style URL of a configured archive; the registered protocol resolves it by `id`. */
+export function pmtilesArchiveUrl(
+  configuration: Pick<ReleaseArchiveConfiguration, 'id'>,
 ): string {
   return `${pmtilesProtocolId}://${configuration.id}`;
 }
@@ -37,7 +41,7 @@ export class LatestReleaseArchiveSource implements Source {
   #archive: Promise<FetchSource> | null = null;
 
   public constructor(
-    private readonly configuration: PointFeaturesConfiguration,
+    private readonly configuration: ReleaseArchiveConfiguration,
     private readonly http: KyInstance,
     private readonly requestTimeoutMs: number,
   ) {}
@@ -77,23 +81,25 @@ export class LatestReleaseArchiveSource implements Source {
 }
 
 /**
- * Registers MapLibre's global `pmtiles` protocol with the point-feature archive, so every
- * map whose style references {@link pointFeaturesSourceUrl} reads the same archive.
+ * Registers MapLibre's global `pmtiles` protocol with every configured archive, so each
+ * map whose style references {@link pmtilesArchiveUrl} reads the same archive instance.
  */
-export class MapLibrePointFeaturesProtocol {
+export class MapLibrePmtilesProtocol {
   #disposed = false;
 
   public constructor(
-    configuration: PointFeaturesConfiguration,
+    configurations: readonly ReleaseArchiveConfiguration[],
     http: KyInstance,
     requestTimeoutMs: number,
   ) {
     const protocol = new Protocol();
-    protocol.add(
-      new PMTiles(
-        new LatestReleaseArchiveSource(configuration, http, requestTimeoutMs),
-      ),
-    );
+    for (const configuration of configurations) {
+      protocol.add(
+        new PMTiles(
+          new LatestReleaseArchiveSource(configuration, http, requestTimeoutMs),
+        ),
+      );
+    }
     addProtocol(pmtilesProtocolId, protocol.tile);
   }
 

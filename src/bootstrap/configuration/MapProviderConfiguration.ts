@@ -165,6 +165,22 @@ const defaultPointFeatures = {
     '<a href="https://docs.overturemaps.org/attribution/" target="_blank">Overture Maps Foundation</a>',
 };
 
+/**
+ * Worldwide downhill pistes as PMTiles, built from OpenSkiData and published weekly with
+ * a `latest.json` catalog. Development builds read the archive Vite serves locally instead
+ * (see {@link loadMapProviderConfiguration}).
+ */
+const defaultSkiRuns = {
+  id: 'ski-runs',
+  label: 'OpenSkiData',
+  releaseCatalogUrl:
+    'https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json',
+  archiveUrlTemplate:
+    'https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/runs/{release}.pmtiles',
+  attribution:
+    '<a href="https://www.openskidata.org/" target="_blank">OpenSkiData / OpenSkiMap.org</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> · <a href="https://skimap.org/" target="_blank">Skimap.org</a> · <a href="https://whosonfirst.org/docs/licenses/" target="_blank">Who\'s On First</a> · <a href="https://mapterhorn.com/attribution" target="_blank">© Mapterhorn</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">ODbL</a>',
+};
+
 const sourceLayerMappingSchema = z
   .object({
     landcover: z.string().min(1),
@@ -284,6 +300,19 @@ const pointFeaturesSchema = z
         land: z.string().min(1),
       })
       .strict(),
+    attribution: safeAttributionSchema,
+  })
+  .strict();
+
+const skiRunsSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/u),
+    label: z.string().min(1).max(80),
+    releaseCatalogUrl: endpointSchema,
+    archiveUrlTemplate: endpointSchema.refine(
+      (value) => value.includes('{release}'),
+      'Ski-run archive endpoint must contain {release}.',
+    ),
     attribution: safeAttributionSchema,
   })
   .strict();
@@ -429,6 +458,7 @@ const mapProviderConfigurationInputSchema = z
       .strict()
       .default(defaultSovietTopographicMap),
     pointFeatures: pointFeaturesSchema.default(defaultPointFeatures),
+    skiRuns: skiRunsSchema.default(defaultSkiRuns),
     policy: z
       .object({
         requestTimeoutMs: z.number().int().min(1_000).max(30_000),
@@ -436,7 +466,12 @@ const mapProviderConfigurationInputSchema = z
       })
       .strict(),
   })
-  .strict();
+  .strict()
+  // Both archives share one `pmtiles` protocol keyed by these IDs.
+  .refine((input) => input.pointFeatures.id !== input.skiRuns.id, {
+    message: 'Point-feature and ski-run archives need distinct IDs.',
+    path: ['skiRuns', 'id'],
+  });
 
 interface BoundedRasterSource {
   readonly tileUrls: readonly string[];
@@ -560,6 +595,13 @@ interface MapProviderConfigurationInput {
     };
     readonly attribution: string;
   };
+  readonly skiRuns: {
+    readonly id: string;
+    readonly label: string;
+    readonly releaseCatalogUrl: string;
+    readonly archiveUrlTemplate: string;
+    readonly attribution: string;
+  };
   readonly policy: {
     readonly requestTimeoutMs: number;
     readonly equivalentErrorWindowMs: number;
@@ -596,6 +638,8 @@ interface MapProviderConfigurationSummary {
   readonly sovietTopographicMapOrigins: readonly string[];
   readonly pointFeaturesId: string;
   readonly pointFeaturesOrigin: string;
+  readonly skiRunsId: string;
+  readonly skiRunsOrigin: string;
 }
 
 /** Anonymous, credential-free provider defaults used when no public override is supplied. */
@@ -681,6 +725,7 @@ export const defaultMapProviderConfigurationInput = {
   naprOrthophoto: defaultNaprOrthophoto,
   sovietTopographicMap: defaultSovietTopographicMap,
   pointFeatures: defaultPointFeatures,
+  skiRuns: defaultSkiRuns,
   policy: {
     requestTimeoutMs: 15_000,
     equivalentErrorWindowMs: 10_000,
@@ -801,23 +846,53 @@ export function parseMapProviderConfiguration(
         baseUrl,
       ),
     },
+    skiRuns: {
+      ...parsed.skiRuns,
+      releaseCatalogUrl: resolveEndpoint(parsed.skiRuns.releaseCatalogUrl, baseUrl),
+      archiveUrlTemplate: resolveEndpoint(parsed.skiRuns.archiveUrlTemplate, baseUrl),
+    },
   };
 }
 
 /**
  * Loads the optional serialized Vite override and fails closed with a payload-safe
  * message. The returned error never echoes provider URLs or configuration contents.
+ *
+ * With `useLocalSkiRuns` (Vite development), ski runs come from the archive the dev
+ * server serves under `__ski-map/` unless the override configures `skiRuns` itself.
  */
 export function loadMapProviderConfiguration(
   serializedOverride: string | undefined,
   baseUrl: string,
+  options: { readonly useLocalSkiRuns?: boolean } = {},
 ): MapProviderConfigurationResult {
   try {
-    const input =
-      serializedOverride === undefined || serializedOverride.trim() === ''
-        ? defaultMapProviderConfigurationInput
-        : (JSON.parse(serializedOverride) as unknown);
-    return { status: 'valid', value: parseMapProviderConfiguration(input, baseUrl) };
+    const hasOverride =
+      serializedOverride !== undefined && serializedOverride.trim() !== '';
+    const input: unknown = hasOverride
+      ? JSON.parse(serializedOverride)
+      : defaultMapProviderConfigurationInput;
+    const configuration = parseMapProviderConfiguration(input, baseUrl);
+    const overridesSkiRuns =
+      hasOverride && typeof input === 'object' && input !== null && 'skiRuns' in input;
+    if (options.useLocalSkiRuns !== true || overridesSkiRuns) {
+      return { status: 'valid', value: configuration };
+    }
+    return {
+      status: 'valid',
+      value: {
+        ...configuration,
+        skiRuns: {
+          ...configuration.skiRuns,
+          // No leading slash: the paths stay under Vite's `base`.
+          releaseCatalogUrl: resolveEndpoint('__ski-map/latest.json', baseUrl),
+          archiveUrlTemplate: resolveEndpoint(
+            '__ski-map/runs/{release}.pmtiles',
+            baseUrl,
+          ),
+        },
+      },
+    };
   } catch (error) {
     const issueCount = error instanceof z.ZodError ? error.issues.length : 1;
     return {
@@ -886,5 +961,7 @@ export function summarizeMapProviderConfiguration(
     ],
     pointFeaturesId: configuration.pointFeatures.id,
     pointFeaturesOrigin: new URL(configuration.pointFeatures.archiveUrlTemplate).origin,
+    skiRunsId: configuration.skiRuns.id,
+    skiRunsOrigin: new URL(configuration.skiRuns.archiveUrlTemplate).origin,
   };
 }

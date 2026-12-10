@@ -971,6 +971,8 @@ describe('MapLibreLayerController', () => {
     expect(map.visibility.get(mapLayerIds.roadCasings)).toBe('none');
     expect(map.visibility.get(mapLayerIds.roads)).toBe('none');
     expect(map.visibility.get(mapLayerIds.roadLabels)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.hikingPathLabels)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.aerialwayLabels)).toBe('none');
     expect(map.visibility.get(mapLayerIds.aerialways)).toBe('none');
     expect(map.visibility.get(mapLayerIds.hikingPaths)).toBe('visible');
     expect(controller.setLayerVisibility('hiking-paths', false)).toEqual({
@@ -1034,6 +1036,135 @@ describe('MapLibreLayerController', () => {
     });
     expect(map.visibility.get(mapLayerIds.hikingPois)).toBe('none');
     expect(map.visibility.get(mapLayerIds.mountainPasses)).toBe('none');
+  });
+
+  const skiLayerIds = [
+    mapLayerIds.skiRunAreas,
+    mapLayerIds.skiRunCasing,
+    mapLayerIds.skiRuns,
+    mapLayerIds.skiRunArrows,
+    mapLayerIds.skiRunLabels,
+    mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiPois,
+  ];
+  const skiMaskedLayerIds = [
+    mapLayerIds.hikingPaths,
+    mapLayerIds.hikingPathDetails,
+    mapLayerIds.hikingBridleways,
+    mapLayerIds.hikingSteps,
+    mapLayerIds.fords,
+    mapLayerIds.hikingPathLabels,
+    mapLayerIds.landcover,
+    mapLayerIds.landcoverDetails,
+    mapLayerIds.landcoverPatterns,
+    mapLayerIds.landcoverPatternDetails,
+  ];
+  const skiUntouchedLayerIds = [
+    mapLayerIds.water,
+    mapLayerIds.waterways,
+    mapLayerIds.glacierAreas,
+    mapLayerIds.protectedAreas,
+    mapLayerIds.cemeteries,
+    mapLayerIds.buildings,
+    mapLayerIds.hikingPois,
+  ];
+
+  it('swaps paths and vegetation for pistes in ski mode without rewriting other choices', () => {
+    const controller = createTestServices().mapLayers;
+    if (controller === null) return;
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+    controller.setLayerVisibility('roads', false);
+    for (const layerId of skiLayerIds) {
+      expect(map.visibility.get(layerId)).toBe('none');
+    }
+
+    expect(controller.setLayerVisibility('ski-runs', true)).toEqual({
+      status: 'success',
+    });
+
+    for (const layerId of skiLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('visible');
+    }
+    for (const layerId of skiMaskedLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('none');
+    }
+    for (const layerId of skiUntouchedLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('visible');
+    }
+    // Lifts show in ski mode even with Roads off; roads themselves stay hidden.
+    expect(map.visibility.get(mapLayerIds.aerialways)).toBe('visible');
+    expect(map.visibility.get(mapLayerIds.aerialwayLabels)).toBe('visible');
+    expect(map.visibility.get(mapLayerIds.roads)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.roadLabels)).toBe('none');
+    expect(mapLayerStore.getState().visibility).toMatchObject({
+      'ski-runs': true,
+      roads: false,
+      'hiking-paths': true,
+      'natural-features': true,
+      'natural-feature-patterns': true,
+    });
+
+    controller.setLayerVisibility('roads', true);
+    expect(map.visibility.get(mapLayerIds.roads)).toBe('visible');
+    controller.setLayerVisibility('roads', false);
+    expect(map.visibility.get(mapLayerIds.roads)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.aerialways)).toBe('visible');
+    expect(map.visibility.get(mapLayerIds.aerialwayLabels)).toBe('visible');
+    expect(map.visibility.get(mapLayerIds.hikingPathLabels)).toBe('none');
+
+    expect(controller.setLayerVisibility('ski-runs', false)).toEqual({
+      status: 'success',
+    });
+
+    for (const layerId of skiLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('none');
+    }
+    expect(map.visibility.get(mapLayerIds.aerialways)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.aerialwayLabels)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.hikingPathLabels)).toBe('none');
+    for (const layerId of [
+      mapLayerIds.hikingPaths,
+      mapLayerIds.hikingPathDetails,
+      mapLayerIds.hikingBridleways,
+      mapLayerIds.hikingSteps,
+      mapLayerIds.fords,
+      mapLayerIds.landcover,
+      mapLayerIds.landcoverDetails,
+      mapLayerIds.landcoverPatterns,
+      mapLayerIds.landcoverPatternDetails,
+    ]) {
+      expect(map.visibility.get(layerId), layerId).toBe('visible');
+    }
+  });
+
+  it('restores saved ski mode on a newly attached map', async () => {
+    const services = createTestServices();
+    const controller = services.mapLayers;
+    if (controller === null) return;
+    const preferences = await services.database.loadMapLayerPreferences();
+    await services.database.saveMapLayerPreferences({
+      ...preferences,
+      visibility: { ...preferences.visibility, 'ski-runs': true, roads: false },
+    });
+    const map = new FakeLayerMap();
+    controller.attach(map as unknown as MapLibreMap);
+
+    await controller.restorePersistedState();
+
+    expect(mapLayerStore.getState().visibility).toMatchObject({
+      'ski-runs': true,
+      roads: false,
+      'hiking-paths': true,
+    });
+    for (const layerId of skiLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('visible');
+    }
+    for (const layerId of skiMaskedLayerIds) {
+      expect(map.visibility.get(layerId), layerId).toBe('none');
+    }
+    expect(map.visibility.get(mapLayerIds.aerialways)).toBe('visible');
+    expect(map.visibility.get(mapLayerIds.roads)).toBe('none');
   });
 
   it('hides area patterns on their own and keeps that choice under natural features', () => {
@@ -5300,6 +5431,7 @@ describe('MapLibreLayerController', () => {
         'places-and-pois': true,
         'imported-tracks': false,
         'track-elevation-gradient': false,
+        'ski-runs': false,
       },
       naturalFeaturePatternsIn3d: false,
       trackTimeMarkers: false,

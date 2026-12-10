@@ -188,6 +188,58 @@ us-west-2, so each new area costs a few transatlantic range requests. Overture's
 credit is "© OpenStreetMap contributors, Overture Maps Foundation"; the OSM half is the
 Shortbread credit, and this source adds the Overture link.
 
+## Downhill pistes: OpenSkiData
+
+The standalone ski tile build converts the worldwide
+[OpenSkiData](https://www.openskidata.org/#downloads) run export into a PMTiles v3
+archive. It is not part of the application build. The `ski_runs` vector layer contains
+lines and areas at z10–13. It includes only runs mapped as operating and with a
+`downhill` activity; this is not live slope or lift status.
+
+| Field      | Meaning                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `color`    | `green`, `blue`, `red`, `black`, `orange`, or `grey` (unknown), by local convention                     |
+| `label`    | Optional original run reference and name, with duplicates removed                                       |
+| `directed` | Present as `true` only on one-way lines with an endpoint drop of at least 5 m, encoded from high to low |
+
+Install Tippecanoe with PMTiles support (Ubuntu 24.04 ships 2.49), then run:
+
+```bash
+pnpm ski:build /tmp/ski-runs.pmtiles
+# Reuse a previously downloaded .geojson or .geojson.gz without accessing the provider:
+pnpm ski:build /tmp/ski-runs.pmtiles --input /tmp/world-runs.geojson.gz
+pnpm ski:verify /tmp/ski-runs.pmtiles
+```
+
+Do not automate downloads more than once per UTC day. The builder validates the upstream
+feature stream, requires at least 50,000 retained runs, and replaces the destination
+only after a successful build no larger than 45,000,000 bytes. It does not download or
+hotlink OpenSkiMap's own map tiles. Verification decodes maximum-zoom samples around
+Gudauri, Whistler, and Niseko before any release can go live.
+
+The ski map workflow runs on Mondays at 03:43 UTC on the default branch. It is
+independent of Pages and pull-request checks. Use the
+[public release manifest](https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json)
+to discover the downloadable archive: replace `latest.json` in that URL with
+`runs/<latest>.pmtiles`, taking `latest` from the JSON. The publisher changes the
+manifest only after an anonymous Range/CORS check and keeps three previous archives. No
+manifest is available until the first successful publication.
+
+Before the first run, configure a project secret API key named `ski-map-publisher`,
+confirm the existing GitHub `SUPABASE_ACCESS_TOKEN` can read API Key metadata and API
+Key Secrets, and ensure the hosted Storage global limit allows 45,000,000-byte objects.
+The publisher key is project-wide, not bucket-scoped. Failed builds, missing
+credentials, and Storage upload errors do not advance the manifest; a missed schedule
+does not require another download.
+
+Derivative data is distributed under the
+[ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Credits:
+[OpenSkiData / OpenSkiMap.org](https://www.openskidata.org/),
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+[Skimap.org](https://skimap.org/),
+[Who's On First](https://whosonfirst.org/docs/licenses/), and
+[© Mapterhorn](https://mapterhorn.com/attribution).
+
 ## Routing tiles
 
 In-browser routing (`src/infrastructure/routing`) reads the configured `detailVector`

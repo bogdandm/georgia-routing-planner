@@ -1,0 +1,48 @@
+name: Ski map
+
+on:
+  schedule:
+    - cron: '43 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ski-map-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if:
+      github.ref_name == github.event.repository.default_branch && github.run_attempt ==
+      1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Tippecanoe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tippecanoe
+      - name: Build and verify the world archive
+        run: |
+          pnpm ski:build "$RUNNER_TEMP/ski-runs.pmtiles"
+          pnpm ski:verify "$RUNNER_TEMP/ski-runs.pmtiles"
+      - name: Publish verified tiles to Storage
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run:
+          pnpm ski:publish "$RUNNER_TEMP/ski-runs.pmtiles" "$(date -u
+          +%F).$GITHUB_RUN_ID"

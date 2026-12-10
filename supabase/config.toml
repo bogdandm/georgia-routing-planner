@@ -2,12 +2,17 @@ project_id = "georgia-routing-planner"
 
 [storage]
 enabled = true
-file_size_limit = "8MiB"
+file_size_limit = "50MiB"
 
 [storage.buckets.track-geometries]
 public = false
 file_size_limit = "8MiB"
 allowed_mime_types = ["application/gzip"]
+
+[storage.buckets.ski-map-data]
+public = true
+file_size_limit = "45000000B"
+allowed_mime_types = ["application/octet-stream", "application/json"]
 
 [functions.track-sync]
 verify_jwt = true

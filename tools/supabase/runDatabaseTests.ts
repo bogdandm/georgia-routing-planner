@@ -21,7 +21,12 @@ try {
   }
   execFileSync(
     'supabase',
-    ['test', 'db', 'supabase/tests/database/track_share.test.sql'],
+    [
+      'test',
+      'db',
+      'supabase/tests/database/track_share.test.sql',
+      'supabase/tests/database/ski_map_data_bucket.test.sql',
+    ],
     {
       stdio: 'inherit',
     },

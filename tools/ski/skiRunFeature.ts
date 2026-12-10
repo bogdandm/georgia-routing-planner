@@ -1,0 +1,123 @@
+import { z } from 'zod';
+
+const upstreamRun = z.object({
+  type: z.literal('Feature'),
+  properties: z.object({
+    type: z.literal('run'),
+    uses: z.array(z.string().min(1)),
+    status: z.string().min(1),
+    difficulty: z.string().nullish(),
+    difficultyConvention: z.string().nullish(),
+    ref: z.string().nullish(),
+    name: z.string().nullish(),
+    oneway: z.boolean().nullish(),
+  }),
+  geometry: z.object({
+    type: z.enum(['LineString', 'Polygon']),
+    coordinates: z.array(z.unknown()),
+  }),
+});
+
+const position = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+  z.number().optional(),
+]);
+const line = z.array(position).min(2);
+const ring = z
+  .array(position)
+  .min(4)
+  .refine((points) => {
+    const start = points[0];
+    const end = points.at(-1);
+    return start && end && start[0] === end[0] && start[1] === end[1];
+  }, 'Polygon rings must close');
+const polygon = z.array(ring).min(1);
+
+type SkiColor = 'green' | 'blue' | 'red' | 'black' | 'orange' | 'grey';
+type Position = [longitude: number, latitude: number];
+type SkiRunFeature = {
+  type: 'Feature';
+  geometry:
+    | { type: 'LineString'; coordinates: Position[] }
+    | { type: 'Polygon'; coordinates: Position[][] };
+  properties: { color: SkiColor; label?: string; directed?: true };
+};
+
+function skiColor(
+  convention: string | null | undefined,
+  difficulty: string | null | undefined,
+): SkiColor {
+  if (
+    convention !== 'europe' &&
+    convention !== 'japan' &&
+    convention !== 'north_america'
+  ) {
+    return 'grey';
+  }
+  switch (difficulty) {
+    case 'novice':
+      return 'green';
+    case 'easy':
+      return convention === 'europe' ? 'blue' : 'green';
+    case 'intermediate':
+      return convention === 'north_america' ? 'blue' : 'red';
+    case 'advanced':
+    case 'expert':
+      return 'black';
+    case 'freeride':
+    case 'extreme':
+      return 'orange';
+    default:
+      return 'grey';
+  }
+}
+
+function withoutElevation([lon, lat]: z.infer<typeof position>): Position {
+  return [lon, lat];
+}
+
+/** Return mapped operating downhill runs only; invalid retained geometry aborts the build. */
+export function toSkiRunFeature(input: unknown): SkiRunFeature | null {
+  const { properties, geometry } = upstreamRun.parse(input);
+  if (!properties.uses.includes('downhill') || properties.status !== 'operating')
+    return null;
+
+  const ref = properties.ref?.trim();
+  const name = properties.name?.trim();
+  const label = ref && name && ref !== name ? `${ref} · ${name}` : ref || name;
+  const output: SkiRunFeature['properties'] = {
+    color: skiColor(properties.difficultyConvention, properties.difficulty),
+  };
+  if (label) output.label = label;
+
+  if (geometry.type === 'Polygon') {
+    const coordinates = polygon
+      .parse(geometry.coordinates)
+      .map((points) => points.map(withoutElevation));
+    return {
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates },
+      properties: output,
+    };
+  }
+
+  const points = line.parse(geometry.coordinates);
+  const startElevation = points[0]?.[2];
+  const endElevation = points.at(-1)?.[2];
+  const coordinates = points.map(withoutElevation);
+  if (
+    properties.oneway === true &&
+    startElevation !== undefined &&
+    endElevation !== undefined &&
+    Math.abs(startElevation - endElevation) >= 5
+  ) {
+    if (startElevation < endElevation) coordinates.reverse();
+    output.directed = true;
+  }
+  return {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates },
+    properties: output,
+  };
+}

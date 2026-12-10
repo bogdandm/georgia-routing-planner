@@ -15,7 +15,7 @@ const listUrl = `${origin}/storage/v1/object/list/ski-map-data`;
 const archiveUrl = `${bucketUrl}/runs/${release}.pmtiles`;
 const publicUrl = `${origin}/storage/v1/object/public/ski-map-data/runs/${release}.pmtiles`;
 const catalogUrl = `${bucketUrl}/latest.json`;
-const catalogInfoUrl = `${origin}/storage/v1/object/info/ski-map-data/latest.json`;
+const catalogInfoUrl = `${origin}/storage/v1/object/info/authenticated/ski-map-data/latest.json`;
 const published = ['2030-01-14.4', '2030-01-07.3', '2029-12-31.2', '2029-12-24.1'];
 const browserOrigin = 'https://trail-planner.bogdandm.com';
 const header = new Uint8Array(127);
@@ -180,7 +180,8 @@ describe('publishSkiRuns', () => {
 
   it('starts history at the first successful publication', async () => {
     const fetch = mockFetch({
-      [catalogInfoUrl]: () => new Response(null, { status: 404 }),
+      [catalogInfoUrl]: () =>
+        Response.json({ code: 'NoSuchKey', statusCode: '404' }, { status: 400 }),
       [listUrl]: () => Response.json([{ name: `${release}.pmtiles` }]),
     });
     await publishSkiRuns(archive, release, origin, accessToken);
@@ -198,6 +199,17 @@ describe('publishSkiRuns', () => {
     });
     await expect(publishSkiRuns(archive, release, origin, accessToken)).rejects.toThrow(
       'Ski catalog release history returned invalid data',
+    );
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe(catalogInfoUrl);
+  });
+
+  it('does not mistake other HTTP 400 responses for a missing catalog', async () => {
+    const fetch = mockFetch({
+      [catalogInfoUrl]: () =>
+        Response.json({ code: 'InvalidRequest', statusCode: '400' }, { status: 400 }),
+    });
+    await expect(publishSkiRuns(archive, release, origin, accessToken)).rejects.toThrow(
+      'Ski catalog release history returned invalid data (HTTP 400)',
     );
     expect(fetch.mock.calls.at(-1)?.[0]).toBe(catalogInfoUrl);
   });

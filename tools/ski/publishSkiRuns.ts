@@ -106,12 +106,21 @@ async function retainedReleases(
 ): Promise<string[]> {
   const response = await request(
     'Read ski catalog release history',
-    `${objectsUrl}/info/${bucket}/latest.json`,
+    `${objectsUrl}/info/authenticated/${bucket}/latest.json`,
     { headers: { apikey: key }, cache: 'no-store' },
-    [200, 404],
+    [200, 400, 404],
   );
   if (response.status === 404) {
     await discardBody(response);
+    return [current];
+  }
+  if (response.status === 400) {
+    // Storage wraps a missing object as HTTP 400 with an embedded 404.
+    await readJson(
+      response,
+      z.object({ code: z.literal('NoSuchKey'), statusCode: z.literal('404') }),
+      'Ski catalog release history',
+    );
     return [current];
   }
   const { metadata } = await readJson(

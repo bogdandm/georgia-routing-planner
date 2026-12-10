@@ -263,10 +263,10 @@ run, lift, or facility is open. Ski mode also redraws OpenFreeMap `landcover`
 `class=wood` with its own colder fill and the tree sign, while the other vegetation
 classes stay unfilled. The OpenMapTiles `subclass` of a lift line is its OSM `aerialway`
 value, so the style draws enclosed cabins (`gondola`, `cable_car`, `mixed_lift`, and for
-stations also `funicular`), surface lifts (`drag_lift`, `t-bar`, `j-bar`, `platter`,
-`rope_tow`, `magic_carpet`), and every other lift type (`chair_lift` and less common
-values) differently, for lines and stations alike. Zip lines (`zip_line`) are a separate
-layer that ski mode hides.
+stations also `funicular` and `railway`), surface lifts (`drag_lift`, `t-bar`, `j-bar`,
+`platter`, `rope_tow`, `magic_carpet`), and every other lift type (`chair_lift` and less
+common values) differently, for lines and stations alike. Zip lines (`zip_line`) are a
+separate layer that ski mode hides.
 
 The ski map workflow runs on Fridays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the

@@ -1730,7 +1730,8 @@ function createBasemapLayers(
         'icon-image': [
           'match',
           ['get', 'lift_type'],
-          ['gondola', 'cable_car', 'mixed_lift', 'funicular'],
+          // Funiculars and rack railways also carry riders in enclosed cars.
+          ['gondola', 'cable_car', 'mixed_lift', 'funicular', 'railway'],
           basemapImageIds.skiCabinLiftStation,
           ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'],
           basemapImageIds.skiSurfaceLiftStation,

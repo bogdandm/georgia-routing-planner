@@ -500,7 +500,13 @@ describe('createHikingMapStyle', () => {
           { type: 'Point', properties: { lift_type: liftType } },
         ),
       );
-    for (const liftType of ['gondola', 'cable_car', 'mixed_lift', 'funicular']) {
+    for (const liftType of [
+      'gondola',
+      'cable_car',
+      'mixed_lift',
+      'funicular',
+      'railway',
+    ]) {
       expect(iconOf(liftType), liftType).toBe(basemapImageIds.skiCabinLiftStation);
     }
     for (const liftType of ['chair_lift', 'goods']) {

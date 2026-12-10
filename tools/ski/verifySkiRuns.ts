@@ -19,7 +19,7 @@ const resorts = [
   { name: 'Niseko', longitude: 140.695, latitude: 42.861 },
 ];
 
-async function verifyArchive(path: string): Promise<void> {
+export async function verifyArchive(path: string): Promise<void> {
   const file = await open(path, 'r');
   try {
     const stats = await file.stat();
@@ -72,9 +72,9 @@ async function verifyArchive(path: string): Promise<void> {
       header.specVersion !== 3 ||
       header.tileType !== TileType.Mvt ||
       header.minZoom !== 10 ||
-      (zoom !== 12 && zoom !== 13)
+      zoom !== 13
     ) {
-      throw new Error('Expected a PMTiles v3 MVT archive with zooms 10–13 or 10–12');
+      throw new Error('Expected a PMTiles v3 MVT archive with zooms 10–13');
     }
 
     let colored = 0;
@@ -87,18 +87,49 @@ async function verifyArchive(path: string): Promise<void> {
         ((1 - Math.asinh(Math.tan((latitude * Math.PI) / 180)) / Math.PI) / 2) * width,
       );
       let features = 0;
+      let stations = 0;
       for (let y = centerY - 1; y <= centerY + 1; y++) {
         for (let x = centerX - 1; x <= centerX + 1; x++) {
           const tile = await archive.getZxy(zoom, x, y);
           if (!tile) continue;
-          const layer = new VectorTile(new Pbf(new Uint8Array(tile.data))).layers
-            .ski_runs;
-          if (!layer) continue;
-          for (let i = 0; i < layer.length; i++) {
-            const feature = layer.feature(i);
+          const { ski_lift_stations: stationLayer, ski_runs: runLayer } =
+            new VectorTile(new Pbf(new Uint8Array(tile.data))).layers;
+          const tileContext = `${name} tile ${String(zoom)}/${String(x)}/${String(y)}`;
+          if (stationLayer) {
+            for (let i = 0; i < stationLayer.length; i++) {
+              const station = stationLayer.feature(i);
+              const { lift_type: liftType, name: stationName } = station.properties;
+              const context = `${tileContext}, ski_lift_stations feature ${String(i)}`;
+              if (
+                typeof liftType !== 'string' ||
+                !/^[a-z][a-z0-9_-]*$/.test(liftType) ||
+                liftType === 'zip_line'
+              ) {
+                throw new Error(`${context}: missing or invalid lift_type`);
+              }
+              if (station.type !== 1 || station.loadGeometry().length !== 1) {
+                throw new Error(`${context}: expected point geometry`);
+              }
+              for (const key of Object.keys(station.properties)) {
+                if (key !== 'lift_type' && key !== 'name') {
+                  throw new Error(`${context}: unexpected property ${key}`);
+                }
+              }
+              if (
+                'name' in station.properties &&
+                (typeof stationName !== 'string' || !stationName.trim())
+              ) {
+                throw new Error(`${context}: invalid name`);
+              }
+              stations++;
+            }
+          }
+          if (!runLayer) continue;
+          for (let i = 0; i < runLayer.length; i++) {
+            const feature = runLayer.feature(i);
             const { properties, type } = feature;
             const { color, label, directed } = properties;
-            const context = `${name} tile ${String(zoom)}/${String(x)}/${String(y)}, feature ${String(i)}`;
+            const context = `${tileContext}, ski_runs feature ${String(i)}`;
             for (const key of Object.keys(properties)) {
               if (key !== 'color' && key !== 'label' && key !== 'directed') {
                 throw new Error(`${context}: unexpected property ${key}`);
@@ -135,7 +166,11 @@ async function verifyArchive(path: string): Promise<void> {
       }
       if (features === 0)
         throw new Error(`${name}: no ski_runs features at zoom ${String(zoom)}`);
-      counts.push(`${name}: ${String(features)}`);
+      if (stations === 0)
+        throw new Error(
+          `${name}: no ski_lift_stations features at zoom ${String(zoom)}`,
+        );
+      counts.push(`${name}: ${String(features)} runs, ${String(stations)} stations`);
     }
 
     if (colored === 0 || directional === 0) {
@@ -159,7 +194,9 @@ async function main(args: string[]): Promise<void> {
   await verifyArchive(archivePath);
 }
 
-main(process.argv.slice(2)).catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  await main(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}

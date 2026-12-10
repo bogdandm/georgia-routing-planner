@@ -191,10 +191,10 @@ Shortbread credit, and this source adds the Overture link.
 ## Downhill pistes: OpenSkiData
 
 The standalone ski tile build converts the worldwide
-[OpenSkiData](https://www.openskidata.org/#downloads) run export into a PMTiles v3
-archive. It is not part of the application build. The `ski_runs` vector layer contains
-lines and areas at z10–13. It includes only runs mapped as operating and with a
-`downhill` activity; this is not live slope or lift status.
+[OpenSkiData](https://www.openskidata.org/#downloads) runs and lifts GeoJSON exports
+into one PMTiles v3 archive. It is not part of the application build. The `ski_runs`
+vector layer contains lines and areas at z10–13. It includes only runs mapped as
+operating and with a `downhill` activity; this is not live slope or lift status.
 
 | Field      | Meaning                                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------- |
@@ -202,30 +202,45 @@ lines and areas at z10–13. It includes only runs mapped as operating and with 
 | `label`    | Optional original run reference and name, with duplicates removed                                       |
 | `directed` | Present as `true` only on one-way lines with an endpoint drop of at least 5 m, encoded from high to low |
 
+The `ski_lift_stations` vector layer contains points at z12–13. OpenSkiData embeds
+mapped station points (including mid-stations) in each lift's `stations` array. The
+builder uses the explicit `liftId` to take the type from the owning lift, not from a
+nearby lift line. It skips unlinked and zip-line stations, collapses coincident points
+with the same type, and does not infer stations from lift endpoints.
+
+| Field       | Meaning                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `lift_type` | Raw OpenSkiData `liftType`, such as `gondola`, `chair_lift`, `t-bar`, or `magic_carpet` |
+| `name`      | Optional original station name                                                          |
+
 Install Tippecanoe with PMTiles support (Ubuntu 24.04 ships 2.49), then run:
 
 ```bash
 pnpm ski:build /tmp/ski-runs.pmtiles
-# Reuse a previously downloaded .geojson or .geojson.gz without accessing the provider:
-pnpm ski:build /tmp/ski-runs.pmtiles --input /tmp/world-runs.geojson.gz
+# Reuse both .geojson or .geojson.gz inputs without accessing the provider:
+pnpm ski:build /tmp/ski-runs.pmtiles \
+  --input /tmp/world-runs.geojson.gz \
+  --lifts-input /tmp/world-lifts.geojson.gz
 pnpm ski:verify /tmp/ski-runs.pmtiles
 ```
 
-Do not automate downloads more than once per UTC day. The builder validates the upstream
-feature stream, requires at least 50,000 retained runs, and replaces the destination
+Do not automate downloads more than once per UTC day. The builder downloads only the
+exports without local inputs. It validates the upstream feature streams, requires at
+least 50,000 retained runs and a nonempty station layer, and replaces the destination
 only after a successful build no larger than 45,000,000 bytes. It does not download or
-hotlink OpenSkiMap's own map tiles. Verification decodes maximum-zoom samples around
+hotlink OpenSkiMap's own map tiles. Verification decodes both layers at z13 around
 Gudauri, Whistler, and Niseko before any release can go live.
 
 When running `pnpm dev`, Vite automatically serves
 `~/.cache/trail-planner/ski/world-ski.pmtiles` if it exists. No configuration or
 environment variable is required. If it has not been built, the tile endpoints return
 404 without affecting the app or starting a download. For a local build from a
-previously downloaded dump:
+previously downloaded dumps:
 
 ```bash
 pnpm ski:build "$HOME/.cache/trail-planner/ski/world-ski.pmtiles" \
-  --input "$HOME/.cache/trail-planner/ski/world-runs.geojson.gz"
+  --input "$HOME/.cache/trail-planner/ski/world-runs.geojson.gz" \
+  --lifts-input "$HOME/.cache/trail-planner/ski/world-lifts.geojson.gz"
 ```
 
 The next tile request can discover the first build without a Vite restart.

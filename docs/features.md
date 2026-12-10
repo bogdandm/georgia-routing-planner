@@ -517,33 +517,38 @@ snow-depth chart follows the dates: one forecast-card-sized frame plotting depth
 route distance edge to edge, with whole-kilometre grid lines, the deepest snow labelled
 in a small gap above it, the shallowest marked by a dashed line and labelled when it
 differs, and a legend. Model grid cells average the terrain over 7–9 km, so the chart
-runs a degree-day snow model at each location's own elevation from 1 September on the
-hourly temperature and precipitation of the ECMWF IFS and DWD ICON-EU cells around the
-route: one solid line per model with the band between them shaded, and the IFS grid's
-own depth dashed as a reference. ICON-EU forecasts five days, so its line is missing on
-later dates. The chart samples the route about every 2 km (start and finish included, at
-most 16 locations) and reads each in the hour the hiker passes it under **Route
-timing**, for any route length. It appears once both models have answered; a model that
-fails drops its line and retries when the app becomes visible again. While the models
-load, a skeleton of the same size with their progress keeps the chart's room once a
-loaded forecast card shows snow on the chosen date; otherwise nothing is reserved and
-the chart may push the cards down when it appears. Hovering reads out the distance and
-every line's depth and traces the point on the map; a click moves the map there. **By
-elevation** shows the daytime forecast at the highest, median-elevation, and lowest
-profile points. **Along the route** uses **Route timing** to show where the hiker is
-every three hours and at the finish. Each card summarizes the hours from its arrival
-hour until the next checkpoint; the finish covers its arrival hour. Every hour is
-forecast at the highest point the hiker passes during that hour, so a window that climbs
-or descends shows the weather along the way rather than at one point, and a summit
-between two full hours is not missed. Hours after midnight use the next date's forecast.
-Forecast checkpoints are offered only for day hikes shorter than 30 km and 12 hours;
-slowing a track past 12 hours hides them until the pace is reduced. This restriction
-does not hide the timing controls or map labels. Cards reuse the 7-day forecast rows
-from Weather and request each location with its profile elevation. A route card shows
-the highest elevation of its hours. Clicking a loaded forecast row opens Weather with
-the full forecast at that location and elevation (for a route card, its highest point),
-labelled with the card's point or time. Failed track forecasts retry automatically as in
-Weather when the app becomes visible again.
+runs a snow model at each location's own elevation from 1 September on the hourly
+temperature, precipitation, and wind of the ECMWF IFS and DWD ICON-EU cells around the
+route. Its snow mass gains the solid share of precipitation and loses a degree-day melt;
+its density follows the ECMWF IFS land surface scheme (fresh snow by temperature and
+wind, settling under the snow's weight, metamorphism, and meltwater compaction). On
+daily observations at 11 SNOTEL stations at US ski areas over two seasons, its bulk
+density was within 20 kg/m³; the remaining depth error there comes from model
+precipitation. The chart draws one solid line per model with the band between them
+shaded, and the IFS grid's own depth dashed as a reference. ICON-EU forecasts five days,
+so its line is missing on later dates. The chart samples the route about every 2 km
+(start and finish included, at most 16 locations) and reads each in the hour the hiker
+passes it under **Route timing**, for any route length. It appears once both models have
+answered; a model that fails drops its line and retries when the app becomes visible
+again. While the models load, a skeleton of the same size with their progress keeps the
+chart's room once a loaded forecast card shows snow on the chosen date; otherwise
+nothing is reserved and the chart may push the cards down when it appears. Hovering
+reads out the distance and every line's depth and traces the point on the map; a click
+moves the map there. **By elevation** shows the daytime forecast at the highest,
+median-elevation, and lowest profile points. **Along the route** uses **Route timing**
+to show where the hiker is every three hours and at the finish. Each card summarizes the
+hours from its arrival hour until the next checkpoint; the finish covers its arrival
+hour. Every hour is forecast at the highest point the hiker passes during that hour, so
+a window that climbs or descends shows the weather along the way rather than at one
+point, and a summit between two full hours is not missed. Hours after midnight use the
+next date's forecast. Forecast checkpoints are offered only for day hikes shorter than
+30 km and 12 hours; slowing a track past 12 hours hides them until the pace is reduced.
+This restriction does not hide the timing controls or map labels. Cards reuse the 7-day
+forecast rows from Weather and request each location with its profile elevation. A route
+card shows the highest elevation of its hours. Clicking a loaded forecast row opens
+Weather with the full forecast at that location and elevation (for a route card, its
+highest point), labelled with the card's point or time. Failed track forecasts retry
+automatically as in Weather when the app becomes visible again.
 
 #### Time markers
 

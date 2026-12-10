@@ -1228,11 +1228,13 @@ describe('route snow depth', () => {
     const wet = forcingSeries(1_000, (index) => ({
       temperatureCelsius: 4,
       precipitationMm: index === 0 ? 10 : 0,
+      windSpeedMetresPerSecond: 0,
       snowDepthCm: 7,
     }));
     const dry = forcingSeries(1_000, () => ({
       temperatureCelsius: -10,
       precipitationMm: 0,
+      windSpeedMetresPerSecond: 0,
       snowDepthCm: null,
     }));
     const histories = simulateTrackSnowDepth(
@@ -1246,10 +1248,10 @@ describe('route snow depth', () => {
 
     // 0 km and the 2 km tie read the wet cell, 4 km the dry one. The wet cell's rain
     // stays rain at 1,000 m; at 1,500 m it is +0.75 °C, so seven eighths of 12.5 mm
-    // fall as snow, less a little melt.
+    // fall as snow of 113.5 kg/m³, less a little melt, then settle: about 9.4 cm.
     expect(histories.map((history) => history.modelledCm[0])).toEqual([
       0,
-      expect.closeTo(10.81, 1),
+      expect.closeTo(9.37, 1),
       0,
     ]);
     expect(histories.map((history) => history.gridCm[0])).toEqual([7, 7, null]);
@@ -1267,13 +1269,15 @@ describe('route snow depth', () => {
         forcingSeries(1_000, (index) => ({
           temperatureCelsius: 4,
           precipitationMm: index === 0 ? 10 : 0,
+          windSpeedMetresPerSecond: 0,
           snowDepthCm: 0,
         })),
       ],
     );
 
-    // −2.5 °C at 2,000 m and 50% more precipitation: 15 mm of fresh snow, 15 cm deep.
-    expect(history?.modelledCm[0]).toBeCloseTo(15, 0);
+    // −2.5 °C at 2,000 m and 50% more precipitation: 15 mm of fresh snow at 94 kg/m³,
+    // which settles to about 95 kg/m³ within the hour.
+    expect(history?.modelledCm[0]).toBeCloseTo(15.8, 1);
     expect(history?.gridCm[0]).toBe(0);
   });
 
@@ -1292,6 +1296,7 @@ describe('route snow depth', () => {
         forcingSeries(1_000, (index) => ({
           temperatureCelsius: 10,
           precipitationMm: 0,
+          windSpeedMetresPerSecond: 0,
           snowDepthCm: index === 10 ? null : index,
         })),
       ],

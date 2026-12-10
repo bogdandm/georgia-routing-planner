@@ -533,17 +533,18 @@ not retried; each attempt gets the full 15 s timeout.
 
 ### Route snow history
 
-The track snow-depth chart reads hourly `temperature_2m`, `precipitation`, and
-`snow_depth` from `https://historical-forecast-api.open-meteo.com/v1/forecast`, which
-joins archived and current runs into one series, so a single request covers 1 September
-through the day after the last forecast date. There is one request per model
-(`ecmwf_ifs`, `icon_eu`) with up to six route coordinates about 5 km apart,
-`elevation=nan` and `cell_selection=nearest`, so each location returns its grid cell's
-own height and unadjusted values; the snow model applies the height difference itself.
-ICON-EU values end with its five-day forecast. Open-Meteo counts each coordinate and
-every two weeks as one call, so a route costs about 2 × 6 × (weeks since 1 September
-÷ 2) calls each time the forecast opens: about 90 in December and 200 in April. Requests
-share the point forecast's timeout and retries.
+The track snow-depth chart reads hourly `temperature_2m`, `precipitation`,
+`wind_speed_10m` (in m/s), and `snow_depth` from
+`https://historical-forecast-api.open-meteo.com/v1/forecast`, which joins archived and
+current runs into one series, so a single request covers 1 September through the day
+after the last forecast date. There is one request per model (`ecmwf_ifs`, `icon_eu`)
+with up to six route coordinates about 5 km apart, `elevation=nan` and
+`cell_selection=nearest`, so each location returns its grid cell's own height and
+unadjusted values; the snow model applies the height difference itself. ICON-EU values
+end with its five-day forecast. Open-Meteo counts each coordinate and every two weeks as
+one call, so a route costs about 2 × 6 × (weeks since 1 September ÷ 2) calls each time
+the forecast opens: about 90 in December and 200 in April. Requests share the point
+forecast's timeout and retries.
 
 Reanalysis was compared on one Borjomi hike and rejected: ERA5 arrives about six days
 late, after the snowfall that mattered, and moved depths by up to 17 cm without matching

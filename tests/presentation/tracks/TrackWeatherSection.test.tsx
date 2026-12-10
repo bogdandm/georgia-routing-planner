@@ -323,6 +323,7 @@ describe('TrackWeatherSection', () => {
         time: `2026-07-${String(1 + Math.floor(index / 24)).padStart(2, '0')}T${String(index % 24).padStart(2, '0')}:00`,
         temperatureCelsius: -5,
         precipitationMm: index < 24 ? 2 : 0,
+        windSpeedMetresPerSecond: 3,
         snowDepthCm: 30,
       }));
       return {

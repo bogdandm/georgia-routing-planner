@@ -472,12 +472,14 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           time: 'iso8601',
           temperature_2m: '°C',
           precipitation: 'mm',
+          wind_speed_10m: 'm/s',
           snow_depth: 'm',
         },
         hourly: {
           time,
           temperature_2m: temperatures,
           precipitation: temperatures.map((value) => (value === null ? null : 1.5)),
+          wind_speed_10m: temperatures.map((value) => (value === null ? null : 4)),
           snow_depth: temperatures.map((value, index) =>
             value === null || index === 2 ? null : 0.25,
           ),
@@ -526,7 +528,8 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         timeformat: 'iso8601',
         temperature_unit: 'celsius',
         precipitation_unit: 'mm',
-        hourly: 'temperature_2m,precipitation,snow_depth',
+        wind_speed_unit: 'ms',
+        hourly: 'temperature_2m,precipitation,wind_speed_10m,snow_depth',
       });
       expect(result.map((series) => series.cellElevationMeters)).toEqual([
         1_260, 1_576,
@@ -536,6 +539,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         time: '2026-12-01T00:00',
         temperatureCelsius: -2,
         precipitationMm: 1.5,
+        windSpeedMetresPerSecond: 4,
         snowDepthCm: 25,
       });
       // A missing grid depth stays unknown without ending the series.

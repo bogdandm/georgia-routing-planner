@@ -81,6 +81,8 @@ export interface SnowForcingHour {
   readonly time: string;
   readonly temperatureCelsius: number;
   readonly precipitationMm: number;
+  /** 10 m wind, which makes fresh snow denser. */
+  readonly windSpeedMetresPerSecond: number;
   /** The model's own snow depth in the cell; null where the model omits it. */
   readonly snowDepthCm: number | null;
 }

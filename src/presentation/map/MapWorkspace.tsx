@@ -2113,7 +2113,7 @@ export function MapWorkspace({
             downloadFile(filename, 'video/mp4', video);
           },
     onOpenTrackVideoWindow:
-      trackVideo === null
+      trackVideo === null || mapLayers === null
         ? null
         : (aspect, lightingChanges) => {
             const { route, timeZone, filename } = trackVideo(lightingChanges);
@@ -2125,6 +2125,7 @@ export function MapWorkspace({
               timeZone,
               filename,
               route,
+              mapContent: mapLayers.createTrackVideoMapContent(),
             });
           },
   };

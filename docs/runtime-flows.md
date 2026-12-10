@@ -593,30 +593,30 @@ every 5 s of hike time and measure the stay from its first point among those ski
 each scan ends at three minutes or the radius, and a scan that runs out of segment ends
 the search in that segment; and paused-recorder gaps, which rest at the gap's start
 however short they are. A stop that starts where the previous ended continues it, its
-points draw at its first one, and it plays 0.1 s per minute up to 0.6 s, scaled down so
-stops stay within a quarter of the video; stops at the very start and end play none. The
-rest of the video goes to walking along the drawn path: each step takes time in
-proportion to its length over a pace factor, the walking pace over ±150 m around it
-relative to the route's average raised to 0.35 and clamped to 0.75–1.35. Segment waits
-take no time. Frames sample this axis through a half-cosine ease over the first and last
-8 %, the last pinned to the route's last point, and interpolate position, real time,
-distance, and scaled climb between the bracketing points. Longitudes are unwrapped
-first, so a route across the antimeridian is travelled the short way, and each frame's
-center and hiker are shifted back within ±180°. The camera center uses a triangular
-half-second average each side, kept within 120 px of the hiker, while the trace point
-keeps the exact position. The route's profile segments (macro segments of
-`ElevationProfile`) are placed on the timing route by `trackVideoSegments`, which finds
-each end among the route's points by coordinate, since a profile leaves out spans
-without elevation. `courseSegments` makes them back-to-back from the start to the
-finish, joins one shorter than 300 m to its neighbour, and treats a route without
-segments as one flat stretch. `courseBearings` reads each frame's course 12 frames
-ahead: the bearing across a window of 7 % of the route (0.4–1.2 km) each side, slid to
-stay inside that position's segment; where the window's ends lie closer than a tenth of
-its length, at a turnaround or around a loop, the previous heading holds. Headings are
-made continuous, each taken the short way round from the one before, then averaged twice
-over ±22 frames, so a turn into the next segment is more than half done when the hiker
-reaches it and a reversal turns through a side. Zoom and pitch come from the user's
-camera, clamped to 12–16 and at most 60°.
+points draw at its first one, and from 15 minutes on it plays its real time at 2000× up
+to 1 s, scaled down so stops stay within a quarter of the video; shorter stops and stops
+at the very start and end play none. The rest of the video goes to walking along the
+drawn path: each step takes time in proportion to its length over a pace factor, the
+walking pace over ±150 m around it relative to the route's average raised to 0.35 and
+clamped to 0.75–1.35. Segment waits take no time. Frames sample this axis through a
+half-cosine ease over the first and last 8 %, the last pinned to the route's last point,
+and interpolate position, real time, distance, and scaled climb between the bracketing
+points. Longitudes are unwrapped first, so a route across the antimeridian is travelled
+the short way, and each frame's center and hiker are shifted back within ±180°. The
+camera center uses a triangular half-second average each side, kept within 120 px of the
+hiker, while the trace point keeps the exact position. The route's profile segments
+(macro segments of `ElevationProfile`) are placed on the timing route by
+`trackVideoSegments`, which finds each end among the route's points by coordinate, since
+a profile leaves out spans without elevation. `courseSegments` makes them back-to-back
+from the start to the finish, joins one shorter than 300 m to its neighbour, and treats
+a route without segments as one flat stretch. `courseBearings` reads each frame's course
+12 frames ahead: the bearing across a window of 7 % of the route (0.4–1.2 km) each side,
+slid to stay inside that position's segment; where the window's ends lie closer than a
+tenth of its length, at a turnaround or around a loop, the previous heading holds.
+Headings are made continuous, each taken the short way round from the one before, then
+averaged twice over ±22 frames, so a turn into the next segment is more than half done
+when the hiker reaches it and a reversal turns through a side. Zoom and pitch come from
+the user's camera, clamped to 12–16 and at most 60°.
 
 The facade stops with an `AbortError` without starting while the map is moving or
 another scripted camera runs, so it never restores over a move already under way. It
@@ -670,22 +670,31 @@ Supabase client and gives the layer controller a preferences repository that loa
 never saves, and `main.tsx` renders `TrackVideoRecorderPage` instead of the workspace.
 The page announces itself on the `trail-planner-track-video` `BroadcastChannel`, and the
 opener answers once with the job (camera, terrain mode, sun minute, time zone, file
-name, and the cloneable route) and closes its channel. Without an answer within 10 s, as
-after the opener's tab closed or the window reloaded, the page reports that the
-recording details did not arrive. The page restores the stored layer choices before
-mounting the map, so the map's first draw consumes the sun-shadow session start before
-the job's minute is set. The map is created non-interactive with its pixel ratio and
-without resize tracking, because `resize` and `setPixelRatio` fire an untagged
-`movestart` that would stop the recording. The whole page takes its frames from
-`keepPageDrawingInBackground` from the start, the same scheduler with its own
-`requestAnimationFrame`, because MapLibre already waits for a frame while it creates the
-map and loads its style, before the recording loop could take over; a window minimized
-early therefore still starts. The page then enters 3D when asked, retrying a failed
-switch after `terrainRetryDelaysMs` like the workspace's 3D control, sets the sun
-minute, draws the route's segments, and calls the same `recordTrackVideo` with the
-frame's `overlayBottomShare`, the share of the frame height `MapVideoRecorder` keeps
-clear under the plate (14 % for 9:16). It downloads the MP4, shows that briefly, and
-closes itself; a failure stays on screen.
+name, the cloneable route, and `MapLibreLayerController.createTrackVideoMapContent()`)
+and closes its channel. Without an answer within 10 s, as after the opener's tab closed
+or the window reloaded, the page reports that the recording details did not arrive. The
+map content is what the main controller draws from memory: layer visibility with the
+relief the weather map hides shown again, both opacities including unreleased drags,
+track geometry and endpoints, time labels, grade highlight, saved and track markers,
+both border-zone owners, and the Sentinel scene (one still loading included) or mosaic
+while Sentinel imagery is visible. Pointer-driven overlays and the weather map are not
+part of it. The page restores the stored layer choices and then calls
+`showTrackVideoMapContent`, which replaces them in the window's store and fields, before
+mounting the map, so `attach` draws the content and the map's first draw consumes the
+sun-shadow session start before the job's minute is set. The map is created
+non-interactive with its pixel ratio and without resize tracking, because `resize` and
+`setPixelRatio` fire an untagged `movestart` that would stop the recording. The whole
+page takes its frames from `keepPageDrawingInBackground` from the start, the same
+scheduler with its own `requestAnimationFrame`, because MapLibre already waits for a
+frame while it creates the map and loads its style, before the recording loop could take
+over; a window minimized early therefore still starts. Once the map has started,
+`applyTrackVideoSentinel` applies the scene, or begins and applies the mosaic, and a
+failure stops the recording with its problem code. The page then enters 3D when asked,
+retrying a failed switch after `terrainRetryDelaysMs` like the workspace's 3D control,
+sets the sun minute, and calls the same `recordTrackVideo` with the frame's
+`overlayBottomShare`, the share of the frame height `MapVideoRecorder` keeps clear under
+the plate (14 % for 9:16). It downloads the MP4, shows that briefly, and closes itself;
+a failure stays on screen.
 
 After dark each frame carries a `VideoFlashlight`, a 25 × 25 grid of rays fanning out
 from the hiker over ±40° with points a squared share of the 300 m reach apart, and the

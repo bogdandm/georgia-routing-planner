@@ -180,11 +180,14 @@ const gapWalkingMetersPerSecond = 1;
  */
 const stopAnchorSpacingSeconds = 5;
 /**
- * A stop plays this much video per minute it lasted, up to the maximum: the hiker
- * visibly rests while the clock and the light run on, without long still stretches.
+ * A stop plays its real time this many times faster, up to the maximum: the hiker
+ * visibly rests while the clock and the light run on, without long still stretches. A
+ * stop shorter than `stopMinimumPlayedSeconds` plays none, so the route closes up around
+ * it, the clock jumping over it.
  */
-const stopVideoSecondsPerMinute = 0.1;
-const maximumStopVideoSeconds = 0.6;
+const stopSpeedup = 2_000;
+const maximumStopVideoSeconds = 1;
+const stopMinimumPlayedSeconds = 15 * 60;
 /** Mini-profile resolution: elevation samples across the whole route. */
 const profileSamples = 120;
 const minuteMs = 60_000;
@@ -338,7 +341,8 @@ interface VideoTimeline {
  * On recorded time, a paused recorder (a gap of at least `gapMinimumSeconds` covered
  * slower than `gapMaximumMetersPerSecond`) gets a resting point at the gap's start,
  * timed so the gap's distance is then walked at `gapWalkingMetersPerSecond`. The step
- * to that point is a rest (`pausedSteps`), a stop however short the pause was.
+ * to that point is a rest (`pausedSteps`), a stop however short the pause was, so the
+ * pause is held in place rather than walked.
  */
 function withRestPoints(
   points: readonly TrackTimingPoint[],
@@ -409,8 +413,10 @@ function easedTime(share: number): number {
  * drawn path by distance, nudged by the local pace (see `paceInfluence`), and eased in
  * and out at its ends. On recorded time, a stop (a stay within `stopRadiusMeters` for
  * `stopMinimumSeconds`, GPS jitter included, or a paused recorder's rest in
- * `pausedSteps`) plays briefly with the hiker held at its first point; stops at the
- * very start and end take no time. Waits between recorded segments take no time either.
+ * `pausedSteps`) holds the hiker at its first point and plays at `stopSpeedup`, up to
+ * `maximumStopVideoSeconds`, once it lasts `stopMinimumPlayedSeconds`; shorter stops and
+ * stops at the very start and end take no time. Waits between recorded segments take no
+ * time either.
  */
 function videoTimeline(
   points: readonly TrackTimingPoint[],
@@ -551,9 +557,9 @@ function videoTimeline(
   const leadingStop = stopOfStep[1] ?? -1;
   const trailingStop = stopOfStep.at(-1) ?? -1;
   const stopVideoSeconds = stops.map((seconds, stop) =>
-    stop === leadingStop || stop === trailingStop
+    stop === leadingStop || stop === trailingStop || seconds < stopMinimumPlayedSeconds
       ? 0
-      : Math.min(maximumStopVideoSeconds, (seconds / 60) * stopVideoSecondsPerMinute),
+      : Math.min(maximumStopVideoSeconds, seconds / stopSpeedup),
   );
   const allStopsSeconds = stopVideoSeconds.reduce((sum, seconds) => sum + seconds, 0);
   // Many stops share the stop allowance; a route that never moves is all stop.

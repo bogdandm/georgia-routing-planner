@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { mapLayerStore } from '@/presentation/map/mapLayerStore';
 import {
   openTrackVideoWindow,
   readTrackVideoJob,
@@ -29,6 +30,30 @@ const job: TrackVideoJob = {
     ascentMeters: undefined,
     segments: [],
     fixedSunInstantMs: null,
+  },
+  mapContent: {
+    visibility: mapLayerStore.getState().visibility,
+    openStreetMapOpacity: 1,
+    importedTrackOpacity: 0.8,
+    importedTrackGeometry: {
+      type: 'MultiLineString',
+      coordinates: [
+        [
+          [43.1, 42.7],
+          [43.2, 42.7],
+        ],
+      ],
+    },
+    importedTrackEndpoints: [
+      { kind: 'finish', coordinate: [43.2, 42.7] },
+      { kind: 'start', coordinate: [43.1, 42.7] },
+    ],
+    importedTrackTimeLabels: [],
+    importedTrackHighlightSegments: [],
+    savedMarkers: [],
+    trackMarkers: [],
+    borderZones: { track: null, viewport: null },
+    sentinel: null,
   },
 };
 

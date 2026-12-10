@@ -1173,6 +1173,21 @@ export function MapPointWeather({
         sx={{ color: 'text.secondary', mb: 0.25 }}
       >
         <Trans>Weather · next 3 h</Trans>
+        {current?.status === 'ready' ? (
+          <>
+            {' · '}
+            <Link
+              variant="caption"
+              href={weatherProviderConfiguration.attributionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t`Weather data by Open-Meteo`}
+            >
+              {/* eslint-disable-next-line lingui/no-unlocalized-strings -- Provider name. */}
+              {'Open-Meteo'}
+            </Link>
+          </>
+        ) : null}
       </Typography>
       {content}
     </Box>

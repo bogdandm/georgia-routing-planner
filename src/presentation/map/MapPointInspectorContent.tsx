@@ -438,6 +438,8 @@ export function MapPointInspectorContent({
           [wideSheetQuery]: {
             gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
             columnGap: 3,
+            // The right column's first line sits beside the close button.
+            pr: 4,
           },
         }}
       >

@@ -447,25 +447,33 @@ export function TrackWeatherSection({
         hasVisibleWeatherSnowDepth(checkpointSnowDepth(checkpoint)),
       ));
   // The heading of the snow chart opens the snow model at the highest point, run on the
-  // same IFS season weather as the cards; its forecast supplies the current hour.
+  // same IFS season weather as the cards at the profile's elevation. Any loaded elevation
+  // card supplies the local current hour; the three share the route's time zone.
   const highest = elevationLocations.highest;
-  const highestState = forecasts.get(locationKey(highest));
+  const currentTime = [
+    highest,
+    elevationLocations.median,
+    elevationLocations.lowest,
+  ].flatMap((location) => {
+    const state = forecasts.get(locationKey(location));
+    return state?.status === 'ready' ? [state.forecast.current.time] : [];
+  })[0];
   const highestSnowpack = useMemo(
     () =>
-      ifsForcing?.status === 'ready' && highestState?.status === 'ready'
+      ifsForcing?.status === 'ready' && currentTime !== undefined
         ? trackLocationSnowpack(
             highest,
             snowForcing.locations,
             ifsForcing.series,
-            highestState.forecast.elevationMeters,
-            highestState.forecast.current.time,
+            highest.elevationMeters,
+            currentTime,
           )
         : null,
-    [highest, highestState, ifsForcing, snowForcing.locations],
+    [currentTime, highest, ifsForcing, snowForcing.locations],
   );
   const [highestReportOpen, setHighestReportOpen] = useState(false);
   const highestReportLink =
-    highestSnowpack === null || highestState?.status !== 'ready' ? null : (
+    highestSnowpack === null || currentTime === undefined ? null : (
       <>
         <Link
           component="button"
@@ -484,13 +492,13 @@ export function TrackWeatherSection({
             setHighestReportOpen(false);
           }}
           snowpack={highestSnowpack}
-          elevationMeters={highestState.forecast.elevationMeters}
+          elevationMeters={highest.elevationMeters}
           coordinate={{
             longitude: highest.coordinate[0],
             latitude: highest.coordinate[1],
           }}
           placeName={t`Highest point of the track`}
-          currentTime={highestState.forecast.current.time}
+          currentTime={currentTime}
         />
       </>
     );

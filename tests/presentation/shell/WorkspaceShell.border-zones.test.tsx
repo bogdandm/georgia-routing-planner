@@ -136,10 +136,14 @@ describe('WorkspaceShell border zones', () => {
         'The track enters a border zone: Georgia and Armenia',
       ),
     ).toBeVisible();
-    const zones = lastTrackZones(setBorderZones);
-    expect(zones?.features.some(({ geometry }) => geometry.type === 'Polygon')).toBe(
-      true,
-    );
+    // The map receives the zones in a passive effect that can run after the alert renders.
+    const zones = await vi.waitFor(() => {
+      const latest = lastTrackZones(setBorderZones);
+      expect(latest?.features.some(({ geometry }) => geometry.type === 'Polygon')).toBe(
+        true,
+      );
+      return latest;
+    });
     // The track starts inside Georgia's zone, so its one entry is the start.
     expect(
       zones?.features.flatMap(({ geometry }) =>

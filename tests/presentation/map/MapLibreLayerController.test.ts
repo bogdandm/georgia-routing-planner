@@ -1039,6 +1039,8 @@ describe('MapLibreLayerController', () => {
   });
 
   const skiLayerIds = [
+    mapLayerIds.skiForests,
+    mapLayerIds.skiForestPatterns,
     mapLayerIds.skiRunAreas,
     mapLayerIds.skiRunCasing,
     mapLayerIds.skiRuns,
@@ -1113,6 +1115,12 @@ describe('MapLibreLayerController', () => {
     expect(map.visibility.get(mapLayerIds.aerialways)).toBe('visible');
     expect(map.visibility.get(mapLayerIds.aerialwayLabels)).toBe('visible');
     expect(map.visibility.get(mapLayerIds.hikingPathLabels)).toBe('none');
+    // Ski-mode forests are vegetation too: Natural features off hides them.
+    controller.setLayerVisibility('natural-features', false);
+    expect(map.visibility.get(mapLayerIds.skiForests)).toBe('none');
+    expect(map.visibility.get(mapLayerIds.skiRuns)).toBe('visible');
+    controller.setLayerVisibility('natural-features', true);
+    expect(map.visibility.get(mapLayerIds.skiForests)).toBe('visible');
 
     expect(controller.setLayerVisibility('ski-runs', false)).toEqual({
       status: 'success',

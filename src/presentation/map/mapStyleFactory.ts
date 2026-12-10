@@ -749,6 +749,21 @@ function createBasemapLayers(
       },
     },
     {
+      // Ski mode replaces the vegetation fills with forests alone, in a colder colour;
+      // meadows, scrub, and farmland stay plain land.
+      id: mapLayerIds.skiForests,
+      type: 'fill',
+      source,
+      'source-layer': sourceLayers.landcover,
+      filter: ['==', ['get', 'class'], 'wood'],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-antialias': false,
+        'fill-color': mapVisualPalette.ski.forest,
+        ...mapVisualModePaint.vector[mapLayerIds.skiForests],
+      },
+    },
+    {
       id: mapLayerIds.landcoverPatterns,
       type: 'fill',
       source,
@@ -820,6 +835,20 @@ function createBasemapLayers(
           basemapImageIds.wetlandPattern,
         ],
         ...mapVisualModePaint.vector[mapLayerIds.landcoverPatternDetails],
+      },
+    },
+    {
+      // Ski mode keeps the GOST tree signs on its forests, and only those signs.
+      id: mapLayerIds.skiForestPatterns,
+      type: 'fill',
+      source,
+      'source-layer': sourceLayers.landcover,
+      minzoom: 10,
+      filter: ['==', ['get', 'class'], 'wood'],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-pattern': basemapImageIds.forestPattern,
+        ...mapVisualModePaint.vector[mapLayerIds.skiForestPatterns],
       },
     },
     {

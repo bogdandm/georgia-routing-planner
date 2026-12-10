@@ -320,6 +320,14 @@ const legendGroups: readonly {
         label: msg`Toilets`,
         symbol: { kind: 'icon', image: basemapImageIds.skiToilet },
       },
+      {
+        label: msg`Forest`,
+        symbol: {
+          kind: 'area',
+          fill: mapVisualPalette.ski.forest,
+          pattern: basemapImageIds.forestPattern,
+        },
+      },
     ],
   },
 ];

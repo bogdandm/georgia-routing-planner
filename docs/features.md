@@ -765,8 +765,10 @@ mapped toilets. Piste and lift names stay upright in tilted 3D views. Gondolas a
 cars, chairlifts, and surface lifts have their own line signs on every map; zip lines
 are drawn apart from lifts. The legend explains that colours follow regional conventions
 and that the map does not show whether runs, lifts, or toilets are open. While it is on,
-hiking paths and their names, fords, zip lines, and vegetation fills and signs are
-hidden and lifts show even with Roads off; water, glaciers, protected areas, relief,
+hiking paths and their names, fords, zip lines, and the hiking vegetation fills and
+signs are hidden; forests alone are drawn in a colder green with their tree signs
+(following Natural features and Area patterns), so meadows, scrub, and farmland stay
+plain land. Lifts show even with Roads off; water, glaciers, protected areas, relief,
 isolines, and POIs keep their own choices. The Layers tab shows Hiking paths disabled
 and unchecked with a note that the setting returns; turning ski mode off restores every
 hidden layer from its saved choice. The choice persists locally like other layer

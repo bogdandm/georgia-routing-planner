@@ -396,8 +396,10 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.landcover]: ['fill-layer-opacity'],
   [mapLayerIds.glacierAreas]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.skiForests]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverPatterns]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverPatternDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.skiForestPatterns]: ['fill-layer-opacity'],
   [mapLayerIds.cemeteries]: ['fill-layer-opacity'],
   [mapLayerIds.landuse]: ['fill-layer-opacity'],
   [mapLayerIds.brownfieldAreas]: ['fill-layer-opacity'],
@@ -750,6 +752,8 @@ const logicalNativeLayerGroups: Readonly<
     mapLayerIds.landcover,
     mapLayerIds.glacierAreas,
     mapLayerIds.landcoverDetails,
+    // Ski-mode forests also follow Natural features: both groups must be shown.
+    mapLayerIds.skiForests,
     mapLayerIds.waterways,
     mapLayerIds.intermittentWaterways,
     mapLayerIds.ridges,
@@ -768,6 +772,8 @@ const logicalNativeLayerGroups: Readonly<
   'natural-feature-patterns': [
     mapLayerIds.landcoverPatterns,
     mapLayerIds.landcoverPatternDetails,
+    // Ski-mode tree signs follow Area patterns (and its 2D/3D choice) as well.
+    mapLayerIds.skiForestPatterns,
     mapLayerIds.cemeteries,
     mapLayerIds.protectedAreas,
   ],
@@ -820,6 +826,8 @@ const logicalNativeLayerGroups: Readonly<
     importedTrackLayerIds.focusHighlightB,
   ],
   'ski-runs': [
+    mapLayerIds.skiForests,
+    mapLayerIds.skiForestPatterns,
     mapLayerIds.skiRunAreas,
     mapLayerIds.skiRunCasing,
     mapLayerIds.skiRuns,

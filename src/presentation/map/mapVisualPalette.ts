@@ -138,6 +138,8 @@ export const mapVisualPalette = {
     black: '#20252B',
     orange: '#C76000',
     grey: '#646A73',
+    /** Forest in ski mode: a colder green than the hiking map, so it reads as snow cover. */
+    forest: '#AFC7BF',
   },
   text: {
     primary: '#29343A',
@@ -187,8 +189,10 @@ export const mapVisualModePaint = {
     [mapLayerIds.landcover]: { 'fill-opacity': 1 },
     [mapLayerIds.glacierAreas]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverDetails]: { 'fill-opacity': 1 },
+    [mapLayerIds.skiForests]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverPatterns]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverPatternDetails]: { 'fill-opacity': 1 },
+    [mapLayerIds.skiForestPatterns]: { 'fill-opacity': 1 },
     [mapLayerIds.cemeteries]: { 'fill-opacity': 1 },
     [mapLayerIds.landuse]: { 'fill-opacity': 1 },
     [mapLayerIds.brownfieldAreas]: { 'fill-opacity': 1 },
@@ -273,8 +277,10 @@ export const mapVisualModePaint = {
     [mapLayerIds.glacierAreas]: { 'fill-opacity': 0 },
     // Imagery already shows vegetation, swamps, and scree, so their signs are removed too.
     [mapLayerIds.landcoverDetails]: { 'fill-opacity': 0 },
+    [mapLayerIds.skiForests]: { 'fill-opacity': 0 },
     [mapLayerIds.landcoverPatterns]: { 'fill-opacity': 0 },
     [mapLayerIds.landcoverPatternDetails]: { 'fill-opacity': 0 },
+    [mapLayerIds.skiForestPatterns]: { 'fill-opacity': 0 },
     [mapLayerIds.cemeteries]: { 'fill-opacity': 0 },
     [mapLayerIds.landuse]: { 'fill-opacity': 0 },
     [mapLayerIds.restrictedAreas]: { 'line-opacity': 1, 'line-layer-opacity': 0.8 },

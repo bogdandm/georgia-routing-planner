@@ -235,6 +235,8 @@ describe('createHikingMapStyle', () => {
   });
 
   const skiStyleLayerIds = [
+    mapLayerIds.skiForests,
+    mapLayerIds.skiForestPatterns,
     mapLayerIds.skiRunAreas,
     mapLayerIds.skiRunCasing,
     mapLayerIds.skiRuns,
@@ -285,6 +287,36 @@ describe('createHikingMapStyle', () => {
         'layout.visibility',
         'none',
       );
+    }
+  });
+
+  it('draws only forests, in a colder colour, as ski-mode vegetation', () => {
+    const style = createHikingMapStyle(configuration);
+
+    expect(styleLayer(style, mapLayerIds.skiForests)).toMatchObject({
+      type: 'fill',
+      source: mapSourceIds.basemapVector,
+      'source-layer': configuration.vector.sourceLayers.landcover,
+      paint: { 'fill-color': mapVisualPalette.ski.forest },
+    });
+    expect(mapVisualPalette.ski.forest).not.toBe(mapVisualPalette.vegetation.forest);
+    const drawn = (layerId: string, properties: Record<string, string>) =>
+      drawsFeature(style, layerId, 3, properties);
+    expect(styleLayer(style, mapLayerIds.skiForestPatterns)).toHaveProperty(
+      'paint.fill-pattern',
+      basemapImageIds.forestPattern,
+    );
+    for (const layerId of [mapLayerIds.skiForests, mapLayerIds.skiForestPatterns]) {
+      expect(drawn(layerId, { class: 'wood', subclass: 'forest' }), layerId).toBe(true);
+      for (const meadow of [
+        { class: 'grass', subclass: 'grassland' },
+        { class: 'grass', subclass: 'meadow' },
+        { class: 'grass', subclass: 'scrub' },
+        { class: 'farmland', subclass: 'farmland' },
+        { class: 'wetland', subclass: 'bog' },
+      ]) {
+        expect(drawn(layerId, meadow), `${layerId} ${meadow.subclass}`).toBe(false);
+      }
     }
   });
 

@@ -256,13 +256,14 @@ in the `color` of each run, downhill arrows on `directed` lines from z14, and th
 `label` of runs and areas from z14. Unlike other map labels, piste references and names
 are drawn exactly as mapped, without romanization or translation. Lift lines and names,
 lift stations (`aerialway` / `station`), and toilets (`toilets`) come from the
-OpenFreeMap tiles; none of them reflects whether a run, lift, or facility is open. The
-OpenMapTiles `subclass` of a lift line is its OSM `aerialway` value, so the style draws
-enclosed cabins (`gondola`, `cable_car`, `mixed_lift`), surface lifts (`drag_lift`,
-`t-bar`, `j-bar`, `platter`, `rope_tow`, `magic_carpet`), and every other lift type
-(`chair_lift` and less common values) differently. Zip lines (`zip_line`) are a separate
-layer that ski mode hides. Station points carry no lift type, so every station uses the
-same icon.
+OpenFreeMap tiles; none of them reflects whether a run, lift, or facility is open. Ski
+mode also redraws OpenFreeMap `landcover` `class=wood` with its own colder fill and the
+tree sign, while the other vegetation classes stay unfilled. The OpenMapTiles `subclass`
+of a lift line is its OSM `aerialway` value, so the style draws enclosed cabins
+(`gondola`, `cable_car`, `mixed_lift`), surface lifts (`drag_lift`, `t-bar`, `j-bar`,
+`platter`, `rope_tow`, `magic_carpet`), and every other lift type (`chair_lift` and less
+common values) differently. Zip lines (`zip_line`) are a separate layer that ski mode
+hides. Station points carry no lift type, so every station uses the same icon.
 
 The ski map workflow runs on Fridays at 03:43 UTC on the default branch. It is
 independent of Pages and pull-request checks. Use the

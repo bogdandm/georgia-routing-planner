@@ -69,6 +69,7 @@ async function readJson<T>(
 }
 
 async function projectKey(ref: string, accessToken: string): Promise<string> {
+  const keyName = 'ski_map_publisher';
   const url = `https://api.supabase.com/v1/projects/${ref}/api-keys`;
   const init = { headers: { Authorization: `Bearer ${accessToken}` } };
   const list = await readJson(
@@ -76,12 +77,10 @@ async function projectKey(ref: string, accessToken: string): Promise<string> {
     keyList,
     'Key list',
   );
-  const matches = list.filter(
-    (key) => key.type === 'secret' && key.name === 'ski-map-publisher',
-  );
+  const matches = list.filter((key) => key.type === 'secret' && key.name === keyName);
   const id = z.uuid().safeParse(matches[0]?.id);
   if (matches.length !== 1 || !id.success) {
-    throw new Error('Expected exactly one secret project key named ski-map-publisher');
+    throw new Error(`Expected exactly one secret project key named ${keyName}`);
   }
   const response = await request(
     'Read ski map publisher key',

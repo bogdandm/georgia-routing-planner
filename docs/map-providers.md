@@ -269,7 +269,7 @@ archives. The manifest's Storage metadata records the retained release IDs; fail
 uploads never occupy a retention slot. No manifest is available until the first
 successful publication.
 
-Before the first run, configure a project secret API key named `ski-map-publisher`,
+Before the first run, configure a project secret API key named `ski_map_publisher`,
 confirm the existing GitHub `SUPABASE_ACCESS_TOKEN` can read API Key metadata and API
 Key Secrets, and ensure the hosted Storage global limit allows 45,000,000-byte objects.
 The publisher key is project-wide, not bucket-scoped. Failed builds, missing

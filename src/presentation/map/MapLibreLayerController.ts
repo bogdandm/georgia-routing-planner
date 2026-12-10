@@ -396,8 +396,10 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.landcover]: ['fill-layer-opacity'],
   [mapLayerIds.glacierAreas]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.skiForests]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverPatterns]: ['fill-layer-opacity'],
   [mapLayerIds.landcoverPatternDetails]: ['fill-layer-opacity'],
+  [mapLayerIds.skiForestPatterns]: ['fill-layer-opacity'],
   [mapLayerIds.cemeteries]: ['fill-layer-opacity'],
   [mapLayerIds.landuse]: ['fill-layer-opacity'],
   [mapLayerIds.brownfieldAreas]: ['fill-layer-opacity'],
@@ -420,10 +422,14 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.hikingBridleways]: ['line-layer-opacity'],
   [mapLayerIds.hikingSteps]: ['line-layer-opacity'],
   [mapLayerIds.aerialways]: ['line-layer-opacity'],
+  [mapLayerIds.zipLines]: ['line-layer-opacity'],
   [mapLayerIds.fords]: ['icon-opacity'],
   [mapLayerIds.roadCasings]: ['line-layer-opacity'],
   [mapLayerIds.roads]: ['line-layer-opacity'],
   [mapLayerIds.roadLabels]: ['text-opacity'],
+  [mapLayerIds.hikingPathLabels]: ['text-opacity'],
+  [mapLayerIds.aerialwayLabels]: ['text-opacity'],
+  [mapLayerIds.skiPois]: ['icon-opacity'],
   [mapLayerIds.riverLabels]: ['text-opacity'],
   [mapLayerIds.ridgeLabels]: ['text-opacity'],
   [mapLayerIds.protectedAreaLabels]: ['text-opacity'],
@@ -746,6 +752,8 @@ const logicalNativeLayerGroups: Readonly<
     mapLayerIds.landcover,
     mapLayerIds.glacierAreas,
     mapLayerIds.landcoverDetails,
+    // Ski-mode forests also follow Natural features: both groups must be shown.
+    mapLayerIds.skiForests,
     mapLayerIds.waterways,
     mapLayerIds.intermittentWaterways,
     mapLayerIds.ridges,
@@ -764,6 +772,8 @@ const logicalNativeLayerGroups: Readonly<
   'natural-feature-patterns': [
     mapLayerIds.landcoverPatterns,
     mapLayerIds.landcoverPatternDetails,
+    // Ski-mode tree signs follow Area patterns (and its 2D/3D choice) as well.
+    mapLayerIds.skiForestPatterns,
     mapLayerIds.cemeteries,
     mapLayerIds.protectedAreas,
   ],
@@ -785,7 +795,10 @@ const logicalNativeLayerGroups: Readonly<
     mapLayerIds.roadCasings,
     mapLayerIds.roads,
     mapLayerIds.aerialways,
+    mapLayerIds.zipLines,
     mapLayerIds.roadLabels,
+    mapLayerIds.hikingPathLabels,
+    mapLayerIds.aerialwayLabels,
   ],
   'places-and-pois': [
     mapLayerIds.hikingPois,
@@ -812,7 +825,42 @@ const logicalNativeLayerGroups: Readonly<
     importedTrackLayerIds.focusHighlightA,
     importedTrackLayerIds.focusHighlightB,
   ],
+  'ski-runs': [
+    mapLayerIds.skiForests,
+    mapLayerIds.skiForestPatterns,
+    mapLayerIds.skiRunAreas,
+    mapLayerIds.skiRunCasing,
+    mapLayerIds.skiRuns,
+    mapLayerIds.skiRunArrows,
+    mapLayerIds.skiRunLabels,
+    mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiLiftStations,
+    mapLayerIds.skiPois,
+  ],
 };
+
+/**
+ * Ski mode replaces hiking paths and vegetation with pistes and always shows lifts. It
+ * only masks native layers: the saved choices of the other groups stay untouched and
+ * apply again when ski mode is turned off.
+ */
+const skiModeHiddenLayerIds: ReadonlySet<string> = new Set([
+  mapLayerIds.hikingPaths,
+  mapLayerIds.hikingPathDetails,
+  mapLayerIds.hikingBridleways,
+  mapLayerIds.hikingSteps,
+  mapLayerIds.fords,
+  mapLayerIds.zipLines,
+  mapLayerIds.hikingPathLabels,
+  mapLayerIds.landcover,
+  mapLayerIds.landcoverDetails,
+  mapLayerIds.landcoverPatterns,
+  mapLayerIds.landcoverPatternDetails,
+]);
+const skiModeShownLayerIds: ReadonlySet<string> = new Set([
+  mapLayerIds.aerialways,
+  mapLayerIds.aerialwayLabels,
+]);
 
 /** Sub-layers draw only while their parent layer is visible as well. */
 const logicalSubLayers = [
@@ -850,13 +898,21 @@ const baseLogicalLayerIds = [
   'places-and-pois',
   'imported-tracks',
   'track-elevation-gradient',
+  'ski-runs',
 ] as const satisfies readonly (keyof typeof logicalNativeLayerGroups)[];
 
-/** A native layer listed in several logical groups draws only while all of them do. */
+/**
+ * A native layer listed in several logical groups draws only while all of them do; ski
+ * mode overrides that for the layers it replaces or always shows.
+ */
 function nativeLayerVisible(
   nativeId: string,
   visibility: Readonly<Record<LogicalMapLayerId, boolean>>,
 ): boolean {
+  if (visibility['ski-runs']) {
+    if (skiModeHiddenLayerIds.has(nativeId)) return false;
+    if (skiModeShownLayerIds.has(nativeId)) return true;
+  }
   return baseLogicalLayerIds.every(
     (layerId) =>
       !logicalNativeLayerGroups[layerId].includes(nativeId) ||
@@ -2308,12 +2364,16 @@ export class MapLibreLayerController {
       }
     }
 
-    const nativeVisible = logicalLayerVisible(layerId, visibility);
+    // Scene layers are not fixed style layers; every fixed layer follows the same rule as
+    // a style reload, so ski mode keeps lifts visible when Roads is turned off.
+    const sceneLayer = layerId === 'satellite-imagery' || layerId === 'scene-footprint';
     for (const nativeId of nativeLayerIds) {
       map.setLayoutProperty(
         nativeId,
         'visibility',
-        nativeVisible && nativeLayerVisible(nativeId, visibility) ? 'visible' : 'none',
+        (sceneLayer ? visible : nativeLayerVisible(nativeId, visibility))
+          ? 'visible'
+          : 'none',
       );
     }
     for (const subLayer of logicalSubLayers) {
@@ -2341,6 +2401,9 @@ export class MapLibreLayerController {
     } else if (layerId === 'terrain-relief') {
       // Sun shadows draw inside relief shading, so they follow its visibility.
       terrainResult = this.reconcileTerrainOverlays();
+    } else if (layerId === 'ski-runs') {
+      // Ski mode masks and forces native layers of other groups.
+      this.applyBaseLayerVisibility();
     }
     this.persistStableState();
     this.logger.log({

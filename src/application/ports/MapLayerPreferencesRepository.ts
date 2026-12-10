@@ -17,7 +17,9 @@ export type LogicalMapLayerId =
   | 'roads'
   | 'places-and-pois'
   | 'imported-tracks'
-  | 'track-elevation-gradient';
+  | 'track-elevation-gradient'
+  /** Ski mode: pistes, lifts, and ski facilities in place of hiking paths and vegetation. */
+  | 'ski-runs';
 
 type MapLayerVisibilityPreferences = Readonly<Record<LogicalMapLayerId, boolean>>;
 

@@ -154,6 +154,12 @@ const navigationAndAccessControls = [
 const openStreetMapControls = [
   ...naturalFeatureControls,
   ...navigationAndAccessControls,
+  {
+    id: 'ski-runs',
+    label: msg`Ski mode`,
+    description: msg`Runs, lifts, and toilets`,
+    requiresScene: false,
+  },
 ] as const satisfies readonly LayerControl[];
 
 const terrainControls = [
@@ -745,8 +751,12 @@ export function LayersPanel() {
                       : state.sceneAvailable;
                   const parentLayerId =
                     'parent' in control ? control.parent : undefined;
+                  // Ski mode hides paths without changing their saved choice.
+                  const hiddenBySkiMode =
+                    control.id === 'hiking-paths' && state.visibility['ski-runs'];
                   const disabled =
                     mapLayers === null ||
+                    hiddenBySkiMode ||
                     (group.id === 'terrain' && state.weatherMapEnabled) ||
                     (control.requiresScene && !requiredImageryAvailable) ||
                     (parentLayerId !== undefined && !state.visibility[parentLayerId]);
@@ -775,7 +785,7 @@ export function LayersPanel() {
                           <Checkbox
                             size="small"
                             sx={{ p: 0, mr: 1 }}
-                            checked={state.visibility[control.id]}
+                            checked={!hiddenBySkiMode && state.visibility[control.id]}
                             onChange={(event) => {
                               changeVisibility(control.id, event.target.checked);
                             }}
@@ -790,11 +800,13 @@ export function LayersPanel() {
                       >
                         {group.id === 'terrain' && state.weatherMapEnabled
                           ? t`Weather temporarily hides terrain and restores this setting when disabled.`
-                          : control.requiresScene && !requiredImageryAvailable
-                            ? control.id === 'satellite-imagery'
-                              ? t`Apply Sentinel imagery to enable this layer.`
-                              : t`Apply a Sentinel scene to enable this layer.`
-                            : i18n._(control.description)}
+                          : hiddenBySkiMode
+                            ? t`Hidden in ski mode; your setting will be restored when you turn it off.`
+                            : control.requiresScene && !requiredImageryAvailable
+                              ? control.id === 'satellite-imagery'
+                                ? t`Apply Sentinel imagery to enable this layer.`
+                                : t`Apply a Sentinel scene to enable this layer.`
+                              : i18n._(control.description)}
                       </Typography>
                       {control.id === 'terrain-relief' ? (
                         <Box sx={{ mt: 1, pl: 3.5 }}>

@@ -29,6 +29,8 @@ const exportableFieldNames = new Set([
   'schemaVersion',
   'satelliteId',
   'satelliteOrigin',
+  'skiRunsId',
+  'skiRunsOrigin',
   'sourceId',
   'status',
   'usageBytes',

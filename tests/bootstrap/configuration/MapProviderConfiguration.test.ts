@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +10,15 @@ import {
 } from '@/bootstrap/configuration/MapProviderConfiguration';
 
 const baseUrl = 'https://example.test/georgia-routing-planner/';
+const devBaseUrl = 'http://localhost:5184/trails/';
+const hostedSkiRuns = {
+  id: 'ski-runs',
+  label: 'OpenSkiData',
+  releaseCatalogUrl:
+    'https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json',
+  archiveUrlTemplate:
+    'https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/runs/{release}.pmtiles',
+};
 
 describe('MapProviderConfiguration', () => {
   it('parses the production-shaped configuration and exposes a safe summary', () => {
@@ -205,7 +216,104 @@ describe('MapProviderConfiguration', () => {
       pointFeaturesId: 'overture-base',
       pointFeaturesOrigin:
         'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com',
+      skiRunsId: 'ski-runs',
+      skiRunsOrigin: 'https://pnyhktwpwxjydihrqrok.supabase.co',
     });
+    expect(configuration.skiRuns).toMatchObject(hostedSkiRuns);
+    for (const credit of [
+      'OpenSkiData / OpenSkiMap.org',
+      '© OpenStreetMap contributors',
+      'Skimap.org',
+      "Who's On First",
+      '© Mapterhorn',
+      'ODbL',
+    ]) {
+      expect(configuration.skiRuns.attribution).toContain(credit);
+    }
+  });
+
+  it('documents exactly the hosted defaults in the example configuration', () => {
+    // Vitest runs from the repository root.
+    const example: unknown = JSON.parse(
+      readFileSync('docs/map-provider-configuration.example.json', 'utf8'),
+    );
+
+    expect(parseMapProviderConfiguration(example, baseUrl)).toEqual(
+      parseMapProviderConfiguration(defaultMapProviderConfigurationInput, baseUrl),
+    );
+  });
+
+  it('defaults ski runs for existing external configuration', () => {
+    const input = structuredClone(
+      defaultMapProviderConfigurationInput,
+    ) as unknown as Record<string, unknown>;
+    delete input.skiRuns;
+
+    expect(parseMapProviderConfiguration(input, baseUrl).skiRuns).toMatchObject(
+      hostedSkiRuns,
+    );
+  });
+
+  it('reads ski runs from the Vite dev server unless the override configures them', () => {
+    const withoutSkiRuns = structuredClone(
+      defaultMapProviderConfigurationInput,
+    ) as unknown as Record<string, unknown>;
+    delete withoutSkiRuns.skiRuns;
+    const localSkiRuns = {
+      releaseCatalogUrl: 'http://localhost:5184/trails/__ski-map/latest.json',
+      archiveUrlTemplate:
+        'http://localhost:5184/trails/__ski-map/runs/{release}.pmtiles',
+    };
+    const dev = { useLocalSkiRuns: true };
+
+    for (const override of [undefined, '', '  ', JSON.stringify(withoutSkiRuns)]) {
+      const result = loadMapProviderConfiguration(override, devBaseUrl, dev);
+      expect(result.status).toBe('valid');
+      if (result.status !== 'valid') continue;
+      expect(result.value.skiRuns).toMatchObject({
+        ...localSkiRuns,
+        id: 'ski-runs',
+        label: 'OpenSkiData',
+      });
+      expect(result.value.skiRuns.attribution).toContain('OpenSkiData');
+    }
+
+    const hosted = loadMapProviderConfiguration(undefined, devBaseUrl);
+    expect(hosted.status === 'valid' && hosted.value.skiRuns).toMatchObject(
+      hostedSkiRuns,
+    );
+
+    const explicit = {
+      ...withoutSkiRuns,
+      skiRuns: {
+        ...hostedSkiRuns,
+        releaseCatalogUrl: 'https://ski.example.test/latest.json',
+        archiveUrlTemplate: 'https://ski.example.test/runs/{release}.pmtiles',
+        attribution: 'OpenSkiData',
+      },
+    };
+    const configured = loadMapProviderConfiguration(
+      JSON.stringify(explicit),
+      devBaseUrl,
+      dev,
+    );
+    expect(configured.status === 'valid' && configured.value.skiRuns).toMatchObject({
+      releaseCatalogUrl: 'https://ski.example.test/latest.json',
+      archiveUrlTemplate: 'https://ski.example.test/runs/{release}.pmtiles',
+    });
+
+    const invalid = loadMapProviderConfiguration(
+      JSON.stringify({
+        ...explicit,
+        skiRuns: {
+          ...explicit.skiRuns,
+          archiveUrlTemplate: 'http://ski.test/a.pmtiles',
+        },
+      }),
+      devBaseUrl,
+      dev,
+    );
+    expect(invalid.status).toBe('invalid');
   });
 
   it('defaults Overture point features and keeps the release token of the archive URL', () => {
@@ -443,6 +551,20 @@ describe('MapProviderConfiguration', () => {
       mutate: (input: Record<string, unknown>) => {
         const satelliteBasemap = input.satelliteBasemap as Record<string, unknown>;
         satelliteBasemap.tileUrls = ['https://tiles.example.test/{z}/{x}/tile.jpg'];
+      },
+    },
+    {
+      name: 'ski-run archive endpoint missing the release token',
+      mutate: (input: Record<string, unknown>) => {
+        const skiRuns = input.skiRuns as Record<string, unknown>;
+        skiRuns.archiveUrlTemplate = 'https://ski.example.test/runs/latest.pmtiles';
+      },
+    },
+    {
+      name: 'ski runs sharing the point-feature archive ID',
+      mutate: (input: Record<string, unknown>) => {
+        const skiRuns = input.skiRuns as Record<string, unknown>;
+        skiRuns.id = 'overture-base';
       },
     },
   ])('rejects $name', ({ mutate }) => {

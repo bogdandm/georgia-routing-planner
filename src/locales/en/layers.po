@@ -224,6 +224,11 @@ msgstr "Google satellite tiles for the current map view."
 msgid "Green outlines, sparse NR signs, and one name label for national parks and nature reserves."
 msgstr "Green outlines, sparse NR signs, and one name label for national parks and nature reserves."
 
+#. js-lingui-id: zuMn5o
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Hidden in ski mode; your setting will be restored when you turn it off."
+msgstr "Hidden in ski mode; your setting will be restored when you turn it off."
+
 #. js-lingui-id: VL5S_6
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Hiking paths"
@@ -346,6 +351,11 @@ msgstr "Road lines, casings, and labels."
 msgid "Roads"
 msgstr "Roads"
 
+#. js-lingui-id: RxzSnj
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Runs, lifts, and toilets"
+msgstr "Runs, lifts, and toilets"
+
 #. js-lingui-id: K7ecHl
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Satellite basemaps and applied observation scenes."
@@ -380,6 +390,11 @@ msgstr "Settlements, peaks, and hiking places."
 #: src/presentation/layers/LayersPanel.tsx
 msgid "Shading"
 msgstr "Shading"
+
+#. js-lingui-id: ChHrrY
+#: src/presentation/layers/LayersPanel.tsx
+msgid "Ski mode"
+msgstr "Ski mode"
 
 #. js-lingui-id: aE74-n
 #: src/presentation/layers/LayersPanel.tsx

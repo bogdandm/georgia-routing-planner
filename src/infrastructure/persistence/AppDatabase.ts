@@ -861,6 +861,7 @@ const mapLayerPreferencesSchema = z
         'places-and-pois': z.boolean(),
         'imported-tracks': z.boolean().default(true),
         'track-elevation-gradient': z.boolean().default(true),
+        'ski-runs': z.boolean().default(false),
       })
       .strict(),
     naturalFeaturePatternsIn3d: z.boolean().default(false),
@@ -956,6 +957,7 @@ const defaultMapLayerPreferences: PersistedMapLayerPreferences = {
     'places-and-pois': true,
     'imported-tracks': true,
     'track-elevation-gradient': true,
+    'ski-runs': false,
   },
   naturalFeaturePatternsIn3d: false,
   trackTimeMarkers: true,

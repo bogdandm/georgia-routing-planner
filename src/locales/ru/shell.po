@@ -229,6 +229,16 @@ msgstr "Вид карты: векторная карта, спутниковые
 msgid "Bay"
 msgstr "Залив"
 
+#. js-lingui-id: nXFMbb
+#: src/presentation/shell/MapLegend.tsx
+msgid "Black — advanced or expert"
+msgstr "Чёрный — сложные и экспертные трассы"
+
+#. js-lingui-id: vRqJmv
+#: src/presentation/shell/MapLegend.tsx
+msgid "Blue — easy in Europe, intermediate in North America"
+msgstr "Синий — лёгкие трассы в Европе, средние в Северной Америке"
+
 #. js-lingui-id: nlITqv
 #: src/presentation/shell/MapLegend.tsx
 msgid "Border checkpoint"
@@ -263,11 +273,6 @@ msgstr "Не удалось измерить использование хран
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Built-in presets can be copied, not changed."
 msgstr "Встроенные пресеты можно скопировать, но не изменить."
-
-#. js-lingui-id: QKoEdQ
-#: src/presentation/shell/MapLegend.tsx
-msgid "Cable car or ski lift"
-msgstr "Канатная дорога или подъёмник"
 
 #. js-lingui-id: AprVf0
 #: src/presentation/shell/StorageUsagePanel.tsx
@@ -318,6 +323,16 @@ msgstr "Кладбище"
 #: src/presentation/shell/WorkspaceSidebar.tsx
 msgid "Center map on forecast location"
 msgstr "Центрировать карту по месту прогноза"
+
+#. js-lingui-id: iwSyAn
+#: src/presentation/shell/MapLegend.tsx
+msgid "Chairlift"
+msgstr "Кресельный подъёмник"
+
+#. js-lingui-id: ZyZm6o
+#: src/presentation/shell/MapLegend.tsx
+msgid "Chairlift station"
+msgstr "Станция кресельного подъёмника"
 
 #. js-lingui-id: WB7uOq
 #: src/presentation/shell/HelpScreen.tsx
@@ -480,6 +495,11 @@ msgstr "Линия спорной территории"
 msgid "Done"
 msgstr "Готово"
 
+#. js-lingui-id: xzWfgv
+#: src/presentation/shell/MapLegend.tsx
+msgid "Downhill direction"
+msgstr "Направление спуска"
+
 #. js-lingui-id: 85Oudu
 #: src/presentation/shell/WorkspaceErrorBoundary.tsx
 msgid "Download diagnostics"
@@ -489,6 +509,16 @@ msgstr "Скачать диагностику"
 #: src/presentation/shell/HelpScreen.tsx
 msgid "Download the track as GPX"
 msgstr "Скачать трек в GPX"
+
+#. js-lingui-id: 6i7cof
+#: src/presentation/shell/MapLegend.tsx
+msgid "Drag lift or other surface lift"
+msgstr "Бугельный или другой наземный подъёмник"
+
+#. js-lingui-id: X4Slge
+#: src/presentation/shell/MapLegend.tsx
+msgid "Drag lift or surface lift station"
+msgstr "Станция бугельного или другого наземного подъёмника"
 
 #. js-lingui-id: rY4wWF
 #: src/presentation/shell/HelpScreen.tsx
@@ -635,10 +665,30 @@ msgstr "Репозиторий GitHub"
 msgid "Glacier"
 msgstr "Ледник"
 
+#. js-lingui-id: RfmU0b
+#: src/presentation/shell/MapLegend.tsx
+msgid "Gondola or cable car"
+msgstr "Гондольный подъёмник или канатная дорога"
+
+#. js-lingui-id: mBLOwH
+#: src/presentation/shell/MapLegend.tsx
+msgid "Gondola or cable car station"
+msgstr "Станция гондольного подъёмника или канатной дороги"
+
 #. js-lingui-id: wssNkB
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Grade, %"
 msgstr "Уклон, %"
+
+#. js-lingui-id: C1t5pF
+#: src/presentation/shell/MapLegend.tsx
+msgid "Green — novice; also easy in Japan and North America"
+msgstr "Зелёный — для начинающих; также лёгкие трассы в Японии и Северной Америке"
+
+#. js-lingui-id: Izp9gP
+#: src/presentation/shell/MapLegend.tsx
+msgid "Grey — unknown difficulty or convention"
+msgstr "Серый — сложность или система оценки неизвестна"
 
 #. js-lingui-id: Nhbhp7
 #: src/presentation/shell/MapLegend.tsx
@@ -848,6 +898,11 @@ msgstr "Карта и управление"
 #: src/presentation/shell/HelpScreen.tsx
 msgid "Map camera"
 msgstr "Камера карты"
+
+#. js-lingui-id: MsiHQo
+#: src/presentation/shell/MapLegend.tsx
+msgid "Map data does not show current slope, lift, or facility status."
+msgstr "Карта не показывает, работают ли трассы, подъёмники и туалеты сейчас."
 
 #. js-lingui-id: NK17ah
 #: src/presentation/shell/WorkspaceSidebar.tsx
@@ -1077,6 +1132,11 @@ msgstr "Открыть рабочую область"
 msgid "or"
 msgstr "или"
 
+#. js-lingui-id: TUaKjb
+#: src/presentation/shell/MapLegend.tsx
+msgid "Orange — freeride or extreme"
+msgstr "Оранжевый — фрирайд и экстремальные трассы"
+
 #. js-lingui-id: GcjmF4
 #: src/presentation/shell/MapLegend.tsx
 msgid "Orchards, vineyards, plantings"
@@ -1247,6 +1307,11 @@ msgstr "Охраняемая территория"
 #: src/presentation/shell/OperationalStatus.tsx
 msgid "Ready"
 msgstr "Готово"
+
+#. js-lingui-id: Xnr-CI
+#: src/presentation/shell/MapLegend.tsx
+msgid "Red — intermediate in Europe and Japan"
+msgstr "Красный — средние трассы в Европе и Японии"
 
 #. js-lingui-id: lCF0wC
 #: src/presentation/shell/StorageUsagePanel.tsx
@@ -1635,6 +1700,11 @@ msgstr "Показать ваше местоположение."
 msgid "Shrubs and heath"
 msgstr "Кустарник и пустошь"
 
+#. js-lingui-id: z4XTXW
+#: src/presentation/shell/MapLegend.tsx
+msgid "Ski runs"
+msgstr "Горнолыжные трассы"
+
 #. js-lingui-id: 8QIxtq
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "Skip tour"
@@ -1786,6 +1856,11 @@ msgstr "TiTiler недоступен. Используются готовые с
 msgid "TiTiler is unavailable. Switching to direct pre-rendered Sentinel imagery."
 msgstr "TiTiler недоступен. Переключение на готовые снимки Sentinel напрямую."
 
+#. js-lingui-id: QT5YLQ
+#: src/presentation/shell/MapLegend.tsx
+msgid "Toilets"
+msgstr "Туалеты"
+
 #. js-lingui-id: 5M4BZY
 #: src/presentation/shell/StorageUsagePanel.tsx
 msgid "Total app storage"
@@ -1818,6 +1893,11 @@ msgstr "Треки"
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Tracks without their own preset use this one."
 msgstr "Используется для треков без собственного пресета."
+
+#. js-lingui-id: Q6Rp30
+#: src/presentation/shell/HelpScreen.tsx
+msgid "Turn ski mode on or off"
+msgstr "Включить или выключить горнолыжный режим"
 
 #. js-lingui-id: w6-xSA
 #: src/presentation/shell/HelpScreen.tsx
@@ -1967,6 +2047,11 @@ msgstr "Разделы рабочей области"
 #: src/presentation/shell/OnboardingTour.tsx
 msgid "You can drop a GPX, FIT, or KML file anywhere on the page."
 msgstr "Файл GPX, FIT или KML можно перетащить в любое место страницы."
+
+#. js-lingui-id: asmUrF
+#: src/presentation/shell/MapLegend.tsx
+msgid "Zip line"
+msgstr "Зиплайн"
 
 #. js-lingui-id: uxdlYL
 #: src/presentation/shell/BorderZoneSettingsPanel.tsx

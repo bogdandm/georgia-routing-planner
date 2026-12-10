@@ -629,6 +629,7 @@ describe('AppDatabase', () => {
         'places-and-pois': true,
         'imported-tracks': false,
         'track-elevation-gradient': false,
+        'ski-runs': true,
       },
       naturalFeaturePatternsIn3d: true,
       trackTimeMarkers: false,
@@ -777,6 +778,30 @@ describe('AppDatabase', () => {
     await expect(database.settings.get('map.layers')).resolves.toMatchObject({
       value: { visibility: { 'napr-orthophoto': false } },
     });
+  });
+
+  it('loads ski mode off for layer preferences saved before it, keeping other choices', async () => {
+    const preferences = await database.loadMapLayerPreferences();
+    const { 'ski-runs': _skiRuns, ...visibility } = preferences.visibility;
+    await database.settings.put({
+      key: 'map.layers',
+      value: {
+        ...preferences,
+        visibility: { ...visibility, roads: false, 'hiking-paths': false },
+        openStreetMapOpacity: 0.4,
+      },
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    const loaded = await database.loadMapLayerPreferences();
+
+    expect(loaded.visibility).toMatchObject({
+      'ski-runs': false,
+      roads: false,
+      'hiking-paths': false,
+      'natural-features': true,
+    });
+    expect(loaded.openStreetMapOpacity).toBe(0.4);
   });
 
   it('repairs unsupported persisted terrain overlay values to safe defaults', async () => {

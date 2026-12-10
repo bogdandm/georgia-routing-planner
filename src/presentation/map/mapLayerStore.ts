@@ -249,6 +249,7 @@ const initialMapLayerState: MapLayerState = {
     'places-and-pois': true,
     'imported-tracks': true,
     'track-elevation-gradient': true,
+    'ski-runs': false,
   },
   openStreetMapOpacity: 1,
   importedTrackOpacity: 1,

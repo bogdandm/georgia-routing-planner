@@ -1,3 +1,5 @@
+import cabinLiftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_gondola.svg?raw';
+import surfaceLiftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_t_bar_lift.svg?raw';
 import fordSvg from '@waysidemapping/pinhead/dist/icons/arrows_left_right_above_water.svg?raw';
 import viewpointSvg from '@waysidemapping/pinhead/dist/icons/binoculars.svg?raw';
 import borderControlSvg from '@waysidemapping/pinhead/dist/icons/border_officer_with_stop_arm_with_passport.svg?raw';
@@ -9,11 +11,13 @@ import springSvg from '@waysidemapping/pinhead/dist/icons/droplet.svg?raw';
 import castleSvg from '@waysidemapping/pinhead/dist/icons/fortress.svg?raw';
 import guidepostSvg from '@waysidemapping/pinhead/dist/icons/guidepost.svg?raw';
 import hotSpringSvg from '@waysidemapping/pinhead/dist/icons/jp_hot_spring.svg?raw';
+import chairLiftStationSvg from '@waysidemapping/pinhead/dist/icons/person_wearing_skis_riding_chairlift.svg?raw';
 import shelterSvg from '@waysidemapping/pinhead/dist/icons/shelter.svg?raw';
 import ruinsSvg from '@waysidemapping/pinhead/dist/icons/stone_wall.svg?raw';
 import drinkingWaterSvg from '@waysidemapping/pinhead/dist/icons/water_tap.svg?raw';
 import waterfallSvg from '@waysidemapping/pinhead/dist/icons/waterfall.svg?raw';
 import mountainPassSvg from '@waysidemapping/pinhead/dist/icons/x_cross.svg?raw';
+import toiletSvg from '@waysidemapping/pinhead/dist/icons/womens_and_mens_restroom_symbol.svg?raw';
 
 import { basemapImageIds } from '@/presentation/map/mapIds';
 import { mapVisualPalette } from '@/presentation/map/mapVisualPalette';
@@ -63,13 +67,51 @@ const cliffPattern = {
   ],
 } as const satisfies PatternGeometry;
 
-/** Cable line with short symmetric crossbars, as aerial ropeways are drawn on topo maps. */
+/** Chairlifts and other open lifts: a cable with short crossbars, as on topo maps. */
 const aerialwayPattern = {
   widthCss: 14,
   heightCss: 8,
   rectangles: [
     [0, 3.5, 14, 4.5],
     [6.5, 1, 7.5, 7],
+  ],
+} as const satisfies PatternGeometry;
+
+/** Gondolas and cable cars: a heavier cable carrying enclosed cabins. */
+const cabinLiftPattern = {
+  widthCss: 16,
+  heightCss: 8,
+  rectangles: [
+    [0, 3.25, 16, 4.75],
+    [6, 1.5, 10, 6.5],
+  ],
+} as const satisfies PatternGeometry;
+
+/** Drag lifts, T-bars, rope tows, and carpets run on the ground: a thin dashed line. */
+const surfaceLiftPattern = {
+  widthCss: 10,
+  heightCss: 8,
+  rectangles: [[0, 3.5, 6, 4.5]],
+} as const satisfies PatternGeometry;
+
+/** Zip lines are not lifts: a bare thin cable. */
+const zipLinePattern = {
+  widthCss: 8,
+  heightCss: 8,
+  rectangles: [[0, 3.6, 8, 4.4]],
+} as const satisfies PatternGeometry;
+
+/**
+ * Downhill chevron pointing along the line: MapLibre places line icons with their right
+ * side towards the end of the line, and directed piste lines run from high to low.
+ */
+const skiRunArrow = {
+  widthCss: 9,
+  heightCss: 9,
+  rectangles: [],
+  segments: [
+    [2, 2, 6, 4.5, 1.5],
+    [6, 4.5, 2, 7, 1.5],
   ],
 } as const satisfies PatternGeometry;
 
@@ -347,6 +389,27 @@ const pinheadIcons: Readonly<
     color: mapVisualPalette.terrain.pass,
     sizeCss: 14,
   },
+  [basemapImageIds.skiToilet]: {
+    svg: toiletSvg,
+    color: mapVisualPalette.ski.blue,
+    sizeCss: 20,
+  },
+  // Riders look for stations first, so they are the largest ski-mode icons.
+  [basemapImageIds.skiCabinLiftStation]: {
+    svg: cabinLiftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 22,
+  },
+  [basemapImageIds.skiChairLiftStation]: {
+    svg: chairLiftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 22,
+  },
+  [basemapImageIds.skiSurfaceLiftStation]: {
+    svg: surfaceLiftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 22,
+  },
 };
 
 const patterns: Readonly<
@@ -358,6 +421,18 @@ const patterns: Readonly<
   },
   [basemapImageIds.aerialwayPattern]: {
     geometry: aerialwayPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.cabinLiftPattern]: {
+    geometry: cabinLiftPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.surfaceLiftPattern]: {
+    geometry: surfaceLiftPattern,
+    color: mapVisualPalette.transport.aerialway,
+  },
+  [basemapImageIds.zipLinePattern]: {
+    geometry: zipLinePattern,
     color: mapVisualPalette.transport.aerialway,
   },
   [basemapImageIds.wetlandPattern]: {
@@ -391,6 +466,10 @@ const patterns: Readonly<
   [basemapImageIds.protectedAreaSparsePattern]: {
     geometry: protectedAreaPattern(192, 128),
     color: mapVisualPalette.protectedArea.line,
+  },
+  [basemapImageIds.skiRunArrow]: {
+    geometry: skiRunArrow,
+    color: '#FFFFFF',
   },
 };
 

@@ -45,6 +45,7 @@ vi.mock('react-map-gl/maplibre', () => ({
       {children}
     </div>
   ),
+  AttributionControl: () => null,
   GeolocateControl: () => null,
   NavigationControl: () => null,
   useControl: (createControl: () => unknown) => createControl(),

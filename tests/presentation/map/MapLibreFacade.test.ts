@@ -993,6 +993,31 @@ describe('MapLibreFacade', () => {
     });
   });
 
+  it('keeps the map usable when the ski-run archive is unavailable', () => {
+    const services = createTestServices();
+    const nativeMap = new FakeNativeMap();
+    const facade = new MapLibreFacade(services.logger);
+    facade.attach(nativeMap as unknown as MapLibreMap);
+    nativeMap.fire('load');
+
+    nativeMap.fire('error', {
+      error: { message: 'Request failed with status code 404' },
+      sourceId: 'ski-runs',
+    });
+
+    expect(facade.getDiagnosticsSnapshot()).toMatchObject({
+      lifecycle: 'degraded',
+      recoverableFailures: [
+        {
+          category: 'base-vector',
+          sourceId: 'ski-runs',
+          recoveryState: 'not-applicable',
+          retryAttempt: 0,
+        },
+      ],
+    });
+  });
+
   it('shows a safe exact satellite HTTP failure and records source recovery', () => {
     vi.useFakeTimers();
     const services = createTestServices();

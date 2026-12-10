@@ -127,6 +127,20 @@ export const mapVisualPalette = {
     historic: '#7A2E2E',
     attraction: '#365F70',
   },
+  /**
+   * Piste difficulty as OpenSkiData publishes it: regional conventions differ, so the
+   * legend explains each color. Shared by the map style and the legend swatches.
+   */
+  ski: {
+    green: '#16843C',
+    blue: '#155AB8',
+    red: '#CF273B',
+    black: '#20252B',
+    orange: '#C76000',
+    grey: '#646A73',
+    /** Forest in ski mode: a colder green than the hiking map, so it reads as snow cover. */
+    forest: '#AFC7BF',
+  },
   text: {
     primary: '#29343A',
     secondary: '#58636A',
@@ -175,8 +189,10 @@ export const mapVisualModePaint = {
     [mapLayerIds.landcover]: { 'fill-opacity': 1 },
     [mapLayerIds.glacierAreas]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverDetails]: { 'fill-opacity': 1 },
+    [mapLayerIds.skiForests]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverPatterns]: { 'fill-opacity': 1 },
     [mapLayerIds.landcoverPatternDetails]: { 'fill-opacity': 1 },
+    [mapLayerIds.skiForestPatterns]: { 'fill-opacity': 1 },
     [mapLayerIds.cemeteries]: { 'fill-opacity': 1 },
     [mapLayerIds.landuse]: { 'fill-opacity': 1 },
     [mapLayerIds.brownfieldAreas]: { 'fill-opacity': 1 },
@@ -232,6 +248,14 @@ export const mapVisualModePaint = {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
     },
+    [mapLayerIds.hikingPathLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
+    [mapLayerIds.aerialwayLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+    },
     [mapLayerIds.protectedAreaLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloVector,
@@ -253,8 +277,10 @@ export const mapVisualModePaint = {
     [mapLayerIds.glacierAreas]: { 'fill-opacity': 0 },
     // Imagery already shows vegetation, swamps, and scree, so their signs are removed too.
     [mapLayerIds.landcoverDetails]: { 'fill-opacity': 0 },
+    [mapLayerIds.skiForests]: { 'fill-opacity': 0 },
     [mapLayerIds.landcoverPatterns]: { 'fill-opacity': 0 },
     [mapLayerIds.landcoverPatternDetails]: { 'fill-opacity': 0 },
+    [mapLayerIds.skiForestPatterns]: { 'fill-opacity': 0 },
     [mapLayerIds.cemeteries]: { 'fill-opacity': 0 },
     [mapLayerIds.landuse]: { 'fill-opacity': 0 },
     [mapLayerIds.restrictedAreas]: { 'line-opacity': 1, 'line-layer-opacity': 0.8 },
@@ -312,6 +338,14 @@ export const mapVisualModePaint = {
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },
     [mapLayerIds.roadLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.hikingPathLabels]: {
+      'text-opacity': 1,
+      'text-halo-color': mapVisualPalette.text.haloSatellite,
+    },
+    [mapLayerIds.aerialwayLabels]: {
       'text-opacity': 1,
       'text-halo-color': mapVisualPalette.text.haloSatellite,
     },

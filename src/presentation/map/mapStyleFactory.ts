@@ -40,7 +40,7 @@ import {
   mapVisualPalette,
   type MapVisualModePaint,
 } from '@/presentation/map/mapVisualPalette';
-import { pointFeaturesSourceUrl } from '@/presentation/map/PointFeaturesProtocol';
+import { pmtilesArchiveUrl } from '@/presentation/map/PmtilesProtocol';
 import type { SatelliteComparisonOverlays } from '@/presentation/map/MapLibreLayerController';
 import {
   createContourLabelLayer,
@@ -500,6 +500,108 @@ const pathMinZoom = 10;
 const overviewPathTileFilter: ExpressionSpecification = ['<', ['zoom'], 13];
 const detailPathTileFilter: ExpressionSpecification = ['>=', ['zoom'], 13];
 
+/** Source layers of the published ski archive (see `tools/ski`). */
+const skiRunSourceLayer = 'ski_runs';
+const skiLiftStationSourceLayer = 'ski_lift_stations';
+
+/** OpenSkiData difficulty colour; unknown values fall back to grey. */
+const skiRunColor: ExpressionSpecification = [
+  'match',
+  ['get', 'color'],
+  'green',
+  mapVisualPalette.ski.green,
+  'blue',
+  mapVisualPalette.ski.blue,
+  'red',
+  mapVisualPalette.ski.red,
+  'black',
+  mapVisualPalette.ski.black,
+  'orange',
+  mapVisualPalette.ski.orange,
+  mapVisualPalette.ski.grey,
+];
+
+const skiRunLabelPaint: NonNullable<SymbolLayerSpecification['paint']> = {
+  'text-color': mapVisualPalette.text.primary,
+  'text-halo-color': '#FFFFFF',
+  'text-halo-width': 1.6,
+};
+
+/** Piste names must stay readable across busy resort slopes, above other line labels. */
+const skiRunLabelSize: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  14,
+  14,
+  17,
+  16,
+];
+
+/** Piste references and names are drawn as mapped, never transliterated or translated. */
+const skiRunLabelFilter: ExpressionSpecification = [
+  '!=',
+  ['coalesce', ['get', 'label'], ''],
+  '',
+];
+
+/**
+ * OpenMapTiles transportation names split into three disjoint label layers, so ski mode
+ * can hide path names and keep lift names while every other name, including zip lines,
+ * follows Roads.
+ */
+const pathNameFilter: ExpressionSpecification = [
+  'any',
+  ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+  [
+    'in',
+    ['get', 'subclass'],
+    [
+      'literal',
+      ['path', 'track', 'footway', 'pedestrian', 'steps', 'bridleway', 'cycleway'],
+    ],
+  ],
+];
+const aerialwayFilter: ExpressionSpecification = ['==', ['get', 'class'], 'aerialway'];
+const zipLineFilter: ExpressionSpecification = ['==', ['get', 'subclass'], 'zip_line'];
+const liftNameFilter: ExpressionSpecification = [
+  'all',
+  aerialwayFilter,
+  ['!', zipLineFilter],
+];
+
+function transportationLabelLayer(
+  id: string,
+  sourceLayer: string,
+  filter: ExpressionSpecification,
+  overrides: {
+    readonly layout?: NonNullable<SymbolLayerSpecification['layout']>;
+    readonly paint?: NonNullable<SymbolLayerSpecification['paint']>;
+  } = {},
+): SymbolLayerSpecification {
+  return {
+    id,
+    type: 'symbol',
+    source: mapSourceIds.basemapVector,
+    'source-layer': sourceLayer,
+    minzoom: 11,
+    filter,
+    layout: {
+      'symbol-placement': 'line',
+      'text-field': englishFirstLabelExpression,
+      'text-font': ['Noto Sans Regular'],
+      'text-size': 12,
+      ...overrides.layout,
+    },
+    paint: {
+      'text-color': mapVisualPalette.text.secondary,
+      'text-halo-color': mapVisualPalette.text.haloVector,
+      'text-halo-width': 1,
+      ...overrides.paint,
+    },
+  };
+}
+
 function createBasemapLayers(
   sourceLayers: MapProviderConfiguration['vector']['sourceLayers'],
   detailSourceLayers: MapProviderConfiguration['detailVector']['sourceLayers'],
@@ -652,6 +754,21 @@ function createBasemapLayers(
       },
     },
     {
+      // Ski mode replaces the vegetation fills with forests alone, in a colder colour;
+      // meadows, scrub, and farmland stay plain land.
+      id: mapLayerIds.skiForests,
+      type: 'fill',
+      source,
+      'source-layer': sourceLayers.landcover,
+      filter: ['==', ['get', 'class'], 'wood'],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-antialias': false,
+        'fill-color': mapVisualPalette.ski.forest,
+        ...mapVisualModePaint.vector[mapLayerIds.skiForests],
+      },
+    },
+    {
       id: mapLayerIds.landcoverPatterns,
       type: 'fill',
       source,
@@ -723,6 +840,20 @@ function createBasemapLayers(
           basemapImageIds.wetlandPattern,
         ],
         ...mapVisualModePaint.vector[mapLayerIds.landcoverPatternDetails],
+      },
+    },
+    {
+      // Ski mode keeps the GOST tree signs on its forests, and only those signs.
+      id: mapLayerIds.skiForestPatterns,
+      type: 'fill',
+      source,
+      'source-layer': sourceLayers.landcover,
+      minzoom: 10,
+      filter: ['==', ['get', 'class'], 'wood'],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-pattern': basemapImageIds.forestPattern,
+        ...mapVisualModePaint.vector[mapLayerIds.skiForestPatterns],
       },
     },
     {
@@ -1119,15 +1250,71 @@ function createBasemapLayers(
         'line-width': 2,
       },
     },
+    // Pistes sit under lifts and above every other line; they start hidden and show only
+    // in ski mode, so the archive is not read until then.
     {
+      id: mapLayerIds.skiRunAreas,
+      type: 'fill',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      layout: { visibility: 'none' },
+      paint: { 'fill-color': skiRunColor, 'fill-opacity': 0.18 },
+    },
+    {
+      id: mapLayerIds.skiRunCasing,
+      type: 'line',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#FFFFFF',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 5.5],
+      },
+    },
+    {
+      id: mapLayerIds.skiRuns,
+      type: 'line',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': skiRunColor,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.5],
+      },
+    },
+    {
+      // Lift type from the OSM `aerialway` tag, published as `subclass`: enclosed cabins,
+      // chairs (and lift types without their own sign), and surface lifts.
       id: mapLayerIds.aerialways,
       type: 'line',
       source,
       'source-layer': sourceLayers.transportation,
       minzoom: 12,
-      filter: ['==', ['get', 'class'], 'aerialway'],
+      filter: ['all', aerialwayFilter, ['!', zipLineFilter]],
       paint: {
-        'line-pattern': basemapImageIds.aerialwayPattern,
+        'line-pattern': [
+          'match',
+          ['get', 'subclass'],
+          ['gondola', 'cable_car', 'mixed_lift'],
+          basemapImageIds.cabinLiftPattern,
+          ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'],
+          basemapImageIds.surfaceLiftPattern,
+          basemapImageIds.aerialwayPattern,
+        ],
+        'line-width': 8,
+      },
+    },
+    {
+      // Zip lines are not lifts: ski mode hides them while it always shows lifts.
+      id: mapLayerIds.zipLines,
+      type: 'line',
+      source,
+      'source-layer': sourceLayers.transportation,
+      minzoom: 12,
+      filter: ['all', aerialwayFilter, zipLineFilter],
+      paint: {
+        'line-pattern': basemapImageIds.zipLinePattern,
         'line-width': 8,
       },
     },
@@ -1170,6 +1357,64 @@ function createBasemapLayers(
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
       },
+    },
+    // MapLibre places symbols from the top of the style down: labels and ski POIs above
+    // take collision priority over the arrows.
+    {
+      id: mapLayerIds.skiRunArrows,
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      minzoom: 14,
+      // Only lines the tiler marked as running downhill; others have unknown direction.
+      filter: [
+        'all',
+        ['==', ['geometry-type'], 'LineString'],
+        ['==', ['get', 'directed'], true],
+      ],
+      layout: {
+        visibility: 'none',
+        'symbol-placement': 'line',
+        'symbol-spacing': 100,
+        'icon-image': basemapImageIds.skiRunArrow,
+        'icon-rotation-alignment': 'map',
+        'icon-keep-upright': false,
+        'icon-ignore-placement': true,
+      },
+    },
+    {
+      id: mapLayerIds.skiRunLabels,
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      minzoom: 14,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], skiRunLabelFilter],
+      layout: {
+        visibility: 'none',
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': skiRunLabelSize,
+        // Line labels follow the slope, but stand up to face a tilted 3D camera.
+        'text-pitch-alignment': 'viewport',
+      },
+      paint: skiRunLabelPaint,
+    },
+    {
+      id: mapLayerIds.skiRunAreaLabels,
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiRunSourceLayer,
+      minzoom: 14,
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], skiRunLabelFilter],
+      layout: {
+        visibility: 'none',
+        'symbol-placement': 'point',
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': skiRunLabelSize,
+      },
+      paint: skiRunLabelPaint,
     },
     {
       id: mapLayerIds.hikingPois,
@@ -1357,24 +1602,27 @@ function createBasemapLayers(
         'text-halo-width': 1.2,
       },
     },
-    {
-      id: mapLayerIds.roadLabels,
-      type: 'symbol',
-      source,
-      'source-layer': sourceLayers.transportationNames,
-      minzoom: 11,
-      layout: {
-        'symbol-placement': 'line',
-        'text-field': englishFirstLabelExpression,
-        'text-font': ['Noto Sans Regular'],
-        'text-size': 12,
+    transportationLabelLayer(mapLayerIds.roadLabels, sourceLayers.transportationNames, [
+      'all',
+      ['!', liftNameFilter],
+      ['!', pathNameFilter],
+    ]),
+    transportationLabelLayer(
+      mapLayerIds.hikingPathLabels,
+      sourceLayers.transportationNames,
+      ['all', ['!', liftNameFilter], pathNameFilter],
+    ),
+    // Lift names identify lines riders navigate by: a step larger and, like piste
+    // names, upright in a tilted 3D view.
+    transportationLabelLayer(
+      mapLayerIds.aerialwayLabels,
+      sourceLayers.transportationNames,
+      liftNameFilter,
+      {
+        layout: { 'text-size': skiRunLabelSize, 'text-pitch-alignment': 'viewport' },
+        paint: { 'text-color': mapVisualPalette.text.primary, 'text-halo-width': 1.6 },
       },
-      paint: {
-        'text-color': mapVisualPalette.text.secondary,
-        'text-halo-color': mapVisualPalette.text.haloVector,
-        'text-halo-width': 1,
-      },
-    },
+    ),
     {
       id: mapLayerIds.riverLabels,
       type: 'symbol',
@@ -1467,6 +1715,41 @@ function createBasemapLayers(
         'text-halo-width': 1.4,
       },
     },
+    // Lift stations and toilets are the top basemap symbols: MapLibre places upper
+    // layers first, so peak, piste, and lift labels make way for them.
+    {
+      // Stations from the ski archive carry the type of the lift they belong to, so
+      // they share the lift line's three groups.
+      id: mapLayerIds.skiLiftStations,
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiLiftStationSourceLayer,
+      minzoom: 14,
+      layout: {
+        visibility: 'none',
+        'icon-image': [
+          'match',
+          ['get', 'lift_type'],
+          // Funiculars and rack railways also carry riders in enclosed cars.
+          ['gondola', 'cable_car', 'mixed_lift', 'funicular', 'railway'],
+          basemapImageIds.skiCabinLiftStation,
+          ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'],
+          basemapImageIds.skiSurfaceLiftStation,
+          basemapImageIds.skiChairLiftStation,
+        ],
+      },
+    },
+    {
+      // Mapped toilets only, above stations so they win collisions; the map makes no
+      // claim that they are open or accessible.
+      id: mapLayerIds.skiPois,
+      type: 'symbol',
+      source,
+      'source-layer': sourceLayers.pois,
+      minzoom: 14,
+      filter: ['==', ['get', 'class'], 'toilets'],
+      layout: { visibility: 'none', 'icon-image': basemapImageIds.skiToilet },
+    },
   ];
 }
 
@@ -1499,8 +1782,17 @@ export function createHikingMapStyle(
       },
       [mapSourceIds.pointFeatures]: {
         type: 'vector',
-        url: pointFeaturesSourceUrl(configuration.pointFeatures),
+        url: pmtilesArchiveUrl(configuration.pointFeatures),
         attribution: configuration.pointFeatures.attribution,
+      },
+      [mapSourceIds.skiRuns]: {
+        type: 'vector',
+        // Inline tiles skip the protocol's archive-header lookup, so a source whose
+        // layers are all hidden reads nothing from the archive.
+        tiles: [`${pmtilesArchiveUrl(configuration.skiRuns)}/{z}/{x}/{y}`],
+        minzoom: 10,
+        maxzoom: 13,
+        attribution: configuration.skiRuns.attribution,
       },
       [mapSourceIds.satelliteBasemap]: {
         type: 'raster',

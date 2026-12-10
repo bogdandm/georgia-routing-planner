@@ -62,6 +62,8 @@ interface MapViewControlsProps {
   readonly hybridOverlayDisabled: boolean;
   readonly weatherMapEnabled: boolean;
   readonly weatherMapDisabled: boolean;
+  readonly skiModeEnabled: boolean;
+  readonly skiModeDisabled: boolean;
   readonly measurementActive: boolean;
   readonly streetViewActive: boolean;
   readonly onTerrainModeChange: (mode: TerrainMode) => void;
@@ -69,6 +71,7 @@ interface MapViewControlsProps {
   readonly onLayerPresetChange: (preset: MapLayerPreset) => 'map' | 'navigated';
   readonly onHybridOverlayChange: (enabled: boolean) => void;
   readonly onWeatherMapChange: (enabled: boolean) => void;
+  readonly onSkiModeChange: (enabled: boolean) => void;
   readonly onOpenLayersTab: () => void;
   /** Opens the satellite image comparison; null hides the button where it is unavailable. */
   readonly onOpenComparison: (() => void) | null;
@@ -122,12 +125,15 @@ export function MapViewControls({
   hybridOverlayDisabled,
   weatherMapEnabled,
   weatherMapDisabled,
+  skiModeEnabled,
+  skiModeDisabled,
   measurementActive,
   streetViewActive,
   onTerrainModeChange,
   onLayerPresetChange,
   onHybridOverlayChange,
   onWeatherMapChange,
+  onSkiModeChange,
   onOpenLayersTab,
   onOpenComparison,
   onMeasurementActiveChange,
@@ -542,6 +548,28 @@ export function MapViewControls({
                   primary={t`Weather`}
                   secondary={t`Clouds, precipitation, and wind`}
                 />
+              </MenuItem>
+              <MenuItem
+                aria-checked={skiModeEnabled}
+                disabled={skiModeDisabled}
+                onClick={() => {
+                  onSkiModeChange(!skiModeEnabled);
+                }}
+                role="menuitemcheckbox"
+                sx={{ minHeight: 44, minWidth: 240, px: 2 }}
+              >
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  {skiModeEnabled ? (
+                    <CheckBoxIcon fontSize="small" />
+                  ) : (
+                    <CheckBoxOutlineBlankIcon fontSize="small" />
+                  )}
+                </ListItemIcon>
+                <ListItemText
+                  primary={t`Ski mode`}
+                  secondary={t`Runs, lifts, and toilets`}
+                />
+                <KeyboardShortcutKeys shortcut={{ action: 'toggle-ski-mode' }} />
               </MenuItem>
               <MenuItem
                 aria-checked={activeLayerPreset === 'sentinel-2'}

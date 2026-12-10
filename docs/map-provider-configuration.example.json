@@ -192,6 +192,13 @@
     },
     "attribution": "<a href=\"https://docs.overturemaps.org/attribution/\" target=\"_blank\">Overture Maps Foundation</a>"
   },
+  "skiRuns": {
+    "id": "ski-runs",
+    "label": "OpenSkiData",
+    "releaseCatalogUrl": "https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json",
+    "archiveUrlTemplate": "https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/runs/{release}.pmtiles",
+    "attribution": "<a href=\"https://www.openskidata.org/\" target=\"_blank\">OpenSkiData / OpenSkiMap.org</a> · <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\">© OpenStreetMap contributors</a> · <a href=\"https://skimap.org/\" target=\"_blank\">Skimap.org</a> · <a href=\"https://whosonfirst.org/docs/licenses/\" target=\"_blank\">Who's On First</a> · <a href=\"https://mapterhorn.com/attribution\" target=\"_blank\">© Mapterhorn</a> · <a href=\"https://opendatacommons.org/licenses/odbl/1-0/\" target=\"_blank\">ODbL</a>"
+  },
   "policy": {
     "requestTimeoutMs": 15000,
     "equivalentErrorWindowMs": 10000

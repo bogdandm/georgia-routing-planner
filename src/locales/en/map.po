@@ -564,6 +564,11 @@ msgstr "Reset all"
 msgid "Reset section"
 msgstr "Reset section"
 
+#. js-lingui-id: RxzSnj
+#: src/presentation/map/MapViewControls.tsx
+msgid "Runs, lifts, and toilets"
+msgstr "Runs, lifts, and toilets"
+
 #. js-lingui-id: ZoGI0k
 #: src/presentation/map/MapShareDialog.tsx
 msgid "Satellite layer"
@@ -618,6 +623,11 @@ msgstr "Show Google Street View coverage; click the map to open the nearest pano
 #: src/presentation/map/MapPointInspectorContent.tsx
 msgid "Show weather forecast"
 msgstr "Show weather forecast"
+
+#. js-lingui-id: ChHrrY
+#: src/presentation/map/MapViewControls.tsx
+msgid "Ski mode"
+msgstr "Ski mode"
 
 #. js-lingui-id: 7-RyoQ
 #: src/presentation/map/TerrainLightingTuningPanel.tsx

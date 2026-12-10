@@ -55,6 +55,9 @@ function renderSunShadowControls(sunShadow: Partial<SunShadowControlProps>) {
       weatherMapEnabled={false}
       weatherMapDisabled={false}
       onWeatherMapChange={vi.fn()}
+      skiModeEnabled={false}
+      skiModeDisabled={false}
+      onSkiModeChange={vi.fn()}
       onOpenLayersTab={vi.fn()}
       onOpenComparison={null}
       measurementActive={false}

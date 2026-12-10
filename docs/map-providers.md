@@ -256,8 +256,11 @@ expose the new release. The endpoints accept `localhost`, `127.0.0.1`, and `[::1
 any dev port, and are absent in preview and app builds. This exposes the tile data, not
 a ski-mode UI.
 
-The ski map workflow runs on Fridays at 03:43 UTC on the default branch. It is
-independent of Pages and pull-request checks. Use the
+The ski map workflow runs on Fridays at 03:43 UTC and is independent of Pages and
+pull-request checks. To publish outside the schedule, select **Run workflow** in GitHub
+Actions or use `gh workflow run ski-map.yml --ref main`. Only the default branch
+publishes. Manual runs also download the OpenSkiData exports, so do not dispatch on the
+same UTC day as a scheduled or manual download. Use the
 [public release manifest](https://pnyhktwpwxjydihrqrok.supabase.co/storage/v1/object/public/ski-map-data/latest.json)
 to discover the downloadable archive: replace `latest.json` in that URL with
 `runs/<latest>.pmtiles`, taking `latest` from the JSON. The publisher changes the

@@ -4491,10 +4491,9 @@ export class MapLibreLayerController {
   }
 
   /**
-   * Keeps the sun-shadow raster directly above the water polygons, so lakes and contours
-   * are shaded too, while relief shading is visible with the sun-shadow style and the
-   * browser can render them, and removes it otherwise. Once it draws, the fixed-light
-   * relief hillshade is excluded through its zoom range because the shadow layer already
+   * Keeps the sun-shadow raster above water and building fills but below border zones
+   * and other linework while sun shadows are visible. Once it draws, the fixed-light
+   * hillshade is excluded through its zoom range because the shadow layer already
    * shades relief for the real sun, and the 3D sky follows the same instant. A failure
    * only logs: the relief and contours keep working without shadows.
    */
@@ -4588,23 +4587,24 @@ export class MapLibreLayerController {
           this.#appliedSunShadowTileUrl = tileUrl;
         }
       }
+      const beforeId =
+        map.getLayer(borderZoneLayerIds.fill) === undefined
+          ? mapInsertionPoints.sunShadowBeforeLayerId
+          : borderZoneLayerIds.fill;
       if (map.getLayer(terrainOverlayLayerIds.sunShadow) === undefined) {
         map.addLayer(
           createSunShadowLayer(
             effectiveTerrainLightingTuning(terrainLightingTuningStore.getState())
               .sunShadowOpacity,
           ),
-          mapInsertionPoints.sunShadowBeforeLayerId,
+          beforeId,
         );
       } else {
         // moveLayer emits styledata, so the layer only moves when it is out of place.
         const layerIds = map.getLayersOrder();
         const shadowIndex = layerIds.indexOf(terrainOverlayLayerIds.sunShadow);
-        if (layerIds[shadowIndex + 1] !== mapInsertionPoints.sunShadowBeforeLayerId) {
-          map.moveLayer(
-            terrainOverlayLayerIds.sunShadow,
-            mapInsertionPoints.sunShadowBeforeLayerId,
-          );
+        if (layerIds[shadowIndex + 1] !== beforeId) {
+          map.moveLayer(terrainOverlayLayerIds.sunShadow, beforeId);
         }
       }
       // Last, so a failed shadow setup never leaves the map without any relief shading.

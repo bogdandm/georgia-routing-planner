@@ -177,11 +177,11 @@ On style readiness, style data changes, imagery swaps, preference changes, and 3
 transitions, the layer controller idempotently restores the DEM source, relief shade,
 sun-shadow raster, generated contour source, minor/index lines, and index labels. The
 order is base surface fills, relief/satellite in the selected order, waterways,
-contours, water-body polygons and shorelines, sun shadow, buildings, border zones, then
+contours, water-body polygons and shorelines, buildings, sun shadow, border zones, then
 OSM boundaries, transport, ridges and cliffs, the Sentinel scene footprint, user routes
 and tracks, and finally icons and labels (contour labels included), so relief and shadow
-stay visible over opaque land-cover fills while water bodies mask isolines and shadow.
-3D terrain draws consecutive line, fill, raster, and hillshade layers into one draped
+stay visible over opaque fills while water bodies still mask the isolines below them. 3D
+terrain draws consecutive line, fill, raster, and hillshade layers into one draped
 texture per terrain tile, and every icon or label layer between them would add another
 full set of textures and terrain passes; keeping all lines and fills below the first
 icon layer gives the main map one draped stack. A paint change redraws the draped
@@ -248,10 +248,10 @@ sequenceDiagram
 While the sun-shadow style is chosen, `terrain-relief` is visible (so neither the user
 nor the weather map hides it), and shadows are not known to be unavailable, the
 controller keeps the `terrain-sun-shadow` raster source (every zoom up to z12,
-overzoomed above) and its layer directly above the water polygons and shorelines, so
-lakes and contours are shaded too. Once that layer exists it sets the relief hillshade's
-minimum zoom to 24 so the fixed-light shading does not double the real-sun relief; a
-failed shadow setup leaves the relief drawn. Choosing the classic style or hiding relief
+overzoomed above) and its layer above lakes, shorelines, and building footprints, so all
+receive terrain shadows. Once that layer exists it sets the relief hillshade's minimum
+zoom to 24 so the fixed-light shading does not double the real-sun relief; a failed
+shadow setup leaves the relief drawn. Choosing the classic style or hiding relief
 removes the source and layer and restores the relief zoom range; every relief visibility
 change reconciles them. Choosing the sun-shadow style while relief is hidden makes
 relief visible through `setLayerVisibility`, which persists it like a Layers checkbox.

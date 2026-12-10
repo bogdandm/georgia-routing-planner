@@ -1047,6 +1047,7 @@ describe('MapLibreLayerController', () => {
     mapLayerIds.skiRunArrows,
     mapLayerIds.skiRunLabels,
     mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiLiftStations,
     mapLayerIds.skiPois,
   ];
   const skiMaskedLayerIds = [

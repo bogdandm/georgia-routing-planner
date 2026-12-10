@@ -59,7 +59,12 @@ describe('createBasemapImage', () => {
   });
 
   it('registers the ski facility icons with the shared image cache', () => {
-    for (const imageId of [basemapImageIds.skiToilet, basemapImageIds.skiLiftStation]) {
+    for (const imageId of [
+      basemapImageIds.skiToilet,
+      basemapImageIds.skiCabinLiftStation,
+      basemapImageIds.skiChairLiftStation,
+      basemapImageIds.skiSurfaceLiftStation,
+    ]) {
       const first = createBasemapImage(imageId);
       expect(first, imageId).not.toBeNull();
       expect(createBasemapImage(imageId)).toBe(first);

@@ -243,6 +243,7 @@ describe('createHikingMapStyle', () => {
     mapLayerIds.skiRunArrows,
     mapLayerIds.skiRunLabels,
     mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiLiftStations,
     mapLayerIds.skiPois,
   ];
 
@@ -391,12 +392,16 @@ describe('createHikingMapStyle', () => {
     const layerIds = style.layers.map((candidate) => candidate.id);
     const fordsIndex = layerIds.indexOf(mapLayerIds.fords);
 
-    // Symbols placed later win collisions: labels and facilities above the arrows.
-    expect(layerIds.slice(fordsIndex, fordsIndex + 5)).toEqual([
+    // Upper symbol layers are placed first and win collisions: piste labels above the
+    // arrows, and lift stations and toilets above every basemap label.
+    expect(layerIds.slice(fordsIndex, fordsIndex + 4)).toEqual([
       mapLayerIds.fords,
       mapLayerIds.skiRunArrows,
       mapLayerIds.skiRunLabels,
       mapLayerIds.skiRunAreaLabels,
+    ]);
+    expect(layerIds.slice(-2)).toEqual([
+      mapLayerIds.skiLiftStations,
       mapLayerIds.skiPois,
     ]);
     expect(styleLayer(style, mapLayerIds.skiRunArrows)).toMatchObject({
@@ -471,34 +476,61 @@ describe('createHikingMapStyle', () => {
     }
   });
 
-  it('shows mapped lift stations and toilets, preferring toilets in collisions', () => {
+  it('types lift stations from the ski archive and shows only mapped toilets as POIs', () => {
     const style = createHikingMapStyle(configuration);
-    const pois = styleLayer(style, mapLayerIds.skiPois);
+    const stations = styleLayer(style, mapLayerIds.skiLiftStations);
+    expect(stations).toMatchObject({
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': 'ski_lift_stations',
+      minzoom: 14,
+    });
+    expect(stations).not.toHaveProperty('layout.icon-allow-overlap');
+    if (stations.type !== 'symbol') throw new Error('Stations must be symbols.');
+    const icon = createExpression(stations.layout?.['icon-image'], {
+      type: 'resolvedImage',
+      'property-type': 'data-driven',
+      expression: { interpolated: false, parameters: ['zoom', 'feature'] },
+    } as never);
+    if (icon.result !== 'success') throw new Error(JSON.stringify(icon.value));
+    const iconOf = (liftType: string) =>
+      String(
+        icon.value.evaluate(
+          { zoom: 14 },
+          { type: 'Point', properties: { lift_type: liftType } },
+        ),
+      );
+    for (const liftType of ['gondola', 'cable_car', 'mixed_lift', 'funicular']) {
+      expect(iconOf(liftType), liftType).toBe(basemapImageIds.skiCabinLiftStation);
+    }
+    for (const liftType of ['chair_lift', 'goods']) {
+      expect(iconOf(liftType), liftType).toBe(basemapImageIds.skiChairLiftStation);
+    }
+    for (const liftType of [
+      'drag_lift',
+      't-bar',
+      'platter',
+      'rope_tow',
+      'magic_carpet',
+    ]) {
+      expect(iconOf(liftType), liftType).toBe(basemapImageIds.skiSurfaceLiftStation);
+    }
 
+    const pois = styleLayer(style, mapLayerIds.skiPois);
     expect(pois).toMatchObject({
       type: 'symbol',
       source: mapSourceIds.basemapVector,
       'source-layer': configuration.vector.sourceLayers.pois,
       minzoom: 14,
-      layout: {
-        'symbol-sort-key': ['case', ['==', ['get', 'class'], 'toilets'], 0, 1],
-      },
+      layout: { 'icon-image': basemapImageIds.skiToilet },
     });
-    expect(pois).not.toHaveProperty('layout.icon-allow-overlap');
     const shown = (properties: Record<string, string>) =>
       drawsFeature(style, mapLayerIds.skiPois, 1, properties);
     expect(shown({ class: 'toilets', subclass: 'toilets' })).toBe(true);
-    expect(shown({ class: 'aerialway', subclass: 'station' })).toBe(true);
-    expect(shown({ class: 'aerialway', subclass: 'pylon' })).toBe(false);
+    // Untyped OpenFreeMap stations would duplicate the archive's typed ones.
+    expect(shown({ class: 'aerialway', subclass: 'station' })).toBe(false);
     expect(shown({ class: 'fast_food', subclass: 'fast_food' })).toBe(false);
     expect(shown({ class: 'shop', subclass: 'sports' })).toBe(false);
-    if (pois.type !== 'symbol') throw new Error('Ski POIs must be symbols.');
-    expect(pois.layout?.['icon-image']).toEqual([
-      'case',
-      ['==', ['get', 'class'], 'toilets'],
-      basemapImageIds.skiToilet,
-      basemapImageIds.skiLiftStation,
-    ]);
   });
 
   it('splits transportation names into disjoint road, path, and lift labels', () => {
@@ -553,13 +585,24 @@ describe('createHikingMapStyle', () => {
         );
       }
     }
-    const textSize = (layerId: string) => {
+    // Lift names are larger than road names at every detail zoom.
+    const textSizeAt = (layerId: string, zoom: number) => {
       const label = styleLayer(style, layerId);
-      return label.type === 'symbol' ? Number(label.layout?.['text-size']) : Number.NaN;
+      if (label.type !== 'symbol')
+        throw new Error(`${layerId} must be a symbol layer.`);
+      const size = createExpression(label.layout?.['text-size'], {
+        type: 'number',
+        'property-type': 'data-constant',
+        expression: { interpolated: true, parameters: ['zoom'] },
+      } as never);
+      if (size.result !== 'success') throw new Error(JSON.stringify(size.value));
+      return Number(size.value.evaluate({ zoom }));
     };
-    expect(textSize(mapLayerIds.aerialwayLabels)).toBeGreaterThan(
-      textSize(mapLayerIds.roadLabels),
-    );
+    for (const zoom of [12, 14, 17]) {
+      expect(textSizeAt(mapLayerIds.aerialwayLabels, zoom)).toBeGreaterThan(
+        textSizeAt(mapLayerIds.roadLabels, zoom),
+      );
+    }
   });
 
   it('draws cabin, chair, and surface lifts distinctly and zip lines apart', () => {

@@ -198,7 +198,6 @@ export const mapLayerIds = {
   skiRunArrows: 'ski-run-arrows',
   skiRunLabels: 'ski-run-labels',
   skiRunAreaLabels: 'ski-run-area-labels',
-  skiPois: 'ski-pois',
   hikingPois: 'basemap-hiking-pois',
   waterPoints: 'basemap-water-points',
   caves: 'basemap-caves',
@@ -214,6 +213,8 @@ export const mapLayerIds = {
   protectedAreaLabels: 'basemap-protected-area-labels',
   waterLabels: 'basemap-water-labels',
   placeLabels: 'basemap-place-labels',
+  skiLiftStations: 'ski-lift-stations',
+  skiPois: 'ski-pois',
 } as const;
 
 /** Icons and line patterns the basemap style references; generated on first use. */
@@ -251,7 +252,9 @@ export const basemapImageIds = {
   borderZoneEntry: 'basemap-border-zone-entry',
   skiRunArrow: 'ski-run-arrow',
   skiToilet: 'ski-toilet',
-  skiLiftStation: 'ski-lift-station',
+  skiCabinLiftStation: 'ski-cabin-lift-station',
+  skiChairLiftStation: 'ski-chair-lift-station',
+  skiSurfaceLiftStation: 'ski-surface-lift-station',
 } as const;
 
 /**

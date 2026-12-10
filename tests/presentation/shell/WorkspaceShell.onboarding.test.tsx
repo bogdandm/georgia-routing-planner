@@ -90,7 +90,9 @@ describe('WorkspaceShell onboarding tour', () => {
       'Red — intermediate in Europe and Japan',
       'Grey — unknown difficulty or convention',
       'Downhill direction',
-      'Lift station',
+      'Gondola or cable car station',
+      'Chairlift station',
+      'Drag lift or surface lift station',
       'Toilets',
     ]) {
       expect(within(legend).getByText(entry)).toBeVisible();

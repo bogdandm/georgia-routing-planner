@@ -329,6 +329,11 @@ msgstr "Center map on forecast location"
 msgid "Chairlift"
 msgstr "Chairlift"
 
+#. js-lingui-id: ZyZm6o
+#: src/presentation/shell/MapLegend.tsx
+msgid "Chairlift station"
+msgstr "Chairlift station"
+
 #. js-lingui-id: WB7uOq
 #: src/presentation/shell/HelpScreen.tsx
 msgid "Choose a base map"
@@ -510,6 +515,11 @@ msgstr "Download the track as GPX"
 msgid "Drag lift or other surface lift"
 msgstr "Drag lift or other surface lift"
 
+#. js-lingui-id: X4Slge
+#: src/presentation/shell/MapLegend.tsx
+msgid "Drag lift or surface lift station"
+msgstr "Drag lift or surface lift station"
+
 #. js-lingui-id: rY4wWF
 #: src/presentation/shell/HelpScreen.tsx
 msgid "Drag with the left button"
@@ -660,6 +670,11 @@ msgstr "Glacier"
 msgid "Gondola or cable car"
 msgstr "Gondola or cable car"
 
+#. js-lingui-id: mBLOwH
+#: src/presentation/shell/MapLegend.tsx
+msgid "Gondola or cable car station"
+msgstr "Gondola or cable car station"
+
 #. js-lingui-id: wssNkB
 #: src/presentation/shell/HikingTimeSettingsPanel.tsx
 msgid "Grade, %"
@@ -803,11 +818,6 @@ msgstr "Language and storage."
 #: src/presentation/shell/WorkspaceSidebar.tsx
 msgid "Layers"
 msgstr "Layers"
-
-#. js-lingui-id: ZVV7Ii
-#: src/presentation/shell/MapLegend.tsx
-msgid "Lift station"
-msgstr "Lift station"
 
 #. js-lingui-id: Ce6Hrg
 #: src/presentation/shell/MapLegend.tsx

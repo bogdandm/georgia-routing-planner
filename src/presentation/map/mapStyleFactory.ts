@@ -500,8 +500,9 @@ const pathMinZoom = 10;
 const overviewPathTileFilter: ExpressionSpecification = ['<', ['zoom'], 13];
 const detailPathTileFilter: ExpressionSpecification = ['>=', ['zoom'], 13];
 
-/** The one source layer of the published ski-run archive (see `tools/ski`). */
+/** Source layers of the published ski archive (see `tools/ski`). */
 const skiRunSourceLayer = 'ski_runs';
+const skiLiftStationSourceLayer = 'ski_lift_stations';
 
 /** OpenSkiData difficulty colour; unknown values fall back to grey. */
 const skiRunColor: ExpressionSpecification = [
@@ -573,7 +574,10 @@ function transportationLabelLayer(
   id: string,
   sourceLayer: string,
   filter: ExpressionSpecification,
-  layout: NonNullable<SymbolLayerSpecification['layout']> = {},
+  overrides: {
+    readonly layout?: NonNullable<SymbolLayerSpecification['layout']>;
+    readonly paint?: NonNullable<SymbolLayerSpecification['paint']>;
+  } = {},
 ): SymbolLayerSpecification {
   return {
     id,
@@ -587,12 +591,13 @@ function transportationLabelLayer(
       'text-field': englishFirstLabelExpression,
       'text-font': ['Noto Sans Regular'],
       'text-size': 12,
-      ...layout,
+      ...overrides.layout,
     },
     paint: {
       'text-color': mapVisualPalette.text.secondary,
       'text-halo-color': mapVisualPalette.text.haloVector,
       'text-halo-width': 1,
+      ...overrides.paint,
     },
   };
 }
@@ -1412,33 +1417,6 @@ function createBasemapLayers(
       paint: skiRunLabelPaint,
     },
     {
-      // Mapped facilities only; the map makes no claim that they are open or accessible.
-      id: mapLayerIds.skiPois,
-      type: 'symbol',
-      source,
-      'source-layer': sourceLayers.pois,
-      minzoom: 14,
-      filter: [
-        'any',
-        ['==', ['get', 'class'], 'toilets'],
-        [
-          'all',
-          ['==', ['get', 'class'], 'aerialway'],
-          ['==', ['get', 'subclass'], 'station'],
-        ],
-      ],
-      layout: {
-        visibility: 'none',
-        'icon-image': [
-          'case',
-          ['==', ['get', 'class'], 'toilets'],
-          basemapImageIds.skiToilet,
-          basemapImageIds.skiLiftStation,
-        ],
-        'symbol-sort-key': ['case', ['==', ['get', 'class'], 'toilets'], 0, 1],
-      },
-    },
-    {
       id: mapLayerIds.hikingPois,
       type: 'symbol',
       source,
@@ -1640,7 +1618,10 @@ function createBasemapLayers(
       mapLayerIds.aerialwayLabels,
       sourceLayers.transportationNames,
       liftNameFilter,
-      { 'text-size': 13, 'text-pitch-alignment': 'viewport' },
+      {
+        layout: { 'text-size': skiRunLabelSize, 'text-pitch-alignment': 'viewport' },
+        paint: { 'text-color': mapVisualPalette.text.primary, 'text-halo-width': 1.6 },
+      },
     ),
     {
       id: mapLayerIds.riverLabels,
@@ -1733,6 +1714,40 @@ function createBasemapLayers(
         'text-halo-color': mapVisualPalette.text.haloVector,
         'text-halo-width': 1.4,
       },
+    },
+    // Lift stations and toilets are the top basemap symbols: MapLibre places upper
+    // layers first, so peak, piste, and lift labels make way for them.
+    {
+      // Stations from the ski archive carry the type of the lift they belong to, so
+      // they share the lift line's three groups.
+      id: mapLayerIds.skiLiftStations,
+      type: 'symbol',
+      source: mapSourceIds.skiRuns,
+      'source-layer': skiLiftStationSourceLayer,
+      minzoom: 14,
+      layout: {
+        visibility: 'none',
+        'icon-image': [
+          'match',
+          ['get', 'lift_type'],
+          ['gondola', 'cable_car', 'mixed_lift', 'funicular'],
+          basemapImageIds.skiCabinLiftStation,
+          ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'],
+          basemapImageIds.skiSurfaceLiftStation,
+          basemapImageIds.skiChairLiftStation,
+        ],
+      },
+    },
+    {
+      // Mapped toilets only, above stations so they win collisions; the map makes no
+      // claim that they are open or accessible.
+      id: mapLayerIds.skiPois,
+      type: 'symbol',
+      source,
+      'source-layer': sourceLayers.pois,
+      minzoom: 14,
+      filter: ['==', ['get', 'class'], 'toilets'],
+      layout: { visibility: 'none', 'icon-image': basemapImageIds.skiToilet },
     },
   ];
 }

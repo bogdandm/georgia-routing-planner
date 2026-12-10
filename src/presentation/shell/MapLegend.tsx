@@ -313,8 +313,16 @@ const legendGroups: readonly {
         },
       },
       {
-        label: msg`Lift station`,
-        symbol: { kind: 'icon', image: basemapImageIds.skiLiftStation },
+        label: msg`Gondola or cable car station`,
+        symbol: { kind: 'icon', image: basemapImageIds.skiCabinLiftStation },
+      },
+      {
+        label: msg`Chairlift station`,
+        symbol: { kind: 'icon', image: basemapImageIds.skiChairLiftStation },
+      },
+      {
+        label: msg`Drag lift or surface lift station`,
+        symbol: { kind: 'icon', image: basemapImageIds.skiSurfaceLiftStation },
       },
       {
         label: msg`Toilets`,

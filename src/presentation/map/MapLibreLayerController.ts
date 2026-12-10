@@ -429,6 +429,7 @@ const openStreetMapOpacityProperties = {
   [mapLayerIds.roadLabels]: ['text-opacity'],
   [mapLayerIds.hikingPathLabels]: ['text-opacity'],
   [mapLayerIds.aerialwayLabels]: ['text-opacity'],
+  [mapLayerIds.skiLiftStations]: ['icon-opacity'],
   [mapLayerIds.skiPois]: ['icon-opacity'],
   [mapLayerIds.riverLabels]: ['text-opacity'],
   [mapLayerIds.ridgeLabels]: ['text-opacity'],
@@ -834,6 +835,7 @@ const logicalNativeLayerGroups: Readonly<
     mapLayerIds.skiRunArrows,
     mapLayerIds.skiRunLabels,
     mapLayerIds.skiRunAreaLabels,
+    mapLayerIds.skiLiftStations,
     mapLayerIds.skiPois,
   ],
 };

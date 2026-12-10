@@ -1,4 +1,5 @@
-import liftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_gondola.svg?raw';
+import cabinLiftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_gondola.svg?raw';
+import surfaceLiftStationSvg from '@waysidemapping/pinhead/dist/icons/aerial_t_bar_lift.svg?raw';
 import fordSvg from '@waysidemapping/pinhead/dist/icons/arrows_left_right_above_water.svg?raw';
 import viewpointSvg from '@waysidemapping/pinhead/dist/icons/binoculars.svg?raw';
 import borderControlSvg from '@waysidemapping/pinhead/dist/icons/border_officer_with_stop_arm_with_passport.svg?raw';
@@ -10,6 +11,7 @@ import springSvg from '@waysidemapping/pinhead/dist/icons/droplet.svg?raw';
 import castleSvg from '@waysidemapping/pinhead/dist/icons/fortress.svg?raw';
 import guidepostSvg from '@waysidemapping/pinhead/dist/icons/guidepost.svg?raw';
 import hotSpringSvg from '@waysidemapping/pinhead/dist/icons/jp_hot_spring.svg?raw';
+import chairLiftStationSvg from '@waysidemapping/pinhead/dist/icons/person_wearing_skis_riding_chairlift.svg?raw';
 import shelterSvg from '@waysidemapping/pinhead/dist/icons/shelter.svg?raw';
 import ruinsSvg from '@waysidemapping/pinhead/dist/icons/stone_wall.svg?raw';
 import drinkingWaterSvg from '@waysidemapping/pinhead/dist/icons/water_tap.svg?raw';
@@ -390,12 +392,23 @@ const pinheadIcons: Readonly<
   [basemapImageIds.skiToilet]: {
     svg: toiletSvg,
     color: mapVisualPalette.ski.blue,
-    sizeCss: 18,
+    sizeCss: 20,
   },
-  [basemapImageIds.skiLiftStation]: {
-    svg: liftStationSvg,
+  // Riders look for stations first, so they are the largest ski-mode icons.
+  [basemapImageIds.skiCabinLiftStation]: {
+    svg: cabinLiftStationSvg,
     color: mapVisualPalette.ski.black,
-    sizeCss: 16,
+    sizeCss: 22,
+  },
+  [basemapImageIds.skiChairLiftStation]: {
+    svg: chairLiftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 22,
+  },
+  [basemapImageIds.skiSurfaceLiftStation]: {
+    svg: surfaceLiftStationSvg,
+    color: mapVisualPalette.ski.black,
+    sizeCss: 22,
   },
 };
 

@@ -12,17 +12,24 @@ import { TrackVideoWindowBlockedError } from '@/presentation/map/trackVideoWindo
 import { renderWithI18n } from '@test/helpers/renderWithI18n';
 
 function renderPopover(
-  props: Omit<MapCaptureControlProps, 'onOpenTrackVideoWindow'> &
-    Partial<Pick<MapCaptureControlProps, 'onOpenTrackVideoWindow'>>,
+  props: Omit<
+    MapCaptureControlProps,
+    'onOpenTrackVideoWindow' | 'onDownloadScreenshot'
+  > &
+    Partial<
+      Pick<MapCaptureControlProps, 'onOpenTrackVideoWindow' | 'onDownloadScreenshot'>
+    >,
 ) {
   const {
     onOpenTrackVideoWindow = props.onRecordTrackVideo === null ? null : vi.fn(),
+    onDownloadScreenshot = vi.fn(),
   } = props;
   const anchor = document.body.appendChild(document.createElement('button'));
   return renderWithI18n(
     <MapCapturePopover
       {...props}
       onOpenTrackVideoWindow={onOpenTrackVideoWindow}
+      onDownloadScreenshot={onDownloadScreenshot}
       anchorEl={anchor}
       onClose={vi.fn()}
       panelId="capture"
@@ -59,6 +66,48 @@ describe('MapCapturePopover', () => {
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(onCopyScreenshot).toHaveBeenCalledTimes(2);
+  });
+
+  it('downloads the screenshot and blocks a second capture until it ends', async () => {
+    const user = userEvent.setup();
+    // The project's ES library predates `Promise.withResolvers`.
+    let finishDownload: () => void = () => undefined;
+    const onDownloadScreenshot = vi
+      .fn<() => Promise<void>>()
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishDownload = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error('not ready'));
+    const onCopyScreenshot = vi.fn<() => Promise<void>>();
+    renderPopover({
+      onCopyScreenshot,
+      onDownloadScreenshot,
+      onRecordDayVideo: null,
+      onRecordTrackVideo: null,
+    });
+
+    const download = screen.getByRole('button', { name: 'Download the screenshot' });
+    const take = screen.getByRole('button', { name: 'Take a screenshot' });
+    await user.click(download);
+    expect(download).toBeDisabled();
+    expect(take).toBeDisabled();
+    act(() => {
+      finishDownload();
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'The map image was downloaded.',
+    );
+    expect(take).toBeEnabled();
+
+    await user.click(download);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The map image could not be downloaded.',
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(onDownloadScreenshot).toHaveBeenCalledTimes(2);
+    expect(onCopyScreenshot).not.toHaveBeenCalled();
   });
 
   it('asks for sun shadows, then for an open track, before recording', () => {
@@ -225,6 +274,7 @@ describe('MapCapturePopover', () => {
         anchorEl={anchor}
         onClose={onClose}
         onCopyScreenshot={vi.fn()}
+        onDownloadScreenshot={vi.fn()}
         onRecordDayVideo={vi.fn()}
         onRecordTrackVideo={vi.fn()}
         onOpenTrackVideoWindow={vi.fn()}

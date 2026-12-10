@@ -552,8 +552,9 @@ The camera panel (`MapCaptureControl.tsx`) reads the map canvas through
 its pixels exist only inside the frame that drew them: a screenshot reads the canvas in
 the next `render` event (`MapLibreFacade.captureMapImage`, PNG via `toBlob`), and the
 PNG promise goes straight into a `ClipboardItem` so the clipboard write keeps the
-click's user activation. A day video (`MapLibreLayerController.recordSunShadowDay`)
-takes the same frames as playback, unrotated, applies each minute through the sun-shadow
+click's user activation; the download button awaits the same PNG and saves it through
+`downloadFile`. A day video (`MapLibreLayerController.recordSunShadowDay`) takes the
+same frames as playback, unrotated, applies each minute through the sun-shadow
 reconciliation, and captures it in the `idle` event, which MapLibre fires right after
 the frame that leaves every tile loaded and no fade running. Each frame is copied into a
 2D canvas whose longer side, in either orientation, is at most 1920 px with even sides,

@@ -2071,6 +2071,23 @@ export function MapWorkspace({
       navigator.clipboard.write([
         new ClipboardItem({ 'image/png': facade.captureMapImage() }),
       ]),
+    onDownloadScreenshot: async () => {
+      const image = await facade.captureMapImage();
+      // Local time of the capture with seconds, so repeated downloads keep distinct names.
+      const now = new Date();
+      const stamp = [
+        now.getFullYear(),
+        now.getMonth() + 1,
+        now.getDate(),
+        now.getHours(),
+        now.getMinutes(),
+        now.getSeconds(),
+      ]
+        .map((part) => String(part).padStart(2, '0'))
+        .join('-');
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- File name and MIME type.
+      downloadFile(`map-${stamp}.png`, 'image/png', image);
+    },
     onRecordDayVideo:
       mapLayers === null || !sunShadowShown
         ? null

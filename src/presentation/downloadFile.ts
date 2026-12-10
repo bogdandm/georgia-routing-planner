@@ -2,9 +2,12 @@
 export function downloadFile(
   filename: string,
   type: string,
-  content: string | Uint8Array,
+  content: string | Uint8Array | Blob,
 ): void {
-  const blobContent = typeof content === 'string' ? content : Uint8Array.from(content);
+  const blobContent =
+    typeof content === 'string' || content instanceof Blob
+      ? content
+      : Uint8Array.from(content);
   const url = URL.createObjectURL(new Blob([blobContent], { type }));
   const anchor = document.createElement('a');
   anchor.href = url;

@@ -1030,10 +1030,12 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
 - **Map capture:** the camera button below the sun button opens a compact panel. **Take
   a screenshot** copies a PNG of the map as currently drawn to the clipboard: the
   rendered map with its labels, tracks, and shading, without controls, panels, markers,
-  popups, or the Sun disk overlay, at the canvas's device-pixel size. The panel reports
-  whether the copy succeeded. **Record a video of the day**, available while sun shadows
-  are on, steps through the frames of **Play the day** for the shown day from its first
-  to its last minute, captures each once all its tiles are drawn, and downloads
+  popups, or the Sun disk overlay, at the canvas's device-pixel size. The download icon
+  button next to it saves the same PNG as `map-<date>-<time>.png`, named by the local
+  date and time of the capture. The panel reports whether the copy or the download
+  succeeded. **Record a video of the day**, available while sun shadows are on, steps
+  through the frames of **Play the day** for the shown day from its first to its last
+  minute, captures each once all its tiles are drawn, and downloads
   `sun-shadows-<date>.mp4`: H.264 video without sound at a constant 30 frames per
   second, each minute shown for 150 ms as in playback, a format that social networks and
   messengers accept for upload. Frames have the same content as the screenshot and are

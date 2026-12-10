@@ -7,10 +7,13 @@ import type {
 } from '@/application/ports/DiagnosticLogger';
 import type { ElevationProvider } from '@/application/ports/ElevationProvider';
 import type { ElevationCoordinate } from '@/application/ports/ElevationProvider';
-import type {
-  WeatherForecastData,
-  WeatherForecastGateway,
-  WeatherModel,
+import {
+  PointWeatherForecastError,
+  type SnowForcingGateway,
+  type SnowForcingSeries,
+  type WeatherForecastData,
+  type WeatherForecastGateway,
+  type WeatherModel,
 } from '@/application/ports/WeatherForecastGateway';
 
 const selectedCoordinate = { longitude: 44.8271, latitude: 41.7151 } as const;
@@ -50,7 +53,6 @@ function forecastData(
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: isDay && hour === 12 ? 1 : preDawnExtreme ? 1 : 0,
-      snowDepthCm: day === 18 && hour === 12 ? 40 : day === 19 && hour === 2 ? 55 : 20,
       weatherCode: nightFog ? 45 : 1,
       cloudCoverPercent: nightFog ? 100 : 30,
       visibilityMeters: nightFog ? 500 : 20_000,
@@ -90,6 +92,28 @@ function forecastData(
   };
 }
 
+/**
+ * A cell 1,000 m high from `firstDay` of the fixture's July through the 25th; the hour
+ * ending at `precipitationIndex` brings `precipitationMm`, and the grid keeps 7 cm.
+ */
+function seasonForcing(
+  firstDay: number,
+  temperatureCelsius: number,
+  precipitationMm: number,
+  precipitationIndex = 1,
+): SnowForcingSeries {
+  return {
+    cellElevationMeters: 1_000,
+    hours: Array.from({ length: (26 - firstDay) * 24 }, (_, index) => ({
+      time: localTimestamp(firstDay + Math.floor(index / 24), index % 24),
+      temperatureCelsius,
+      precipitationMm: index === precipitationIndex ? precipitationMm : 0,
+      windSpeedMetresPerSecond: 0,
+      snowDepthCm: 7,
+    })),
+  };
+}
+
 function createUseCase(
   gateway: WeatherForecastGateway,
   elevationProvider: ElevationProvider | null,
@@ -98,10 +122,12 @@ function createUseCase(
     getEvents: () => [],
     subscribe: () => () => undefined,
   },
+  snowForcing: SnowForcingGateway = { fetchSnowForcing: vi.fn() },
 ): GetPointWeatherForecast {
   let monotonic = 0;
   return new GetPointWeatherForecast(
     gateway,
+    snowForcing,
     elevationProvider,
     logger,
     { generate: () => 'weather-operation' },
@@ -236,7 +262,7 @@ describe('GetPointWeatherForecast', () => {
         windGustsMinMetresPerSecond: 20,
         windGustsMaxMetresPerSecond: 20,
         precipitationMm: 1,
-        snowDepthMaxCm: 40,
+        snowDepthMaxCm: null,
         status: {
           primary: { precipitation: 'occasional_rain' },
           debug: { periodHours: 14, precipTotal: 1 },
@@ -250,7 +276,7 @@ describe('GetPointWeatherForecast', () => {
         windGustsMinMetresPerSecond: 20,
         windGustsMaxMetresPerSecond: 180,
         precipitationMm: 20,
-        snowDepthMaxCm: 55,
+        snowDepthMaxCm: null,
         status: {
           primary: { precipitation: 'occasional_rain' },
           visibility: { level: 'fog', period: 'overnight' },
@@ -402,5 +428,155 @@ describe('GetPointWeatherForecast', () => {
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain('44.8271');
     expect(JSON.stringify(log.mock.calls)).not.toContain('590');
+  });
+
+  describe('snow model', () => {
+    const quietLogger = (): DiagnosticLogger => ({
+      log: vi.fn(),
+      getEvents: () => [],
+      subscribe: () => () => undefined,
+    });
+
+    it('requests no season weather unless asked', async () => {
+      const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>();
+
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        quietLogger(),
+        { fetchSnowForcing },
+      ).execute({ coordinate: selectedCoordinate }, new AbortController().signal);
+
+      expect(fetchSnowForcing).not.toHaveBeenCalled();
+      expect(result.snowpack).toBeNull();
+      expect(result.currentThreeHours.snowDepthMaxCm).toBeNull();
+    });
+
+    it("models snow at the point's own height from the cell's season weather", async () => {
+      // +3 °C rain at the 1,000 m cell is -3.5 °C snow at 2,000 m, with 50% more
+      // precipitation: 15 mm of water in the hour to 01:00, then dry and cold.
+      const fetchSnowForcing = vi
+        .fn<SnowForcingGateway['fetchSnowForcing']>()
+        .mockResolvedValue([seasonForcing(18, 3, 10)]);
+
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        quietLogger(),
+        { fetchSnowForcing },
+      ).execute(
+        { coordinate: selectedCoordinate, elevationMeters: 2_000, snowpack: true },
+        new AbortController().signal,
+      );
+
+      // The season starts on the 1 September before the day preceding the clock's UTC
+      // date and runs through the eighth day after it.
+      expect(fetchSnowForcing.mock.calls[0]?.[0]).toEqual({
+        coordinates: [selectedCoordinate],
+        model: 'ecmwf_ifs',
+        startDate: '2025-09-01',
+        endDate: '2026-07-26',
+      });
+      expect(result.snowpack).toMatchObject({
+        cellElevationMeters: 1_000,
+        temperatureShiftCelsius: -6.5,
+        precipitationFactor: 1.5,
+        current: { waterMm: 0, densityKgPerM3: null },
+      });
+      expect(result.snowpack?.days).toHaveLength(8);
+      expect(result.snowpack?.days[0]).toMatchObject({
+        date: '2026-07-18',
+        waterMm: 15,
+        snowfallMm: 15,
+        meltMm: 0,
+        temperatureMinCelsius: -3.5,
+        temperatureMaxCelsius: -3.5,
+        gridDepthCm: 7,
+      });
+      const firstDay = result.snowpack?.days[0];
+      expect(firstDay?.densityKgPerM3).toBeGreaterThan(50);
+      expect(firstDay?.depthCm).toBeCloseTo(
+        (15 / (firstDay?.densityKgPerM3 ?? 1)) * 100,
+      );
+      // The pack settles, so the daytime card shows its depth at sunrise.
+      expect(result.days[0]?.day.snowDepthMaxCm).toBe(result.hourly[6]?.snowDepthCm);
+      expect(result.hourly[6]?.snowDepthCm).toBeGreaterThan(
+        result.hourly[19]?.snowDepthCm ?? Infinity,
+      );
+    });
+
+    it('counts snowfall in the hour to midnight on the day it fell', async () => {
+      // The hour ending at 19 July 00:00 falls on 18 July.
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        quietLogger(),
+        {
+          fetchSnowForcing: vi.fn().mockResolvedValue([seasonForcing(18, -5, 10, 24)]),
+        },
+      ).execute(
+        { coordinate: selectedCoordinate, elevationMeters: 1_000, snowpack: true },
+        new AbortController().signal,
+      );
+
+      expect(
+        result.snowpack?.days.slice(0, 2).map(({ date, snowfallMm, waterMm }) => ({
+          date,
+          snowfallMm,
+          waterMm,
+        })),
+      ).toEqual([
+        { date: '2026-07-18', snowfallMm: 10, waterMm: 10 },
+        { date: '2026-07-19', snowfallMm: 0, waterMm: 10 },
+      ]);
+    });
+
+    it('leaves out the hours the season weather does not reach', async () => {
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        quietLogger(),
+        {
+          fetchSnowForcing: vi.fn().mockResolvedValue([seasonForcing(19, -5, 10)]),
+        },
+      ).execute(
+        { coordinate: selectedCoordinate, snowpack: true },
+        new AbortController().signal,
+      );
+
+      expect(result.snowpack?.current).toBeNull();
+      expect(result.currentThreeHours.snowDepthMaxCm).toBeNull();
+      expect(result.days[0]?.day.snowDepthMaxCm).toBeNull();
+      expect(result.days[1]?.day.snowDepthMaxCm).toBeGreaterThan(0);
+    });
+
+    it('keeps the forecast without snow depth when the season weather fails', async () => {
+      const log = vi.fn<DiagnosticLogger['log']>();
+
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        { log, getEvents: () => [], subscribe: () => () => undefined },
+        {
+          fetchSnowForcing: vi
+            .fn()
+            .mockRejectedValue(
+              new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
+            ),
+        },
+      ).execute(
+        { coordinate: selectedCoordinate, snowpack: true },
+        new AbortController().signal,
+      );
+
+      expect(result.snowpack).toBeNull();
+      expect(result.days.every((day) => day.day.snowDepthMaxCm === null)).toBe(true);
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'weather.snowpack.failed',
+          data: { operationId: 'weather-operation', code: 'provider-unavailable' },
+        }),
+      );
+    });
   });
 });

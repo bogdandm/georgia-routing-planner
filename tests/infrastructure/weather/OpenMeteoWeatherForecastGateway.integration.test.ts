@@ -10,7 +10,7 @@ import { mswServer } from '@test/setup/mswServer';
 const currentFields =
   'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 const hourlyFields =
-  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,snow_depth,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
+  'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,precipitation_type,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m,is_day';
 
 function responseFixture(
   overrides: Record<string, unknown> = {},
@@ -68,7 +68,6 @@ function responseFixture(
       showers: 'mm',
       snowfall: 'cm',
       precipitation_type: '',
-      snow_depth: 'm',
       weather_code: 'wmo code',
       cloud_cover: '%',
       visibility: 'm',
@@ -85,7 +84,6 @@ function responseFixture(
       showers: numbers(0),
       snowfall: numbers(0),
       precipitation_type: time.map(() => null),
-      snow_depth: numbers(0.62),
       weather_code: numbers(2),
       cloud_cover: numbers(35),
       visibility: numbers(18_000),
@@ -182,7 +180,6 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       precipitationType: 1,
       isDay: false,
     });
-    expect(result.hourly[0]?.snowDepthCm).toBeCloseTo(62);
 
     await gateway.fetch(
       {
@@ -479,7 +476,9 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           time,
           temperature_2m: temperatures,
           precipitation: temperatures.map((value) => (value === null ? null : 1.5)),
-          wind_speed_10m: temperatures.map((value) => (value === null ? null : 4)),
+          wind_speed_10m: temperatures.map((value, index) =>
+            value === null || index === 1 ? null : 4,
+          ),
           snow_depth: temperatures.map((value, index) =>
             value === null || index === 2 ? null : 0.25,
           ),
@@ -542,12 +541,35 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         windSpeedMetresPerSecond: 4,
         snowDepthCm: 25,
       });
-      // A missing grid depth stays unknown without ending the series.
+      // A missing grid depth or wind stays unknown without ending the series.
       expect(result[0]?.hours[2]?.snowDepthCm).toBeNull();
+      expect(result[0]?.hours[1]?.windSpeedMetresPerSecond).toBeNull();
       expect(result[1]?.hours.map((hour) => hour.time)).toEqual([
         '2026-12-01T01:00',
         '2026-12-01T02:00',
       ]);
+      services.dispose();
+    });
+
+    it('makes one attempt, so an unavailable provider does not hold the forecast', async () => {
+      const handler = vi.fn(() => new HttpResponse(null, { status: 503 }));
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, handler),
+      );
+      const { services, gateway } = createGateway();
+
+      await expect(
+        gateway.fetchSnowForcing(
+          {
+            coordinates: [{ longitude: 43.3, latitude: 41.8 }],
+            model: 'ecmwf_ifs',
+            startDate: '2026-09-01',
+            endDate: '2026-12-17',
+          },
+          new AbortController().signal,
+        ),
+      ).rejects.toMatchObject({ code: 'provider-unavailable' });
+      expect(handler).toHaveBeenCalledOnce();
       services.dispose();
     });
 

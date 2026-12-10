@@ -1,20 +1,21 @@
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import { useLingui } from '@lingui/react/macro';
 import { Box, Paper, Skeleton, Typography } from '@mui/material';
-import { useEffect, useEffectEvent, useMemo, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 
-import type {
-  SnowForcingModel,
-  SnowForcingSeries,
-} from '@/application/ports/WeatherForecastGateway';
+import type { SnowForcingModel } from '@/application/ports/WeatherForecastGateway';
 import {
   selectTrackSnowDepthLocations,
-  selectTrackSnowForcingLocations,
   simulateTrackSnowDepth,
-  snowSeasonStartDate,
   trackRouteLocationAt,
   trackSnowDepthAlongRoute,
-  trackWeatherDates,
   type TrackSnowDepthHistory,
   type TrackSnowDepthSample,
   type TrackTimingRoute,
@@ -24,10 +25,13 @@ import { requestMapNavigation } from '@/presentation/map/mapInteractionStore';
 import { appColors } from '@/presentation/theme/appColors';
 import { formatTrackDistance } from '@/presentation/tracks/trackFormatters';
 import {
+  trackSnowForcingModels,
+  type TrackSnowForcing,
+} from '@/presentation/tracks/useTrackSnowForcing';
+import {
   formatWeatherSnowDepthCentimetres,
   hasVisibleWeatherSnowDepth,
 } from '@/presentation/weather/weatherFormatters';
-import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
 /** Outer height of a stacked forecast card, which the chart matches. */
 const chartHeight = 58;
@@ -41,59 +45,63 @@ const topGap = labelHeight;
 const kilometreSteps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500] as const;
 const maximumTicks = 6;
 
-const snowForcingModels = [
-  'ecmwf_ifs',
-  'icon_eu',
-] as const satisfies readonly SnowForcingModel[];
-
-type ForcingState =
-  | { readonly status: 'ready'; readonly series: readonly SnowForcingSeries[] }
-  | { readonly status: 'error' };
-type ForcingStates = Partial<Record<SnowForcingModel, ForcingState>>;
-
-const noForcing: ForcingStates = {};
-
 interface SnowDepthLine {
   readonly key: string;
   readonly label: string;
   readonly color: string;
   /** A dashed reference is drawn over the chart but outside the models' spread. */
   readonly dashed: boolean;
-  /** At least two samples ordered by distance. */
+  /** One sample per chart location, ordered by distance; gaps are null. */
   readonly samples: readonly TrackSnowDepthSample[];
 }
 
-/** Linear between samples, which are ordered by distance; null outside them. */
+interface KnownSample {
+  readonly distanceMeters: number;
+  readonly snowDepthCm: number;
+}
+
+/** Runs of consecutive samples with a depth, which lines and shading never bridge. */
+function knownRuns(samples: readonly TrackSnowDepthSample[]): readonly KnownSample[][] {
+  const runs: KnownSample[][] = [];
+  let run: KnownSample[] = [];
+  for (const { distanceMeters, snowDepthCm } of samples) {
+    if (snowDepthCm === null) {
+      if (run.length > 0) runs.push(run);
+      run = [];
+    } else {
+      run.push({ distanceMeters, snowDepthCm });
+    }
+  }
+  if (run.length > 0) runs.push(run);
+  return runs;
+}
+
+/** Linear between samples, which are ordered by distance; null in a gap or outside. */
 function snowDepthAt(
   samples: readonly TrackSnowDepthSample[],
   distanceMeters: number,
 ): number | null {
-  const first = samples[0];
-  const last = samples.at(-1);
-  if (
-    first === undefined ||
-    last === undefined ||
-    distanceMeters < first.distanceMeters ||
-    distanceMeters > last.distanceMeters
-  ) {
-    return null;
-  }
   const afterIndex = samples.findIndex(
     (sample) => sample.distanceMeters >= distanceMeters,
   );
   const after = samples[afterIndex];
-  const before = samples[afterIndex - 1] ?? after;
-  if (after === undefined || before === undefined) return null;
+  const afterDepth = after?.snowDepthCm ?? null;
+  if (after === undefined || afterDepth === null) return null;
+  if (after.distanceMeters === distanceMeters) return afterDepth;
+  const before = samples[afterIndex - 1];
+  const beforeDepth = before?.snowDepthCm ?? null;
+  if (before === undefined || beforeDepth === null) return null;
   const span = after.distanceMeters - before.distanceMeters;
   const fraction = span <= 0 ? 1 : (distanceMeters - before.distanceMeters) / span;
-  return before.snowDepthCm + (after.snowDepthCm - before.snowDepthCm) * fraction;
+  return beforeDepth + (afterDepth - beforeDepth) * fraction;
 }
 
 /**
  * Snow depth along the route by distance, edge to edge inside a forecast-card frame:
  * one solid line per model with their spread shaded, a dashed reference, whole-
  * kilometre grid lines, the deepest and shallowest snow labelled, a legend, and a
- * hover readout. Hovering traces the route distance on the map and a click goes to it.
+ * readout. Pointing at it or moving along it with the arrow keys traces the route
+ * distance on the map; a click or Enter goes to it.
  */
 function SnowDepthChart({
   lines,
@@ -119,37 +127,62 @@ function SnowDepthChart({
     },
     [],
   );
-  const allSamples = lines.flatMap((line) => line.samples);
-  const depths = allSamples.map((sample) => sample.snowDepthCm);
+  const known = lines.flatMap((line) => knownRuns(line.samples).flat());
+  const depths = known.map((sample) => sample.snowDepthCm);
   const maximumCm = Math.max(...depths);
   const minimumCm = Math.min(...depths);
-  const first = Math.min(...allSamples.map((sample) => sample.distanceMeters));
-  const last = Math.max(...allSamples.map((sample) => sample.distanceMeters));
+  /** Distances with a depth on some line, which the arrow keys step through. */
+  const stops = [...new Set(known.map((sample) => sample.distanceMeters))].sort(
+    (left, right) => left - right,
+  );
+  const first = stops[0] ?? 0;
+  const last = stops.at(-1) ?? 0;
   /** The deepest snow sits `topGap` below the top; zero is the bottom edge. */
   const depthY = (snowDepthCm: number) =>
     plotHeight - (snowDepthCm / maximumCm) * (plotHeight - topGap);
   const point = (distanceMeters: number, snowDepthCm: number) =>
     `${String(distanceMeters)} ${String(depthY(snowDepthCm))}`;
+  const path = (points: readonly string[], close: boolean) =>
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path commands.
+    `M ${points.join(' L ')}${close ? ' Z' : ''}`;
   const solid = lines.filter((line) => !line.dashed);
-  // Two models shade the band between them, one model the area under it, over the
-  // distance both cover. The outline runs forward along one model and back along the
+  // Two models shade the band between them, one model the area under it, wherever
+  // both have a depth. The outline runs forward along one model and back along the
   // other, so where the lines cross the outline crosses too and the shading pinches.
   const [primary, secondary] = solid;
-  const bandLength = Math.min(
-    primary?.samples.length ?? 0,
-    secondary?.samples.length ?? primary?.samples.length ?? 0,
-  );
-  const band: string[] = [];
-  if (primary !== undefined && bandLength >= 2) {
-    const along = primary.samples.slice(0, bandLength);
-    const back = [
-      ...(secondary?.samples.slice(0, bandLength) ??
-        along.map((sample) => ({ ...sample, snowDepthCm: 0 }))),
-    ].reverse();
-    for (const sample of [...along, ...back]) {
-      band.push(point(sample.distanceMeters, sample.snowDepthCm));
+  const bands: string[] = [];
+  let bandRun: { distanceMeters: number; top: number; bottom: number }[] = [];
+  const closeBand = () => {
+    if (bandRun.length >= 2) {
+      bands.push(
+        path(
+          [
+            ...bandRun.map((value) => point(value.distanceMeters, value.top)),
+            ...bandRun
+              .map((value) => point(value.distanceMeters, value.bottom))
+              .reverse(),
+          ],
+          true,
+        ),
+      );
     }
+    bandRun = [];
+  };
+  // Both model lines hold one sample per chart location, so indexes pair them.
+  for (const [index, sample] of (primary?.samples ?? []).entries()) {
+    const bottom =
+      secondary === undefined ? 0 : (secondary.samples[index]?.snowDepthCm ?? null);
+    if (sample.snowDepthCm === null || bottom === null) {
+      closeBand();
+      continue;
+    }
+    bandRun.push({
+      distanceMeters: sample.distanceMeters,
+      top: sample.snowDepthCm,
+      bottom,
+    });
   }
+  closeBand();
   const minimumY = depthY(minimumCm);
   const kilometres = routeDistanceMeters / 1_000;
   // Very long routes fall back to a step that still keeps about `maximumTicks` lines.
@@ -189,6 +222,39 @@ function SnowDepthChart({
       ((event.clientX - bounds.left) / bounds.width) * routeDistanceMeters;
     return Math.min(last, Math.max(first, distance));
   };
+  const hover = (distanceMeters: number | null) => {
+    setHoverDistance(distanceMeters);
+    onHoverDistance(distanceMeters);
+  };
+  const stepWithKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onSelectDistance(hoverDistance ?? first);
+      return;
+    }
+    const currentIndex =
+      hoverDistance === null ? -1 : stops.findIndex((stop) => stop >= hoverDistance);
+    const nextIndex =
+      event.key === 'ArrowRight'
+        ? currentIndex < 0
+          ? 0
+          : stops[currentIndex] === hoverDistance
+            ? currentIndex + 1
+            : currentIndex
+        : event.key === 'ArrowLeft'
+          ? currentIndex < 0
+            ? 0
+            : currentIndex - 1
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? stops.length - 1
+              : null;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = stops[Math.min(stops.length - 1, Math.max(0, nextIndex))];
+    if (next !== undefined) hover(next);
+  };
   const hoverParts: string[] = [];
   if (hoverDistance !== null) {
     hoverParts.push(formatTrackDistance(hoverDistance, i18n));
@@ -201,6 +267,7 @@ function SnowDepthChart({
       }
     }
   }
+  const readout = hoverParts.join(' · ');
   // Dotted guides at the deepest and shallowest snow, unlike the dashed reference line.
   const guideDash = '1 3';
 
@@ -208,6 +275,15 @@ function SnowDepthChart({
     <Box sx={{ position: 'relative' }}>
       <Paper
         variant="outlined"
+        role="slider"
+        tabIndex={0}
+        aria-label={t`Snow depth along the route: ${minimumLabel} to ${maximumLabel}`}
+        aria-valuemin={0}
+        aria-valuemax={routeDistanceMeters}
+        aria-valuenow={hoverDistance ?? first}
+        aria-valuetext={
+          readout === '' ? formatTrackDistance(hoverDistance ?? first, i18n) : readout
+        }
         sx={{
           position: 'relative',
           height: chartHeight,
@@ -216,25 +292,29 @@ function SnowDepthChart({
           overflow: 'hidden',
           cursor: 'crosshair',
           touchAction: 'pan-y',
+          '&:focus-visible': {
+            outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 2,
+          },
         }}
         onPointerMove={(event) => {
           const distance = distanceAtPointer(event);
-          if (distance === null) return;
-          setHoverDistance(distance);
-          onHoverDistance(distance);
+          if (distance !== null) hover(distance);
         }}
         onClick={(event) => {
           const distance = distanceAtPointer(event);
           if (distance !== null) onSelectDistance(distance);
         }}
         onPointerLeave={() => {
-          setHoverDistance(null);
-          onHoverDistance(null);
+          hover(null);
         }}
+        onBlur={() => {
+          hover(null);
+        }}
+        onKeyDown={stepWithKeys}
       >
         <Box
-          role="img"
-          aria-label={t`Snow depth along the route: ${minimumLabel} to ${maximumLabel}`}
+          aria-hidden
           component="svg"
           sx={{ display: 'block', width: '100%', height: '100%' }}
           // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG attribute value.
@@ -253,13 +333,9 @@ function SnowDepthChart({
               vectorEffect="non-scaling-stroke"
             />
           ))}
-          {band.length === 0 ? null : (
-            <path
-              d={`M ${band.join(' L ')} Z`}
-              fill={appColors.brand.sky}
-              fillOpacity={0.45}
-            />
-          )}
+          {bands.map((band) => (
+            <path key={band} d={band} fill={appColors.brand.sky} fillOpacity={0.45} />
+          ))}
           <line
             x1={0}
             x2={routeDistanceMeters}
@@ -282,20 +358,27 @@ function SnowDepthChart({
               vectorEffect="non-scaling-stroke"
             />
           ) : null}
-          {lines.map((line) => (
-            <path
-              key={line.key}
-              d={`M ${line.samples
-                .map((sample) => point(sample.distanceMeters, sample.snowDepthCm))
-                .join(' L ')}`}
-              fill="none"
-              stroke={line.color}
-              strokeWidth={1.5}
-              strokeDasharray={line.dashed ? '4 3' : undefined}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          {lines.flatMap((line) =>
+            knownRuns(line.samples)
+              .filter((run) => run.length >= 2)
+              .map((run) => (
+                <path
+                  key={`${line.key}-${String(run[0]?.distanceMeters)}`}
+                  d={path(
+                    run.map((sample) =>
+                      point(sample.distanceMeters, sample.snowDepthCm),
+                    ),
+                    false,
+                  )}
+                  fill="none"
+                  stroke={line.color}
+                  strokeWidth={1.5}
+                  strokeDasharray={line.dashed ? '4 3' : undefined}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )),
+          )}
         </Box>
         <Typography
           aria-hidden
@@ -412,6 +495,7 @@ function SnowDepthChart({
       </Paper>
       {hoverDistance === null ? null : (
         <Typography
+          aria-hidden
           variant="caption"
           sx={{
             position: 'absolute',
@@ -427,7 +511,7 @@ function SnowDepthChart({
             zIndex: 1,
           }}
         >
-          {hoverParts.join(' · ')}
+          {readout}
         </Typography>
       )}
     </Box>
@@ -440,7 +524,7 @@ function SnowDepthChart({
  */
 function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElement {
   const { t } = useLingui();
-  const total = snowForcingModels.length;
+  const total = trackSnowForcingModels.length;
   return (
     <Paper
       variant="outlined"
@@ -487,124 +571,56 @@ function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElem
 }
 
 /**
- * Loads each snow model's season weather for the route once per forecast week, runs
- * the point snow model at every chart location, and charts the depth in the hour the
- * hiker passes it on the chosen date, with the IFS grid's own depth as a reference.
- * While the models load, a skeleton keeps the chart's room only when `snowExpected`;
- * otherwise nothing renders until both settle. Without snow on any line it renders
- * nothing; a failed model drops its line and retries when the app becomes visible.
+ * Runs the point snow model at every chart location on the route's season weather and
+ * charts the depth in the hour the hiker passes it on the chosen date, with the IFS
+ * grid's own depth as a reference. While the models load, a skeleton keeps the chart's
+ * room only when `snowExpected`; otherwise nothing renders until both settle. Without
+ * snow on a model line it renders nothing; a failed model drops its line.
  */
 export function TrackSnowDepthForecast({
+  forcing,
   timingRoute,
   elapsed,
   date,
   startHour,
-  dates,
   snowExpected,
 }: {
+  readonly forcing: TrackSnowForcing;
   readonly timingRoute: TrackTimingRoute;
   /** The route's elapsed seconds per timing point under the current route timing. */
   readonly elapsed: readonly number[];
   readonly date: string;
   readonly startHour: number;
-  /** The selectable forecast dates; one request covers all of them. */
-  readonly dates: readonly string[];
-  /** Other forecasts already show snow, so the chart's room is kept while it loads. */
+  /** Forecast cards already show snow, so the chart's room is kept while it loads. */
   readonly snowExpected: boolean;
 }): ReactElement | null {
   const { t } = useLingui();
-  const { mapLayers, snowForcing } = useRuntimeServices();
+  const { mapLayers } = useRuntimeServices();
   const locations = useMemo(
     () => selectTrackSnowDepthLocations(timingRoute),
     [timingRoute],
   );
-  const forcingLocations = useMemo(
-    () => selectTrackSnowForcingLocations(timingRoute),
-    [timingRoute],
-  );
-  const lastDate = dates.at(-1) ?? date;
-  const startDate = snowSeasonStartDate(dates[0] ?? date);
-  // The day after the last date, which a late passage may reach.
-  const endDate = trackWeatherDates(lastDate)[1] ?? lastDate;
-  const requestKey = [
-    startDate,
-    endDate,
-    ...forcingLocations.map(({ coordinate }) => coordinate.join(',')),
-  ].join(';');
-  const [forcing, setForcing] = useState<{
-    readonly key: string;
-    readonly models: ForcingStates;
-  }>({ key: '', models: noForcing });
-  const current = forcing.key === requestKey ? forcing.models : noForcing;
-  const [retryRevision, setRetryRevision] = useState(0);
-  const unloadedModels = useEffectEvent(() =>
-    snowForcingModels.filter((model) => current[model]?.status !== 'ready'),
-  );
-
-  useEffect(() => {
-    if (forcingLocations.length === 0) return undefined;
-    const controller = new AbortController();
-    const coordinates = forcingLocations.map(
-      ({ coordinate: [longitude, latitude] }) => ({
-        longitude,
-        latitude,
-      }),
-    );
-    const settle = (model: SnowForcingModel, state: ForcingState) => {
-      if (controller.signal.aborted) return;
-      setForcing((existing) => ({
-        key: requestKey,
-        models: {
-          ...(existing.key === requestKey ? existing.models : noForcing),
-          [model]: state,
-        },
-      }));
-    };
-    for (const model of unloadedModels()) {
-      snowForcing
-        .fetchSnowForcing({ coordinates, model, startDate, endDate }, controller.signal)
-        .then(
-          (series) => {
-            settle(model, { status: 'ready', series });
-          },
-          () => {
-            settle(model, { status: 'error' });
-          },
-        );
-    }
-    return () => {
-      controller.abort();
-    };
-  }, [endDate, forcingLocations, requestKey, retryRevision, snowForcing, startDate]);
-
-  useWeatherRetryOnResume(
-    snowForcingModels.some((model) => current[model]?.status === 'error'),
-    () => {
-      setRetryRevision((revision) => revision + 1);
-    },
-  );
-
   const histories = useMemo(() => {
     const result: Partial<Record<SnowForcingModel, readonly TrackSnowDepthHistory[]>> =
       {};
-    for (const model of snowForcingModels) {
-      const state = current[model];
+    for (const model of trackSnowForcingModels) {
+      const state = forcing.models[model];
       if (state?.status === 'ready') {
         result[model] = simulateTrackSnowDepth(
           locations,
-          forcingLocations,
+          forcing.locations,
           state.series,
         );
       }
     }
     return result;
-  }, [current, forcingLocations, locations]);
+  }, [forcing, locations]);
 
-  if (forcingLocations.length === 0) return null;
-  const settledModels = snowForcingModels.filter(
-    (model) => current[model] !== undefined,
+  if (forcing.locations.length === 0) return null;
+  const settledModels = trackSnowForcingModels.filter(
+    (model) => forcing.models[model] !== undefined,
   ).length;
-  if (settledModels < snowForcingModels.length) {
+  if (settledModels < trackSnowForcingModels.length) {
     return snowExpected ? <SnowDepthSkeleton settled={settledModels} /> : null;
   }
   const read = (model: SnowForcingModel, depth: 'modelledCm' | 'gridCm') => {
@@ -645,10 +661,13 @@ export function TrackSnowDepthForecast({
       dashed: true,
       samples: read('ecmwf_ifs', 'gridCm'),
     },
-  ].filter((line) => line.samples.length >= 2);
+  ].filter((line) => knownRuns(line.samples).some((run) => run.length >= 2));
+  // Only the point models decide; the grid's own depth is a reference to them.
   if (
-    !lines.some((line) =>
-      line.samples.some((sample) => hasVisibleWeatherSnowDepth(sample.snowDepthCm)),
+    !lines.some(
+      (line) =>
+        !line.dashed &&
+        line.samples.some((sample) => hasVisibleWeatherSnowDepth(sample.snowDepthCm)),
     )
   ) {
     return null;

@@ -18,6 +18,21 @@ msgstr ""
 msgid "{centimetres} cm"
 msgstr "{centimetres} cm"
 
+#. js-lingui-id: EepNRE
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{density} kg/m³"
+msgstr "{density} kg/m³"
+
+#. js-lingui-id: G4q45m
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{depth}, {water} of water, {density}"
+msgstr "{depth}, {water} of water, {density}"
+
+#. js-lingui-id: KPwAwW
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{elevation} m"
+msgstr "{elevation} m"
+
 #. js-lingui-id: dEjxW2
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} forecast"
@@ -99,6 +114,7 @@ msgid "{level, select, poor {Poor visibility overnight} other {Reduced visibilit
 msgstr "{level, select, poor {Poor visibility overnight} other {Reduced visibility overnight}}"
 
 #. js-lingui-id: 4OXXLI
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/weatherFormatters.ts
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "{millimetres} mm"
@@ -158,6 +174,16 @@ msgstr "{sky, select, clear {Clear} mostly_clear {Mostly clear} partly_cloudy {P
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{sky, select, clear {Mostly clear with occasional rain} mostly_clear {Mostly clear with occasional rain} partly_cloudy {Partly cloudy with occasional rain} mostly_cloudy {Mostly cloudy with occasional rain} other {Overcast with occasional rain}}"
 msgstr "{sky, select, clear {Mostly clear with occasional rain} mostly_clear {Mostly clear with occasional rain} partly_cloudy {Partly cloudy with occasional rain} mostly_cloudy {Mostly cloudy with occasional rain} other {Overcast with occasional rain}}"
+
+#. js-lingui-id: bR9duz
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{snowDepthLabel}. Show the snow model"
+msgstr "{snowDepthLabel}. Show the snow model"
+
+#. js-lingui-id: 6JRilB
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{temperatureShift} °C · precipitation ×{precipitationFactor}"
+msgstr "{temperatureShift} °C · precipitation ×{precipitationFactor}"
 
 #. js-lingui-id: XdCytn
 #: src/presentation/weather/HourlyForecastTable.tsx
@@ -254,6 +280,11 @@ msgstr "Clear sky"
 msgid "Click the map to load its ECMWF IFS forecast."
 msgstr "Click the map to load its ECMWF IFS forecast."
 
+#. js-lingui-id: yz7wBu
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Close"
+msgstr "Close"
+
 #. js-lingui-id: i4L-Zv
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Close hourly forecast"
@@ -284,6 +315,11 @@ msgstr "Current, day, and night summary"
 msgid "Day"
 msgstr "Day"
 
+#. js-lingui-id: G_KmPV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Day of the snow season"
+msgstr "Day of the snow season"
+
 #. js-lingui-id: E0Y7iX
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Dense drizzle"
@@ -293,6 +329,16 @@ msgstr "Dense drizzle"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Dense freezing drizzle"
 msgstr "Dense freezing drizzle"
+
+#. js-lingui-id: 0tQ7AD
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Density"
+msgstr "Density"
+
+#. js-lingui-id: m7MmpT
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Density, kg/m³"
+msgstr "Density, kg/m³"
 
 #. js-lingui-id: TGPSD2
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -318,6 +364,11 @@ msgstr "Fog"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Fog overnight"
 msgstr "Fog overnight"
+
+#. js-lingui-id: z7J3FU
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Forecast"
+msgstr "Forecast"
 
 #. js-lingui-id: zVEcxv
 #: src/presentation/weather/WeatherTimeControl.tsx
@@ -369,6 +420,21 @@ msgstr "Heavy snow showers"
 msgid "Hourly forecast"
 msgstr "Hourly forecast"
 
+#. js-lingui-id: 9AwNYV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid"
+msgstr "IFS grid"
+
+#. js-lingui-id: Y5fhmh
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid {grid}"
+msgstr "IFS grid {grid}"
+
+#. js-lingui-id: 284pye
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS grid cell"
+msgstr "IFS grid cell"
+
 #. js-lingui-id: saHs6K
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent fog"
@@ -419,10 +485,20 @@ msgstr "Low-resolution data. Use <0>Windy</0> for a precise forecast."
 msgid "Mainly clear"
 msgstr "Mainly clear"
 
+#. js-lingui-id: HiRrR8
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "melt"
+msgstr "melt"
+
 #. js-lingui-id: L6kiFD
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "mm"
 msgstr "mm"
+
+#. js-lingui-id: I0EGvV
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Model at this point"
+msgstr "Model at this point"
 
 #. js-lingui-id: QfriLd
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -458,6 +534,11 @@ msgstr "Next 24 hours"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Night"
 msgstr "Night"
+
+#. js-lingui-id: vg7eXc
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "no snow"
+msgstr "no snow"
 
 #. js-lingui-id: V5eHC4
 #: src/presentation/weather/WeatherPanel.tsx
@@ -570,6 +651,7 @@ msgid "Snow"
 msgstr "Snow"
 
 #. js-lingui-id: 2P_EGe
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Snow depth"
 msgstr "Snow depth"
@@ -579,15 +661,50 @@ msgstr "Snow depth"
 msgid "Snow grains"
 msgstr "Snow grains"
 
+#. js-lingui-id: 14DU23
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Snow model at {pointElevation}"
+msgstr "Snow model at {pointElevation}"
+
 #. js-lingui-id: 7O993A
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Snow showers"
 msgstr "Snow showers"
 
+#. js-lingui-id: ygb0E-
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "snowfall"
+msgstr "snowfall"
+
+#. js-lingui-id: I4qMj4
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "snowfall {snowfall}, melt {melt}"
+msgstr "snowfall {snowfall}, melt {melt}"
+
+#. js-lingui-id: vS0xOe
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Snowfall and melt, mm of water a day"
+msgstr "Snowfall and melt, mm of water a day"
+
 #. js-lingui-id: U42huV
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Temp (°C)"
 msgstr "Temp (°C)"
+
+#. js-lingui-id: Sg8XjC
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Temperature at this point, °C"
+msgstr "Temperature at this point, °C"
+
+#. js-lingui-id: IXA31I
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
+msgstr "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
+
+#. js-lingui-id: jjotHJ
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "This point"
+msgstr "This point"
 
 #. js-lingui-id: OyW0XY
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -633,6 +750,11 @@ msgstr "Violent rain showers"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Visibility (km)"
 msgstr "Visibility (km)"
+
+#. js-lingui-id: DoTzIa
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Water in the snow"
+msgstr "Water in the snow"
 
 #. js-lingui-id: mJZLtT
 #: src/presentation/weather/HourlyForecastTable.tsx

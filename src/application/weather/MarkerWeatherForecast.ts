@@ -2,8 +2,8 @@ import {
   summarizeWeatherPeriod,
   type PointWeatherForecast,
   type PointWeatherForecastPeriod,
+  type PointWeatherHour,
 } from '@/application/weather/GetPointWeatherForecast';
-import type { HourlyWeatherForecast } from '@/application/ports/WeatherForecastGateway';
 import type { WeatherPeriodKind } from '@/domain/weather/aggregateWeatherPeriodStatus';
 
 export const markerWeatherWeekdays = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -69,9 +69,9 @@ export function orderMarkerWeatherWeekdays(
 }
 
 function nightHours(
-  hourly: readonly HourlyWeatherForecast[],
+  hourly: readonly PointWeatherHour[],
   date: string,
-): readonly HourlyWeatherForecast[] {
+): readonly PointWeatherHour[] {
   const currentDaylight = hourly.filter(
     (hour) => hour.time.startsWith(`${date}T`) && hour.isDay,
   );
@@ -94,11 +94,11 @@ function nightHours(
 }
 
 function customHours(
-  hourly: readonly HourlyWeatherForecast[],
+  hourly: readonly PointWeatherHour[],
   date: string,
   startHour: number,
   endHour: number,
-): readonly HourlyWeatherForecast[] {
+): readonly PointWeatherHour[] {
   const start = `${date}T${String(startHour).padStart(2, '0')}:00`;
   const endDate = endHour <= startHour ? nextLocalDate(date) : date;
   const end = `${endDate}T${String(endHour).padStart(2, '0')}:00`;
@@ -109,7 +109,7 @@ function selectedHours(
   forecast: PointWeatherForecast,
   date: string,
   selection: MarkerWeatherPeriodSelection,
-): readonly HourlyWeatherForecast[] {
+): readonly PointWeatherHour[] {
   switch (selection.kind) {
     case 'day':
       return forecast.hourly.filter(

@@ -189,6 +189,7 @@ export default tseslint.config(
       'src/presentation/user/RemoteDeletionDialog.tsx',
       'src/presentation/user/userDataMessages.ts',
       'src/presentation/weather/HourlyForecastTable.tsx',
+      'src/presentation/weather/SnowModelDialog.tsx',
       'src/presentation/weather/WeatherConditionIcon.tsx',
       'src/presentation/weather/WeatherPanel.tsx',
       'src/presentation/weather/WeatherTimeControl.tsx',

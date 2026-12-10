@@ -294,6 +294,7 @@ export function createRuntimeServices(): RuntimeServices {
   );
   const pointWeatherForecast = new GetPointWeatherForecast(
     weatherForecastGateway,
+    weatherForecastGateway,
     elevationProvider,
     logger,
     idGenerator,

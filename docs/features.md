@@ -523,18 +523,22 @@ route. Its snow mass gains the solid share of precipitation and loses a degree-d
 its density follows the ECMWF IFS land surface scheme (fresh snow by temperature and
 wind, settling under the snow's weight, metamorphism, and meltwater compaction). On
 daily observations at 11 SNOTEL stations at US ski areas over two seasons, its bulk
-density was within 20 kg/m³; the remaining depth error there comes from model
-precipitation. The chart draws one solid line per model with the band between them
-shaded, and the IFS grid's own depth dashed as a reference. ICON-EU forecasts five days,
-so its line is missing on later dates. The chart samples the route about every 2 km
-(start and finish included, at most 16 locations) and reads each in the hour the hiker
-passes it under **Route timing**, for any route length. It appears once both models have
-answered; a model that fails drops its line and retries when the app becomes visible
-again. While the models load, a skeleton of the same size with their progress keeps the
-chart's room once a loaded forecast card shows snow on the chosen date; otherwise
-nothing is reserved and the chart may push the cards down when it appears. Hovering
-reads out the distance and every line's depth and traces the point on the map; a click
-moves the map there. **By elevation** shows the daytime forecast at the highest,
+density averaged 18 kg/m³ below the observed; the remaining depth error there comes from
+model precipitation. The model starts afresh each local 1 September. The chart draws one
+solid line per model with the band between them shaded, and the IFS grid's own depth
+dashed as a reference. ICON-EU forecasts five days, so its line is missing on later
+dates. The chart samples the route about every 2 km (start and finish included, at most
+16 locations) and reads each in the hour the hiker passes it under **Route timing**, for
+any route length; a location whose model cell has no weather for that hour leaves a gap.
+It appears once both models have answered and a model line shows snow; the dashed grid
+alone never shows it. A model that fails drops its line and retries alone when the app
+becomes visible again. The forecast cards take their snow depth from the same IFS season
+weather, so they wait for it, and while the other model loads, a skeleton of the same
+size with the progress keeps the chart's room once a card shows snow on the chosen date;
+otherwise nothing is reserved and the chart may push the cards down when it appears.
+Pointing at the chart, or focusing it and moving with the arrow keys, reads out the
+distance and every line's depth and traces the point on the map; a click or Enter moves
+the map there. **By elevation** shows the daytime forecast at the highest,
 median-elevation, and lowest profile points. **Along the route** uses **Route timing**
 to show where the hiker is every three hours and at the finish. Each card summarizes the
 hours from its arrival hour until the next checkpoint; the finish covers its arrival
@@ -942,14 +946,23 @@ from the end of daylight on `D` to the start of daylight on `D+1`, so local midn
 never splits a night; an eighth fetched date completes the last night. Each row shows
 the dominant sky, precipitation pattern, temperature, wind, and gust ranges in m/s, and
 the precipitation total. The **Now · next 3 h** summary and Day and Night rows,
-including the track **By elevation** cards but not **Along the route** checkpoints, also
-show the period's greatest snow depth (Open-Meteo hourly `snow_depth`, in whole
-centimetres) when it rounds to at least 1 cm. Temperatures and metric values in these
-cards stay on one line; a temperature too wide for its column is drawn in a smaller font
-instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
-condition. Condition text wraps only between words and hyphenates a word too long for
-its column in the interface language. Activating a row opens a non-modal floating
-24-hour table for that period that closes on Escape, outside click, or panel scroll.
+including the track **By elevation** and **Along the route** cards, also show the
+period's greatest snow depth, in whole centimetres, when it rounds to at least 1 cm. The
+depth comes from the same snow model as the track snow-depth chart: the Weather panel
+runs it at the forecast point's elevation on the season weather of its ECMWF IFS cell,
+and track cards run it at their locations on the chart's IFS season weather. When that
+weather cannot be loaded, no snow depth is shown. Activating the **Now** snow depth
+opens a dialog with the model's current depth, water, and density, how the cell's
+weather was moved to the point's height, and a season chart from 1 September through the
+forecast: depth with the IFS grid's own depth dashed, daily snowfall and melt, density,
+and the point's temperature range, with the forecast shaded. Pointing at the chart or
+moving through it with the arrow keys reads out one day. Temperatures and metric values
+in these cards stay on one line; a temperature too wide for its column is drawn in a
+smaller font instead of wrapping. A row narrower than 252 px moves precipitation and
+wind below the condition. Condition text wraps only between words and hyphenates a word
+too long for its column in the interface language. Activating a row opens a non-modal
+floating 24-hour table for that period that closes on Escape, outside click, or panel
+scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

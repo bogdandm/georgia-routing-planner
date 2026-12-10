@@ -24,8 +24,6 @@ export interface CurrentWeatherForecast extends WeatherForecastValues {
 export interface HourlyWeatherForecast extends WeatherForecastValues {
   readonly time: string;
   readonly precipitationType: number;
-  /** Snow depth on the ground, converted from the provider's metres. */
-  readonly snowDepthCm: number;
 }
 
 export interface WeatherForecastData {
@@ -81,8 +79,8 @@ export interface SnowForcingHour {
   readonly time: string;
   readonly temperatureCelsius: number;
   readonly precipitationMm: number;
-  /** 10 m wind, which makes fresh snow denser. */
-  readonly windSpeedMetresPerSecond: number;
+  /** 10 m wind, which makes fresh snow denser; null where the model omits it. */
+  readonly windSpeedMetresPerSecond: number | null;
   /** The model's own snow depth in the cell; null where the model omits it. */
   readonly snowDepthCm: number | null;
 }

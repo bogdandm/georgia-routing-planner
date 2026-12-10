@@ -22,7 +22,6 @@ import {
   selectTrackSnowDepthLocations,
   selectTrackSnowForcingLocations,
   simulateTrackSnowDepth,
-  snowSeasonStartDate,
   summarizeTrackWeatherCheckpoint,
   trackRouteLocationAt,
   trackSnowDepthAlongRoute,
@@ -131,7 +130,6 @@ function forecastData(): WeatherForecastData {
       showersMm: 0,
       snowfallCm: 0,
       precipitationType: 0,
-      snowDepthCm: 0,
       weatherCode: 0,
       cloudCoverPercent: 0,
       visibilityMeters: 20_000,
@@ -164,6 +162,7 @@ async function pointForecast() {
   };
   return await new GetPointWeatherForecast(
     gateway,
+    { fetchSnowForcing: vi.fn() },
     null,
     { log: vi.fn(), getEvents: () => [], subscribe: () => () => undefined },
     { generate: () => 'track-weather' },
@@ -1181,12 +1180,6 @@ describe('route snow depth', () => {
     ).toHaveLength(6);
   });
 
-  it('starts the snow season on the 1 September before a date', () => {
-    expect(snowSeasonStartDate('2026-12-05')).toBe('2026-09-01');
-    expect(snowSeasonStartDate('2026-09-01')).toBe('2026-09-01');
-    expect(snowSeasonStartDate('2027-03-10')).toBe('2026-09-01');
-  });
-
   it('keeps a route point elevation even when its neighbour has none', () => {
     const route = {
       points: [
@@ -1314,9 +1307,10 @@ describe('route snow depth', () => {
         'gridCm',
       );
 
-    // The location passed at 10:00 has no grid depth; the later one still shows.
+    // The location passed at 10:00 has no grid depth: a gap, and the later one shows.
     expect(read('2026-07-18', 9.5)).toEqual([
       { distanceMeters: 0, snowDepthCm: 9 },
+      { distanceMeters: 2_000, snowDepthCm: null },
       { distanceMeters: 4_000, snowDepthCm: 11 },
     ]);
     // A 23:00 start reaches the middle at 00:00 on the next date.
@@ -1324,7 +1318,11 @@ describe('route snow depth', () => {
       23, 24, 25,
     ]);
     // On the history's last date the hike outlasts its final hour: only the start.
-    expect(read('2026-07-25', 23)).toEqual([{ distanceMeters: 0, snowDepthCm: 191 }]);
+    expect(read('2026-07-25', 23).map((sample) => sample.snowDepthCm)).toEqual([
+      191,
+      null,
+      null,
+    ]);
     expect(
       trackSnowDepthAlongRoute(
         '2026-07-18',

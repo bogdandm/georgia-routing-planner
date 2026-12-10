@@ -46,7 +46,6 @@ const hourlyVariables = [
   'showers',
   'snowfall',
   'precipitation_type',
-  'snow_depth',
   'weather_code',
   'cloud_cover',
   'visibility',
@@ -108,7 +107,6 @@ const hourlySchema = z
     showers: finiteNumberArray,
     snowfall: finiteNumberArray,
     precipitation_type: z.array(z.number().int().nullable()),
-    snow_depth: finiteNumberArray,
     weather_code: z.array(z.number().int()),
     cloud_cover: finiteNumberArray,
     visibility: finiteNumberArray,
@@ -138,7 +136,6 @@ const forecastUnitsSchema = z
 
 const hourlyUnitsSchema = forecastUnitsSchema.extend({
   precipitation_type: z.literal(''),
-  snow_depth: z.literal('m'),
 });
 
 const forecastSchema = z
@@ -159,6 +156,9 @@ const forecastSchema = z
 const metadataSchema = z
   .object({ last_run_initialisation_time: z.number().int().nonnegative() })
   .loose();
+
+/** One attempt per season history request; see `fetchSnowForcing`. */
+const snowForcingTimeoutMs = 8_000;
 
 const snowForcingVariables = [
   'temperature_2m',
@@ -215,16 +215,13 @@ function normalizeSnowForcing(
   for (const [index, hourTime] of time.entries()) {
     const temperatureCelsius = temperature_2m[index];
     const precipitationMm = precipitation[index];
-    const windSpeedMetresPerSecond = wind_speed_10m[index];
-    // Outside a model's archive or forecast range these are null.
-    if (
-      typeof temperatureCelsius !== 'number' ||
-      typeof precipitationMm !== 'number' ||
-      typeof windSpeedMetresPerSecond !== 'number'
-    ) {
+    // Outside a model's archive or forecast range these are null. Wind only sets
+    // fresh-snow density, so a missing reading does not end the series.
+    if (typeof temperatureCelsius !== 'number' || typeof precipitationMm !== 'number') {
       if (hours.length > 0) break;
       continue;
     }
+    const windSpeedMetresPerSecond = wind_speed_10m[index] ?? null;
     const snowDepthMeters = snow_depth[index];
     hours.push({
       time: hourTime,
@@ -374,7 +371,6 @@ function normalizeHourly(response: ForecastResponse): readonly HourlyWeatherFore
         snowfallCm,
         weatherCode,
       ),
-      snowDepthCm: hourlyValueAt(response.hourly.snow_depth, index) * 100,
       weatherCode,
       cloudCoverPercent: hourlyValueAt(response.hourly.cloud_cover, index),
       visibilityMeters: hourlyValueAt(response.hourly.visibility, index),
@@ -593,10 +589,12 @@ export class OpenMeteoWeatherForecastGateway
         .get(this.configuration.historicalForecastUrl, {
           cache: 'no-store',
           context: { operationId: this.idGenerator.generate() },
-          retry: this.#retry,
+          // Optional season history fails fast, so a rate limit or a stalled request
+          // delays the forecast it accompanies by one timeout at most.
+          retry: 0,
           searchParams,
           signal,
-          timeout: this.configuration.requestTimeoutMs,
+          timeout: snowForcingTimeoutMs,
         })
         .json<unknown>();
       signal.throwIfAborted();

@@ -58,6 +58,7 @@ import {
   FloatingHourlyForecastPanel,
   HourlyForecastTable,
 } from '@/presentation/weather/HourlyForecastTable';
+import { SnowModelDialog } from '@/presentation/weather/SnowModelDialog';
 import {
   describeWeatherPeriodCondition,
   describeWeatherVisibility,
@@ -598,8 +599,9 @@ function periodDisplayValues(
     i18n,
   );
   const millimetres = new Intl.NumberFormat(i18n.locale).format(period.precipitationMm);
+  const snowDepthCm = period.snowDepthMaxCm;
   const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
-    period.snowDepthMaxCm,
+    snowDepthCm ?? 0,
     i18n,
   );
   return {
@@ -629,9 +631,10 @@ function periodDisplayValues(
     ),
     precipitation: formatWeatherMillimetres(period.precipitationMm, i18n),
     precipitationLabel: i18n._(msg`${label} precipitation ${millimetres} millimetres`),
-    snowDepth: hasVisibleWeatherSnowDepth(period.snowDepthMaxCm)
-      ? formatWeatherSnowDepthCentimetres(period.snowDepthMaxCm, i18n)
-      : null,
+    snowDepth:
+      snowDepthCm !== null && hasVisibleWeatherSnowDepth(snowDepthCm)
+        ? formatWeatherSnowDepthCentimetres(snowDepthCm, i18n)
+        : null,
     snowDepthLabel: i18n._(
       msg`${label} snow depth up to ${snowDepthCentimetres} centimetres`,
     ),
@@ -699,18 +702,23 @@ function CompactMetricValue({
   );
 }
 
+/** `onOpen` turns the row into a button, labelled `openLabel`, with an underlined value. */
 function CurrentMetricRow({
   kind,
   label,
   value,
   ariaLabel,
+  openLabel,
+  onOpen,
 }: {
   readonly kind: WeatherMetricKind;
   readonly label: string;
   readonly value: string;
   readonly ariaLabel: string;
+  readonly openLabel?: string;
+  readonly onOpen?: () => void;
 }) {
-  return (
+  const row = (
     <Box
       sx={{
         minHeight: 16,
@@ -748,11 +756,32 @@ function CurrentMetricRow({
           fontVariantNumeric: 'tabular-nums',
           textAlign: 'right',
           whiteSpace: 'nowrap',
+          textDecoration: onOpen === undefined ? undefined : 'underline dotted',
+          textUnderlineOffset: 2,
         }}
       >
         {value}
       </Typography>
     </Box>
+  );
+  if (onOpen === undefined) return row;
+  return (
+    <ButtonBase
+      aria-label={openLabel}
+      onClick={onOpen}
+      sx={{
+        display: 'block',
+        width: '100%',
+        textAlign: 'left',
+        borderRadius: 0.5,
+        '&:hover': { bgcolor: 'action.hover' },
+        '&.Mui-focusVisible': {
+          boxShadow: (theme) => `inset 0 0 0 2px ${theme.palette.primary.main}`,
+        },
+      }}
+    >
+      {row}
+    </ButtonBase>
   );
 }
 
@@ -796,6 +825,8 @@ function CurrentSummary({
   const label = t`Now · next 3 h`;
   const period = forecast.currentThreeHours;
   const values = periodDisplayValues(period, label, i18n);
+  const [snowModelOpen, setSnowModelOpen] = useState(false);
+  const snowDepthLabel = values.snowDepthLabel;
   const currentDate = dateLabels.longWeekdayDayMonth.format(
     forecastDate(forecast.current.time.slice(0, 10)),
   );
@@ -890,13 +921,28 @@ function CurrentSummary({
           value={values.precipitation}
           ariaLabel={values.precipitationLabel}
         />
-        {values.snowDepth === null ? null : (
-          <CurrentMetricRow
-            kind="snowDepth"
-            label={t`Snow depth`}
-            value={values.snowDepth}
-            ariaLabel={values.snowDepthLabel}
-          />
+        {values.snowDepth === null || forecast.snowpack === null ? null : (
+          <>
+            <CurrentMetricRow
+              kind="snowDepth"
+              label={t`Snow depth`}
+              value={values.snowDepth}
+              ariaLabel={values.snowDepthLabel}
+              openLabel={t`${snowDepthLabel}. Show the snow model`}
+              onOpen={() => {
+                setSnowModelOpen(true);
+              }}
+            />
+            <SnowModelDialog
+              open={snowModelOpen}
+              onClose={() => {
+                setSnowModelOpen(false);
+              }}
+              snowpack={forecast.snowpack}
+              elevationMeters={forecast.elevationMeters}
+              currentTime={forecast.current.time}
+            />
+          </>
         )}
       </Stack>
     </Box>
@@ -1578,8 +1624,13 @@ export function WeatherPanel({
       void pointWeatherForecast
         .execute(
           elevationMeters === undefined
-            ? { coordinate, model: DEFAULT_WEATHER_MODEL }
-            : { coordinate, model: DEFAULT_WEATHER_MODEL, elevationMeters },
+            ? { coordinate, model: DEFAULT_WEATHER_MODEL, snowpack: true }
+            : {
+                coordinate,
+                model: DEFAULT_WEATHER_MODEL,
+                elevationMeters,
+                snowpack: true,
+              },
           controller.signal,
         )
         .then((forecast) => {

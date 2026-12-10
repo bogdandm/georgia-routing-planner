@@ -1,11 +1,9 @@
-import type {
-  HourlyWeatherForecast,
-  SnowForcingSeries,
-} from '@/application/ports/WeatherForecastGateway';
+import type { SnowForcingSeries } from '@/application/ports/WeatherForecastGateway';
 import {
   summarizeWeatherPeriod,
   type PointWeatherForecast,
   type PointWeatherForecastPeriod,
+  type PointWeatherHour,
 } from '@/application/weather/GetPointWeatherForecast';
 import {
   markerWeatherWeekdays,
@@ -25,7 +23,7 @@ import {
   type HikingTimeEstimate,
   type HikingTimeParameters,
 } from '@/domain/tracks/hikingTime';
-import { simulatePointSnowDepth } from '@/domain/weather/pointSnowModel';
+import { simulatePointSnowpack } from '@/domain/weather/pointSnowModel';
 import {
   geodesicDistanceMeters,
   type TrackMetrics,
@@ -730,6 +728,15 @@ export function trackWeatherLocalTime(
   );
 }
 
+/** Local time of each of a checkpoint's hours on `date`; hours after midnight run on. */
+export function trackCheckpointTimes(
+  date: string,
+  checkpoint: TrackWeatherCheckpoint,
+): readonly string[] {
+  const dayStart = parseLocalDate(date);
+  return checkpoint.hours.map(({ hour }) => localDateTime(dayStart + hour * 3_600_000));
+}
+
 /**
  * Summarizes a checkpoint's forecast hours, each read from the forecast at the hiker's
  * location in that hour: `forecasts[index]` belongs to `checkpoint.hours[index]`. Hours
@@ -741,10 +748,8 @@ export function summarizeTrackWeatherCheckpoint(
   checkpoint: TrackWeatherCheckpoint,
   forecasts: readonly PointWeatherForecast[],
 ): TrackWeatherCheckpointPeriod | null {
-  const dayStart = parseLocalDate(date);
-  const hours: HourlyWeatherForecast[] = [];
-  for (const [index, { hour }] of checkpoint.hours.entries()) {
-    const time = localDateTime(dayStart + hour * 3_600_000);
+  const hours: PointWeatherHour[] = [];
+  for (const [index, time] of trackCheckpointTimes(date, checkpoint).entries()) {
     const sample = forecasts[index]?.hourly.find((value) => value.time === time);
     if (sample === undefined) return null;
     hours.push(sample);
@@ -856,22 +861,12 @@ export function selectTrackSnowForcingLocations(
   );
 }
 
-/**
- * 1 September of the snow season holding a local date, where the snow model starts
- * without snow; perennial snow above it is not modelled.
- */
-export function snowSeasonStartDate(date: string): string {
-  const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7));
-  return `${String(month >= 9 ? year : year - 1)}-09-01`;
-}
-
 /** Hourly snow at one chart location under one model. */
 export interface TrackSnowDepthHistory {
   /** Local hour of each entry; shared by locations on the same model cell. */
   readonly hourIndex: ReadonlyMap<string, number>;
   /** The point snow model at the location's elevation. */
-  readonly modelledCm: readonly number[];
+  readonly modelledCm: ArrayLike<number>;
   /** The model's own snow depth in its cell. */
   readonly gridCm: readonly (number | null)[];
 }
@@ -907,11 +902,11 @@ export function simulateTrackSnowDepth(
     }
     return {
       hourIndex,
-      modelledCm: simulatePointSnowDepth(
+      modelledCm: simulatePointSnowpack(
         series.hours,
         location.elevationMeters ?? series.cellElevationMeters,
         series.cellElevationMeters,
-      ),
+      ).depthCm,
       gridCm: series.hours.map((hour) => hour.snowDepthCm),
     };
   });
@@ -919,16 +914,16 @@ export function simulateTrackSnowDepth(
 
 export interface TrackSnowDepthSample {
   readonly distanceMeters: number;
-  readonly snowDepthCm: number;
+  /** Null where the location's history does not cover the hour. */
+  readonly snowDepthCm: number | null;
 }
 
 /**
  * One snow depth per chart location in the hour the hiker passes it on the chosen
  * date, starting at the fractional local `startHour`; `elapsed` holds the route's
  * elapsed seconds per point and `histories[index]` belongs to `locations[index]`. As
- * for route cards, hours are read on the route start's clock. Passing times are
- * monotonic, so a tail past a history's last hour is left out, as is any location
- * whose grid depth the model omits.
+ * for route cards, hours are read on the route start's clock. Each location reads its
+ * own forcing cell's history, so one location's gap leaves the others' depths.
  */
 export function trackSnowDepthAlongRoute(
   date: string,
@@ -939,8 +934,7 @@ export function trackSnowDepthAlongRoute(
   histories: readonly TrackSnowDepthHistory[],
   depth: 'modelledCm' | 'gridCm',
 ): readonly TrackSnowDepthSample[] {
-  const samples: TrackSnowDepthSample[] = [];
-  for (const [index, location] of locations.entries()) {
+  return locations.map((location, index) => {
     const { beforeIndex, afterIndex, fraction } = spanAtDistance(
       route.points,
       location.distanceMeters,
@@ -953,12 +947,30 @@ export function trackSnowDepthAlongRoute(
     const hour = `${trackWeatherLocalTime(date, startHour, passedSeconds).slice(0, 13)}:00`;
     const history = histories[index];
     const hourIndex = history?.hourIndex.get(hour);
-    // Past the history's last hour nothing further is known; a grid depth the model
-    // omits for one hour only skips that location.
-    if (history === undefined || hourIndex === undefined) break;
-    const snowDepthCm = history[depth][hourIndex];
-    if (typeof snowDepthCm !== 'number') continue;
-    samples.push({ distanceMeters: location.distanceMeters, snowDepthCm });
+    const snowDepthCm =
+      hourIndex === undefined ? undefined : history?.[depth][hourIndex];
+    return {
+      distanceMeters: location.distanceMeters,
+      snowDepthCm: typeof snowDepthCm === 'number' ? snowDepthCm : null,
+    };
+  });
+}
+
+/** One local hour at a route location, read from the location's snow history. */
+export interface TrackSnowReading {
+  readonly history: TrackSnowDepthHistory | undefined;
+  readonly time: string;
+}
+
+/** The deepest modelled snow among `readings`; null when no history covers them. */
+export function deepestTrackSnowDepth(
+  readings: readonly TrackSnowReading[],
+): number | null {
+  let deepest: number | null = null;
+  for (const { history, time } of readings) {
+    const index = history?.hourIndex.get(time);
+    const depth = index === undefined ? undefined : history?.modelledCm[index];
+    if (depth !== undefined) deepest = Math.max(deepest ?? 0, depth);
   }
-  return samples;
+  return deepest;
 }

@@ -85,7 +85,6 @@ function createTestWeatherForecastGateway(clock: Clock): WeatherForecastGateway 
           showersMm: 0,
           snowfallCm: 0,
           precipitationType: 0,
-          snowDepthCm: 0,
           weatherCode: 0,
           cloudCoverPercent: 10,
           visibilityMeters: 20_000,
@@ -134,7 +133,7 @@ interface CreateTestServicesOptions {
   readonly userData?: UserDataService;
   readonly trailRouter?: TrailRouter | null;
   readonly pointWeatherForecast?: GetPointWeatherForecast;
-  /** Defaults to cells without any covered hours, so no snow chart appears. */
+  /** Defaults to cells without any covered hours, so no snow depth appears. */
   readonly snowForcing?: SnowForcingGateway;
   readonly weatherMap?: WeatherMapControllerConfiguration;
   readonly findStreetViewPanorama?: RuntimeServices['findStreetViewPanorama'];
@@ -159,10 +158,17 @@ export function createTestServices(
   const userData = options.userData ?? createUnconfiguredUserDataService();
   const trailRouter = options.trailRouter ?? null;
   const httpClient = createHttpClient(logger, clock, idGenerator);
+  const snowForcing: SnowForcingGateway = options.snowForcing ?? {
+    fetchSnowForcing: ({ coordinates }) =>
+      Promise.resolve(
+        coordinates.map(() => ({ cellElevationMeters: 1_000, hours: [] })),
+      ),
+  };
   const pointWeatherForecast =
     options.pointWeatherForecast ??
     new GetPointWeatherForecast(
       createTestWeatherForecastGateway(clock),
+      snowForcing,
       testElevationProvider,
       logger,
       idGenerator,
@@ -263,12 +269,7 @@ export function createTestServices(
       options.findStreetViewPanorama ?? (() => Promise.resolve(null)),
     terrainSampler: null,
     pointWeatherForecast,
-    snowForcing: options.snowForcing ?? {
-      fetchSnowForcing: ({ coordinates }) =>
-        Promise.resolve(
-          coordinates.map(() => ({ cellElevationMeters: 1_000, hours: [] })),
-        ),
-    },
+    snowForcing,
     geocodingProviderConfiguration: {
       status: 'valid',
       value: defaultGeocodingProviderConfiguration,

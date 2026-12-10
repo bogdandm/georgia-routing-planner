@@ -42,9 +42,12 @@ export function formatWeatherSnowDepthCentimetresValue(
   return formatWholeWeatherNumber(value, i18n);
 }
 
-/** Summaries show snow depth only when it rounds to at least one whole centimetre. */
-export function hasVisibleWeatherSnowDepth(centimetres: number): boolean {
-  return Math.round(centimetres) > 0;
+/**
+ * Summaries show snow depth only when the snow model ran and the depth rounds to at
+ * least one whole centimetre.
+ */
+export function hasVisibleWeatherSnowDepth(centimetres: number | null): boolean {
+  return centimetres !== null && Math.round(centimetres) > 0;
 }
 
 export function formatWeatherSnowDepthCentimetres(value: number, i18n: I18n): string {

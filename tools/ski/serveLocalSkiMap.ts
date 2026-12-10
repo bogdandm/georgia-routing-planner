@@ -63,6 +63,13 @@ export async function serveLocalSkiMap(
     const path = request.url?.split('?', 1)[0];
     const head = request.method === 'HEAD';
     response.setHeader('Cache-Control', 'no-store');
+    // configureServer mounts this route before Vite's own Host check.
+    if (
+      !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.host ?? '')
+    ) {
+      response.writeHead(403).end();
+      return;
+    }
     if (path !== '/latest.json' && path !== archiveUrl) {
       response.writeHead(404).end();
       return;

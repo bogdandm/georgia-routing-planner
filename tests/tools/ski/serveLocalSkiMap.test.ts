@@ -28,7 +28,7 @@ afterEach(async () => {
 async function request(
   middleware: Connect.NextHandleFunction,
   path: string,
-  options: { method?: 'HEAD' | 'POST'; range?: string } = {},
+  options: { method?: 'HEAD'; range?: string; host?: string } = {},
 ) {
   const server = createServer((req, res) => {
     middleware(req, res, (error: unknown) =>
@@ -49,7 +49,7 @@ async function request(
   server.emit('connection', socket);
   const rangeHeader = options.range ? `Range: ${options.range}\r\n` : '';
   socket.push(
-    `${options.method ?? 'GET'} ${path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n${rangeHeader}\r\n`,
+    `${options.method ?? 'GET'} ${path} HTTP/1.1\r\nHost: ${options.host ?? 'localhost'}\r\nConnection: close\r\n${rangeHeader}\r\n`,
   );
   try {
     await completed;
@@ -101,6 +101,23 @@ describe('serveLocalSkiMap', () => {
     const outside = await request(middleware, url, { range: 'bytes=128-129' });
     expect(outside.headers).toContain('http/1.1 416');
     expect(outside.headers).toContain('content-range: bytes */128');
+  });
+
+  it('only serves the archive to loopback hostnames, on any dev port', async () => {
+    const middleware = await serveLocalSkiMap(archivePath);
+    const url = await getArchiveUrl(middleware);
+    const local = await request(middleware, url, {
+      host: '127.0.0.1:5184',
+      range: 'bytes=-2',
+    });
+    expect(local.headers).toContain('http/1.1 206');
+    expect(local.body).toEqual(archive.subarray(-2));
+    const nonLocal = await request(middleware, url, {
+      host: 'ski.example.org',
+      range: 'bytes=0-126',
+    });
+    expect(nonLocal.headers).toContain('http/1.1 403');
+    expect(nonLocal.body.includes(archive.subarray(0, 8))).toBe(false);
   });
 
   it('does not expose another file or serve a replacement under an old release', async () => {

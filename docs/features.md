@@ -1239,8 +1239,8 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   narrow screens the actions sit below the details. Only the action list scrolls, flush
   with the sheet's right edge. If the details would crowd the actions, the **Map point**
   button opens them separately. A search move lands with the point above the sheet, in
-  2D and 3D; only a tap under the sheet moves above it. Closing a sheet that moved the
-  map recenters it on the full screen.
+  2D and 3D; only a tap under the sheet moves above it. Closing restores the camera
+  before that automatic pan, unless the map has since been moved again.
 - **Sharing:** one **Share** dialog builds a link to the current map. The rail **Share**
   action opens it on the map center; **Share…** in the point actions opens it on the
   clicked point with the current zoom. Its **Map view** section always carries the

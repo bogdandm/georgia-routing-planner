@@ -107,6 +107,7 @@ class FakeNativeMap {
   #zoom = 8;
   #bearing = 12;
   #pitch = 35;
+  #easeEventData: object = {};
 
   public on(type: string, listener: TestListener): this {
     const listeners = this.#listeners.get(type) ?? new Set<TestListener>();
@@ -250,8 +251,9 @@ class FakeNativeMap {
       : this.terrainValues.at(-1);
   }
 
-  public easeTo(options: Record<string, unknown>): void {
+  public easeTo(options: Record<string, unknown>, eventData: object = {}): void {
     this.easeCalls.push(options);
+    this.#easeEventData = eventData;
     const center = options.center;
     if (Array.isArray(center)) {
       this.#longitude = Number(center[0]);
@@ -275,7 +277,7 @@ class FakeNativeMap {
 
   public jumpTo(options: Record<string, unknown>, eventData: object = {}): void {
     this.jumpCalls.push(options);
-    this.easeTo(options);
+    this.easeTo(options, eventData);
     this.fire('movestart', eventData);
     this.fire('moveend', eventData);
   }
@@ -300,7 +302,11 @@ class FakeNativeMap {
 
   public fire(type: string, event?: unknown): void {
     if (type === 'style.load') this.styleReady = true;
-    if (type === 'moveend') this.moving = false;
+    if (type === 'moveend') {
+      this.moving = false;
+      event ??= this.#easeEventData;
+      this.#easeEventData = {};
+    }
     for (const listener of this.#listeners.get(type) ?? []) {
       listener(event);
     }
@@ -1711,6 +1717,7 @@ describe('MapLibreFacade', () => {
       padding: sheetPadding,
     });
 
+    const cameraBeforeReveal = facade.getCamera();
     // Revealing an obscured point waits for the current camera move to settle.
     nativeMap.projectedPoint = { x: 200, y: 600 };
     nativeMap.moving = true;
@@ -1730,11 +1737,54 @@ describe('MapLibreFacade', () => {
     expect(nativeMap.easeCalls).toHaveLength(3);
     nativeMap.fire('moveend');
     const unpadded = { top: 0, right: 0, bottom: 0, left: 0 };
-    expect(nativeMap.easeCalls.at(-1)).toEqual({ padding: unpadded, duration: 300 });
+    expect(nativeMap.getPadding()).toEqual(unpadded);
+    expect(facade.getCamera()).toEqual(cameraBeforeReveal);
     nativeMap.fire('moveend');
     expect(nativeMap.easeCalls).toHaveLength(4);
     facade.navigateTo({ longitude: 43.4, latitude: 42.6, zoom: 13 });
     expect(nativeMap.easeCalls.at(-1)).toMatchObject({ padding: unpadded });
+
+    // A resize reports movement events without moving the view.
+    const cameraBeforeResizeReveal = facade.getCamera();
+    facade.openPointInspection({ longitude: 44.8, latitude: 41.7 });
+    facade.revealPointInspection(400, 576);
+    nativeMap.fire('moveend');
+    nativeMap.fire('movestart', {});
+    nativeMap.fire('resize', {});
+    nativeMap.fire('moveend', {});
+    facade.closePointInspection();
+    expect(facade.getCamera()).toEqual(cameraBeforeResizeReveal);
+
+    // A custom gesture can interrupt the reveal before it settles.
+    facade.openPointInspection({ longitude: 44.8, latitude: 41.7 });
+    nativeMap.projectedPoint = { x: 200, y: 600 };
+    facade.revealPointInspection(400, 576);
+    Object.assign(nativeMap, {
+      panBy: () => {
+        nativeMap.fire('moveend');
+        nativeMap.jumpTo({ center: [43.9, 42.2], zoom: 14, bearing: 28, pitch: 20 });
+      },
+    });
+    nativeMap.getCanvas().dispatchEvent(new MouseEvent('mousedown', { button: 1 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 4, clientX: 30 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 1, clientX: 30 }));
+    expect(facade.getCamera()).toMatchObject({ longitude: 43.9, latitude: 42.2 });
+    const cameraAfterManualMove = facade.getCamera();
+    facade.closePointInspection();
+    expect(nativeMap.getPadding()).toEqual(unpadded);
+    expect(facade.getCamera()).toEqual(cameraAfterManualMove);
+
+    // Reopening for a search must keep the new destination when the sheet closes.
+    facade.openPointInspection({ longitude: 44.8, latitude: 41.7 });
+    facade.revealPointInspection(400, 576);
+    facade.navigateTo({ longitude: 44.8, latitude: 41.7, zoom: 13 });
+    facade.closePointInspection();
+    expect(nativeMap.getPadding()).toEqual(unpadded);
+    expect(facade.getCamera()).toMatchObject({
+      longitude: 44.8,
+      latitude: 41.7,
+      zoom: 13,
+    });
   });
 
   it('includes named lakes when inspecting nearby map features', () => {

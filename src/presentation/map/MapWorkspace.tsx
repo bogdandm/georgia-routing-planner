@@ -2654,19 +2654,21 @@ export function MapWorkspace({
           aria-labelledby="map-point-inspector-title"
           elevation={8}
           sx={{
-            // Wide sheets on landscape phones and tablets lay their content out in columns.
             containerType: 'inline-size',
             containerName: mapPointSheetContainer,
             position: 'absolute',
             left: 0,
             right: 0,
+            width: '100%',
+            maxWidth: 576,
+            mx: 'auto',
             bottom: 0,
             // Above the shell's mobile track summary (z-index 5) that shares the bottom edge.
             zIndex: 6,
-            // The sheet grows to its content, up to 60% of the map so the point stays in
-            // view above it on a phone; the actions below then scroll.
+            // Constrain the content grid so only its action list scrolls.
             maxHeight: '60%',
-            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
             px: 2,
             pt: 1.5,
             // With the last row's 10 px padding this mirrors the 12 px top inset.

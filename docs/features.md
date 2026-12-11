@@ -1233,13 +1233,13 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   point actions show these shortcuts as hints. Every external link reads the live camera
   at activation, including movement before a settled snapshot is published. External map
   links do not depend on a nearby named feature. On coarse-pointer devices a tap or
-  search instead opens a bottom sheet with the details and the same actions. The sheet
-  takes at most 60% of the map height and scrolls beyond it, so the point stays visible
-  above it on a phone. A sheet at least 480 px wide, on a landscape phone or tablet,
-  puts the weather beside the point details and the actions in two columns: point
-  actions first, external maps and weather links second. A search move lands with the
-  point above the sheet, in 2D and 3D; a tapped point under the sheet moves above it.
-  Closing a sheet that moved the map recenters it on the full screen.
+  search instead opens a centered bottom sheet, up to 576 px wide and 60% of the map
+  height. On tablets and landscape phones with enough room, the weather and point
+  details sit on the left and the action list sits on the right; on narrow screens the
+  actions sit below the details. Only the action list scrolls, so the details and close
+  button stay in place. A search move lands with the point above the sheet, in 2D and
+  3D; a tapped point under the sheet moves above it. Closing a sheet that moved the map
+  recenters it on the full screen.
 - **Sharing:** one **Share** dialog builds a link to the current map. The rail **Share**
   action opens it on the map center; **Share…** in the point actions opens it on the
   clicked point with the current zoom. Its **Map view** section always carries the

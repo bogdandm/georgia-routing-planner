@@ -609,7 +609,7 @@ export class MapLibreFacade implements MapFacade {
     }
   }
 
-  public revealPointInspection(bottomInsetPx: number): void {
+  public revealPointInspection(bottomInsetPx: number, sheetWidthPx: number): void {
     const map = this.#map;
     const inspection = this.#pointInspection;
     if (map === null || inspection.status === 'closed') return;
@@ -617,15 +617,22 @@ export class MapLibreFacade implements MapFacade {
     // started after this call lands above the sheet.
     this.#bottomOverlayInsetPx = bottomInsetPx;
     if (map.isMoving()) return;
-    const canvasHeight = map.getCanvas().clientHeight;
+    const canvas = map.getCanvas();
+    const canvasHeight = canvas.clientHeight;
     if (canvasHeight - bottomInsetPx < 2 * pointRevealMarginPx) return;
     const center: [number, number] = [
       inspection.coordinate.longitude,
       inspection.coordinate.latitude,
     ];
-    const { y } = map.project(center);
-    // Only a tapped point that is on screen but under the sheet needs to move.
-    if (y <= canvasHeight - bottomInsetPx - pointRevealMarginPx || y > canvasHeight) {
+    const { x, y } = map.project(center);
+    const sheetLeft = (canvas.clientWidth - sheetWidthPx) / 2;
+    // Search moves still use bottom padding, but an uncovered tap stays put.
+    if (
+      x < sheetLeft ||
+      x > sheetLeft + sheetWidthPx ||
+      y <= canvasHeight - bottomInsetPx - pointRevealMarginPx ||
+      y > canvasHeight
+    ) {
       return;
     }
     map.easeTo({ center, padding: this.overlayPadding(), duration: 300 });

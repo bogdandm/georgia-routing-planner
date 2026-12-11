@@ -324,12 +324,19 @@ export function MapPointActionList({
         touch
           ? {
               py: 0,
+              // Let the scrollbar reach the sheet edge beyond the content inset.
+              mr: -2,
+              // Only the fixed details determine the sheet's intrinsic height.
+              contain: 'size',
+              minHeight: 40,
               overflowY: 'auto',
               overscrollBehaviorY: 'contain',
               borderStyle: 'solid',
               borderColor: 'divider',
               borderWidth: '1px 0 0',
               [wideSheetQuery]: {
+                // The close button sits above the list, not beside every row.
+                mt: 3,
                 borderWidth: '0 0 0 1px',
               },
             }
@@ -387,22 +394,21 @@ export function MapPointInspectorContent({
     closeButton.current?.focus({ preventScroll: true });
   }, []);
 
-  // The implicit second row takes the space left by the details on narrow screens.
+  // Keep at least one action row reachable below the details on narrow screens.
   return (
     <Box
       sx={{
         position: 'relative',
         display: 'grid',
+        flexGrow: 1,
         minWidth: 220,
         minHeight: 0,
         gap: 1.5,
         gridTemplateColumns: 'minmax(0, 1fr)',
         gridTemplateRows: 'auto',
-        gridAutoRows: 'minmax(0, 1fr)',
+        gridAutoRows: 'minmax(40px, 1fr)',
         [wideSheetQuery]: {
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-          // Leave the close button outside the scrollable column.
-          pr: 4,
         },
       }}
     >

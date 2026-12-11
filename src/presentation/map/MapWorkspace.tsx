@@ -892,8 +892,8 @@ export function MapWorkspace({
   useEffect(() => {
     const sheet = sheetRef.current;
     if (sheetCoordinate === null || sheet === null) return;
-    // offsetHeight ignores the Slide transform, so the entering sheet reports its full height.
-    facade.revealPointInspection(sheet.offsetHeight);
+    // Offset dimensions ignore the Slide transform during entry.
+    facade.revealPointInspection(sheet.offsetHeight, sheet.offsetWidth);
   }, [facade, sheetCoordinate]);
 
   // A search's camera move waits until its inspection has opened: the facade then looks
@@ -2665,8 +2665,9 @@ export function MapWorkspace({
             bottom: 0,
             // Above the shell's mobile track summary (z-index 5) that shares the bottom edge.
             zIndex: 6,
-            // Constrain the content grid so only its action list scrolls.
-            maxHeight: '60%',
+            // Keep the map visible while leaving room for the fixed details.
+            height: 'min(60%, 576px)',
+            minHeight: 'min-content',
             display: 'flex',
             flexDirection: 'column',
             px: 2,

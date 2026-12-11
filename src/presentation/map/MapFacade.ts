@@ -110,9 +110,9 @@ export interface MapFacade {
   /**
    * Reserves a bottom overlay (the touch sheet) of `bottomInsetPx` as camera padding
    * until the inspection closes, without moving the view, so later camera moves land
-   * above it. A tapped point already on screen but under the overlay is panned above it.
+   * above it. Only taps covered by the centered sheet of `sheetWidthPx` are panned.
    */
-  revealPointInspection(bottomInsetPx: number): void;
+  revealPointInspection(bottomInsetPx: number, sheetWidthPx: number): void;
   /**
    * Touch layouts disable the cursor-following planning preview; the ruler then labels
    * its total at the last point.

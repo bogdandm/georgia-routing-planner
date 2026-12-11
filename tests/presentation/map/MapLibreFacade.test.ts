@@ -1653,6 +1653,7 @@ describe('MapLibreFacade', () => {
     const services = createTestServices();
     const nativeMap = new FakeNativeMap();
     Object.defineProperty(nativeMap.getCanvas(), 'clientHeight', { value: 800 });
+    Object.defineProperty(nativeMap.getCanvas(), 'clientWidth', { value: 800 });
     const popup = {
       content: document.createElement('div'),
       attach: vi.fn(),
@@ -1675,11 +1676,17 @@ describe('MapLibreFacade', () => {
     facade.openPointInspection({ longitude: 44.8, latitude: 41.7 });
     const sheetPadding = { top: 0, right: 0, bottom: 400, left: 0 };
 
-    // A visible point and an off-screen search target stay put.
-    nativeMap.projectedPoint = { x: 200, y: 150 };
-    facade.revealPointInspection(400);
-    nativeMap.projectedPoint = { x: 200, y: 2_000 };
-    facade.revealPointInspection(400);
+    // A visible point above or beside the centered sheet and an off-screen
+    // search target stay put.
+    for (const point of [
+      { x: 400, y: 150 },
+      { x: 80, y: 600 },
+      { x: 720, y: 600 },
+      { x: 400, y: 2_000 },
+    ]) {
+      nativeMap.projectedPoint = point;
+      facade.revealPointInspection(400, 576);
+    }
     expect(nativeMap.easeCalls).toEqual([]);
 
     // The search move that follows lands inside the padded area.
@@ -1707,10 +1714,10 @@ describe('MapLibreFacade', () => {
     // A tapped point under the sheet moves into the padded area; a moving camera is left alone.
     nativeMap.projectedPoint = { x: 200, y: 600 };
     nativeMap.moving = true;
-    facade.revealPointInspection(400);
+    facade.revealPointInspection(400, 576);
     expect(nativeMap.easeCalls).toHaveLength(2);
     nativeMap.moving = false;
-    facade.revealPointInspection(400);
+    facade.revealPointInspection(400, 576);
     expect(nativeMap.easeCalls.at(-1)).toEqual({
       center: [44.8, 41.7],
       padding: sheetPadding,

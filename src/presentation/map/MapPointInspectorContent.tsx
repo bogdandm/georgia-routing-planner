@@ -12,6 +12,10 @@ import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
 import WbCloudyOutlinedIcon from '@mui/icons-material/WbCloudyOutlined';
 import {
   Box,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Divider,
   IconButton,
   Link,
@@ -21,8 +25,9 @@ import {
   MenuList,
   Stack,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
-import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { KeyboardShortcutKeys } from '@/presentation/KeyboardShortcutKeys';
 import type { KeyboardShortcut } from '@/presentation/keyboardShortcuts';
@@ -365,7 +370,16 @@ export function MapPointInspectorContent({
   readonly onClose: () => void;
 }) {
   const { i18n, t } = useLingui();
+  const shortViewport = useMediaQuery('(max-height: 360px)');
+  const touch = actions !== null;
+  const [crowdedPoint, setCrowdedPoint] = useState<MapCoordinate | null>(null);
+  const compact = touch && (shortViewport || crowdedPoint === inspection.coordinate);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const title = t`Map point`;
+  const closeLabel = t`Close map point details`;
   const closeButton = useRef<HTMLButtonElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
   const measurementFormatter = new Intl.NumberFormat(i18n.locale, {
     maximumFractionDigits: 0,
   });
@@ -394,9 +408,98 @@ export function MapPointInspectorContent({
     closeButton.current?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    const layout = layoutRef.current;
+    const details = detailsRef.current;
+    if (!touch || compact || layout === null || details === null) return undefined;
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    // Keep the disclosure stable for this point once its data outgrows the sheet.
+    const resize = new ResizeObserver(() => {
+      if (layout.scrollHeight > layout.clientHeight + 1) {
+        setCrowdedPoint(inspection.coordinate);
+      }
+    });
+    resize.observe(layout);
+    resize.observe(details);
+    return () => {
+      resize.disconnect();
+    };
+  }, [compact, inspection.coordinate, touch]);
+
+  const details = (
+    <Stack
+      ref={detailsRef}
+      spacing={touch ? 1 : 1.5}
+      useFlexGap
+      sx={{ minWidth: 0, alignSelf: 'start' }}
+    >
+      <MapPointWeather
+        coordinate={inspection.coordinate}
+        elevation={inspection.elevation}
+        placeName={nearbyPlaceLabel(nearbyPoi)}
+      />
+      {/* Short values share one grid: labels in the first column, values after them. */}
+      <Typography
+        variant="body2"
+        component="dl"
+        sx={{
+          m: 0,
+          display: 'grid',
+          gridTemplateColumns: 'max-content minmax(0, 1fr)',
+          columnGap: 1,
+          '& dt': { color: 'text.secondary' },
+          '& dd': { m: 0, overflowWrap: 'anywhere' },
+        }}
+      >
+        <dt>{t`Coordinates`}:</dt>
+        <dd>
+          {`${coordinateFormatter.format(inspection.coordinate.latitude)}, ${coordinateFormatter.format(inspection.coordinate.longitude)}`}
+        </dd>
+        <dt>{t`Terrain elevation`}:</dt>
+        <dd>{elevationText(inspection, measurementFormatter, i18n)}</dd>
+      </Typography>
+      <LabelValue
+        label={t`Nearby map feature`}
+        value={
+          <>
+            {nearbyFeatureText(inspection, measurementFormatter, i18n)}
+            {originalName === null || originalName === nearbyPoi?.name ? null : (
+              <Box component="span" sx={{ display: 'block' }}>
+                {originalName}
+              </Box>
+            )}
+          </>
+        }
+      />
+      {featureLinks.length === 0 ? null : (
+        <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          {featureLinks.map(({ label, href }) => (
+            <Link
+              key={label}
+              variant="body2"
+              // eslint-disable-next-line lingui/no-unlocalized-strings -- MUI prop token.
+              underline="hover"
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+            >
+              {label}
+              <OpenInNewOutlinedIcon sx={{ fontSize: 14 }} />
+            </Link>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+  const closeDetails = () => {
+    setDetailsOpen(false);
+  };
+
   // Keep at least one action row reachable below the details on narrow screens.
   return (
     <Box
+      ref={layoutRef}
       sx={{
         position: 'relative',
         display: 'grid',
@@ -412,7 +515,6 @@ export function MapPointInspectorContent({
         },
       }}
     >
-      {/* No visible title: the weather opens the details, and the dialogs keep this name. */}
       <Box
         id="map-point-inspector-title"
         component="span"
@@ -425,78 +527,48 @@ export function MapPointInspectorContent({
           whiteSpace: 'nowrap',
         }}
       >
-        {t`Map point`}
+        {title}
       </Box>
       <IconButton
         ref={closeButton}
         size="small"
-        aria-label={t`Close map point details`}
+        aria-label={closeLabel}
         onClick={onClose}
-        // Out of the flow at the top-right corner, beside the short weather caption; its
-        // 22 px below the top clear the temperature line.
         sx={{ position: 'absolute', top: -8, right: -6, zIndex: 1 }}
       >
         <CloseOutlinedIcon fontSize="small" />
       </IconButton>
-      <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0, alignSelf: 'start' }}>
-        <MapPointWeather
-          coordinate={inspection.coordinate}
-          elevation={inspection.elevation}
-          placeName={nearbyPlaceLabel(nearbyPoi)}
-        />
-        {/* Short values share one grid: labels in the first column, values after them. */}
-        <Typography
-          variant="body2"
-          component="dl"
-          sx={{
-            m: 0,
-            display: 'grid',
-            gridTemplateColumns: 'max-content minmax(0, 1fr)',
-            columnGap: 1,
-            '& dt': { color: 'text.secondary' },
-            '& dd': { m: 0, overflowWrap: 'anywhere' },
-          }}
-        >
-          <dt>{t`Coordinates`}:</dt>
-          <dd>
-            {`${coordinateFormatter.format(inspection.coordinate.latitude)}, ${coordinateFormatter.format(inspection.coordinate.longitude)}`}
-          </dd>
-          <dt>{t`Terrain elevation`}:</dt>
-          <dd>{elevationText(inspection, measurementFormatter, i18n)}</dd>
-        </Typography>
-        <LabelValue
-          label={t`Nearby map feature`}
-          value={
-            <>
-              {nearbyFeatureText(inspection, measurementFormatter, i18n)}
-              {originalName === null || originalName === nearbyPoi?.name ? null : (
-                <Box component="span" sx={{ display: 'block' }}>
-                  {originalName}
-                </Box>
-              )}
-            </>
-          }
-        />
-        {featureLinks.length === 0 ? null : (
-          <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            {featureLinks.map(({ label, href }) => (
-              <Link
-                key={label}
-                variant="body2"
-                // eslint-disable-next-line lingui/no-unlocalized-strings -- MUI prop token.
-                underline="hover"
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+      {compact ? (
+        <>
+          <Button
+            sx={{ justifySelf: 'start', alignSelf: 'start' }}
+            onClick={() => {
+              setDetailsOpen(true);
+            }}
+          >
+            {title}
+          </Button>
+          <Dialog
+            aria-labelledby="compact-map-point-title"
+            open={detailsOpen}
+            onClose={closeDetails}
+          >
+            <DialogTitle id="compact-map-point-title" sx={{ pr: 7 }}>
+              {title}
+              <IconButton
+                aria-label={closeLabel}
+                onClick={closeDetails}
+                sx={{ position: 'absolute', top: 8, right: 8 }}
               >
-                {label}
-                <OpenInNewOutlinedIcon sx={{ fontSize: 14 }} />
-              </Link>
-            ))}
-          </Stack>
-        )}
-      </Stack>
+                <CloseOutlinedIcon />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent>{details}</DialogContent>
+          </Dialog>
+        </>
+      ) : (
+        details
+      )}
       {actions}
     </Box>
   );

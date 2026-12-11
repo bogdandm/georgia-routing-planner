@@ -388,6 +388,7 @@ export class MapLibreFacade implements MapFacade {
   #completedPointInspectionSequence = 0;
   /** Touch sheet height currently applied as bottom camera padding. */
   #bottomOverlayInsetPx = 0;
+  #pendingPointRevealWidth: number | null = null;
   readonly #pointInspector: PointInspectorPopup;
   readonly #pointerGestures = new MapPointerGestureControl({
     onCameraGestureEnd: () => {
@@ -605,6 +606,7 @@ export class MapLibreFacade implements MapFacade {
     // The popup replaces the touch sheet, so the sheet's padding no longer applies.
     if (enabled) {
       this.#bottomOverlayInsetPx = 0;
+      this.#pendingPointRevealWidth = null;
       this.resetOverlayPadding();
     }
   }
@@ -616,7 +618,8 @@ export class MapLibreFacade implements MapFacade {
     // navigateTo and fitBounds pad by it until the inspection closes, so a search move
     // started after this call lands above the sheet.
     this.#bottomOverlayInsetPx = bottomInsetPx;
-    if (map.isMoving()) return;
+    this.#pendingPointRevealWidth = map.isMoving() ? sheetWidthPx : null;
+    if (this.#pendingPointRevealWidth !== null) return;
     const canvas = map.getCanvas();
     const canvasHeight = canvas.clientHeight;
     if (canvasHeight - bottomInsetPx < 2 * pointRevealMarginPx) return;
@@ -735,6 +738,7 @@ export class MapLibreFacade implements MapFacade {
     this.#pointInspectionAbort = null;
     this.#pendingNearbyPoiRefresh = null;
     this.#bottomOverlayInsetPx = 0;
+    this.#pendingPointRevealWidth = null;
     this.resetOverlayPadding();
     if (this.#pointInspection.status !== 'closed') {
       this.#pointInspector.close();
@@ -1366,6 +1370,12 @@ export class MapLibreFacade implements MapFacade {
           data: { cameraZoom: Math.round(camera.zoom * 10) / 10 },
         });
       }
+    }
+    if (this.#pendingPointRevealWidth !== null) {
+      this.revealPointInspection(
+        this.#bottomOverlayInsetPx,
+        this.#pendingPointRevealWidth,
+      );
     }
   };
 
@@ -2603,6 +2613,7 @@ export class MapLibreFacade implements MapFacade {
     this.#pointInspectionAbort = null;
     this.#pendingNearbyPoiRefresh = null;
     this.#bottomOverlayInsetPx = 0;
+    this.#pendingPointRevealWidth = null;
     this.#pointInspector.close();
     this.#map = null;
     // React renders the popup content from this state, so it must observe the close.

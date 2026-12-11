@@ -1711,13 +1711,13 @@ describe('MapLibreFacade', () => {
       padding: sheetPadding,
     });
 
-    // A tapped point under the sheet moves into the padded area; a moving camera is left alone.
+    // Revealing an obscured point waits for the current camera move to settle.
     nativeMap.projectedPoint = { x: 200, y: 600 };
     nativeMap.moving = true;
     facade.revealPointInspection(400, 576);
     expect(nativeMap.easeCalls).toHaveLength(2);
     nativeMap.moving = false;
-    facade.revealPointInspection(400, 576);
+    nativeMap.fire('moveend');
     expect(nativeMap.easeCalls.at(-1)).toEqual({
       center: [44.8, 41.7],
       padding: sheetPadding,

@@ -841,6 +841,9 @@ describe('MapWorkspace', () => {
     const sheetHeight = vi
       .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
       .mockReturnValue(500);
+    const sheetWidth = vi
+      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+      .mockReturnValue(576);
     const facade = new FakeMapFacade();
     const reveal = vi.spyOn(facade, 'revealPointInspection');
     const navigate = vi.spyOn(facade, 'navigateTo');
@@ -865,7 +868,7 @@ describe('MapWorkspace', () => {
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledOnce();
     });
-    expect(reveal).toHaveBeenNthCalledWith(1, 500);
+    expect(reveal).toHaveBeenNthCalledWith(1, 500, 576);
     expect(reveal.mock.invocationCallOrder[0]).toBeLessThan(
       navigate.mock.invocationCallOrder[0] ?? 0,
     );
@@ -882,6 +885,7 @@ describe('MapWorkspace', () => {
       fit.mock.invocationCallOrder[0] ?? 0,
     );
     sheetHeight.mockRestore();
+    sheetWidth.mockRestore();
   });
 
   it('holds point-inspection commands until the map is ready', async () => {

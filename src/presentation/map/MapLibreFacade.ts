@@ -1,6 +1,7 @@
 import { msg } from '@lingui/core/macro';
 import {
   MercatorCoordinate,
+  type EaseToOptions,
   type ErrorEvent as MapLibreErrorEvent,
   type Map as MapLibreMap,
   type MapMouseEvent,
@@ -102,6 +103,7 @@ const trackVideoTerrainSpacingMeters = 100;
 
 /** Space kept between a revealed inspection point and the visible map edges. */
 const pointRevealMarginPx = 24;
+const pointSheetRevealEvent = { pointSheetReveal: true };
 
 /**
  * MapLibre's keyboard steps. A pan moves the current center by the offset, so panning left
@@ -388,6 +390,8 @@ export class MapLibreFacade implements MapFacade {
   #completedPointInspectionSequence = 0;
   /** Touch sheet height currently applied as bottom camera padding. */
   #bottomOverlayInsetPx = 0;
+  #pendingPointRevealWidth: number | null = null;
+  #pointReveal: { readonly before: MapCamera; settled: MapCamera | null } | null = null;
   readonly #pointInspector: PointInspectorPopup;
   readonly #pointerGestures = new MapPointerGestureControl({
     onCameraGestureEnd: () => {
@@ -605,30 +609,43 @@ export class MapLibreFacade implements MapFacade {
     // The popup replaces the touch sheet, so the sheet's padding no longer applies.
     if (enabled) {
       this.#bottomOverlayInsetPx = 0;
+      this.#pendingPointRevealWidth = null;
       this.resetOverlayPadding();
     }
   }
 
-  public revealPointInspection(bottomInsetPx: number): void {
+  public revealPointInspection(bottomInsetPx: number, sheetWidthPx: number): void {
     const map = this.#map;
     const inspection = this.#pointInspection;
     if (map === null || inspection.status === 'closed') return;
     // navigateTo and fitBounds pad by it until the inspection closes, so a search move
     // started after this call lands above the sheet.
     this.#bottomOverlayInsetPx = bottomInsetPx;
-    if (map.isMoving()) return;
-    const canvasHeight = map.getCanvas().clientHeight;
+    this.#pendingPointRevealWidth = map.isMoving() ? sheetWidthPx : null;
+    if (this.#pendingPointRevealWidth !== null) return;
+    const canvas = map.getCanvas();
+    const canvasHeight = canvas.clientHeight;
     if (canvasHeight - bottomInsetPx < 2 * pointRevealMarginPx) return;
     const center: [number, number] = [
       inspection.coordinate.longitude,
       inspection.coordinate.latitude,
     ];
-    const { y } = map.project(center);
-    // Only a tapped point that is on screen but under the sheet needs to move.
-    if (y <= canvasHeight - bottomInsetPx - pointRevealMarginPx || y > canvasHeight) {
+    const { x, y } = map.project(center);
+    const sheetLeft = (canvas.clientWidth - sheetWidthPx) / 2;
+    // Search moves still use bottom padding, but an uncovered tap stays put.
+    if (
+      x < sheetLeft ||
+      x > sheetLeft + sheetWidthPx ||
+      y <= canvasHeight - bottomInsetPx - pointRevealMarginPx ||
+      y > canvasHeight
+    ) {
       return;
     }
-    map.easeTo({ center, padding: this.overlayPadding(), duration: 300 });
+    this.#pointReveal ??= { before: this.readCamera(map), settled: null };
+    map.easeTo(
+      { center, padding: this.overlayPadding(), duration: 300 },
+      pointSheetRevealEvent,
+    );
   }
 
   /**
@@ -641,8 +658,8 @@ export class MapLibreFacade implements MapFacade {
   }
 
   /**
-   * Eases the camera back to zero padding once the sheet is gone. A move still in flight,
-   * such as a search started with the sheet open, finishes first so it is not cut short.
+   * Removes the sheet padding and restores the camera if the sheet alone moved it.
+   * A move still in flight finishes first so closing does not cut it short.
    */
   private resetOverlayPadding(): void {
     const map = this.#map;
@@ -653,8 +670,17 @@ export class MapLibreFacade implements MapFacade {
       map.on('moveend', this.handleOverlayResetMoveEnd);
       return;
     }
-    if ((map.getPadding().bottom ?? 0) === 0) return;
-    map.easeTo({ padding: this.overlayPadding(), duration: 300 });
+    const camera = this.#pointReveal?.before ?? null;
+    this.#pointReveal = null;
+    if (camera === null && (map.getPadding().bottom ?? 0) === 0) return;
+    const options: EaseToOptions = { padding: this.overlayPadding(), duration: 300 };
+    if (camera !== null) {
+      options.center = [camera.longitude, camera.latitude];
+      options.zoom = camera.zoom;
+      options.bearing = camera.bearing;
+      options.pitch = camera.pitch;
+    }
+    map.easeTo(options);
   }
 
   private readonly handleOverlayResetMoveEnd = (): void => {
@@ -728,6 +754,7 @@ export class MapLibreFacade implements MapFacade {
     this.#pointInspectionAbort = null;
     this.#pendingNearbyPoiRefresh = null;
     this.#bottomOverlayInsetPx = 0;
+    this.#pendingPointRevealWidth = null;
     this.resetOverlayPadding();
     if (this.#pointInspection.status !== 'closed') {
       this.#pointInspector.close();
@@ -747,6 +774,7 @@ export class MapLibreFacade implements MapFacade {
   ): void {
     const map = this.#map;
     if (map === null) return;
+    this.#pointReveal = null;
     const center: [number, number] = [target.longitude, target.latitude];
     const padding = this.overlayPadding();
     const options = {
@@ -828,6 +856,7 @@ export class MapLibreFacade implements MapFacade {
   ): void {
     const map = this.#map;
     if (map === null) return;
+    this.#pointReveal = null;
     const canvas = map.getCanvas();
     // Terrain is sampled only inside the current view: elsewhere no DEM tile is rendered
     // and MapLibre would report sea level.
@@ -1336,7 +1365,7 @@ export class MapLibreFacade implements MapFacade {
     }
   };
 
-  private readonly handleMoveEnd = (): void => {
+  private readonly handleMoveEnd = (event?: object): void => {
     // Each step of a pointer camera gesture is its own MapLibre move; the gesture
     // settles once when it ends, like MapLibre's own drag gestures.
     if (this.#pointerGestures.movingCamera) return;
@@ -1347,6 +1376,22 @@ export class MapLibreFacade implements MapFacade {
     if (this.#terrainCameraAdjustmentActive || this.#scriptedCamera !== null) return;
     if (this.#map !== null) {
       const camera = this.readCamera(this.#map);
+      const reveal = this.#pointReveal;
+      if (reveal !== null) {
+        if (event !== undefined && 'pointSheetReveal' in event) {
+          reveal.settled = camera;
+        } else if (
+          reveal.settled !== null &&
+          (camera.longitude !== reveal.settled.longitude ||
+            camera.latitude !== reveal.settled.latitude ||
+            camera.zoom !== reveal.settled.zoom ||
+            camera.bearing !== reveal.settled.bearing ||
+            camera.pitch !== reveal.settled.pitch)
+        ) {
+          // A layout-only resize emits moveend too, but does not replace the view.
+          this.#pointReveal = null;
+        }
+      }
       this.updateSnapshot({ camera });
       this.persistSettledView({ camera, terrainMode: this.#snapshot.terrainMode });
       this.emitSettledViewport(this.#map);
@@ -1359,6 +1404,12 @@ export class MapLibreFacade implements MapFacade {
           data: { cameraZoom: Math.round(camera.zoom * 10) / 10 },
         });
       }
+    }
+    if (this.#pendingPointRevealWidth !== null) {
+      this.revealPointInspection(
+        this.#bottomOverlayInsetPx,
+        this.#pendingPointRevealWidth,
+      );
     }
   };
 
@@ -1383,6 +1434,8 @@ export class MapLibreFacade implements MapFacade {
   };
 
   private readonly handleMoveStart = (): void => {
+    // A custom gesture can interrupt the reveal before it emits a settled pose.
+    if (this.#pointerGestures.movingCamera) this.#pointReveal = null;
     this.clearTrackBendHover();
     this.layerController?.setTerrainInteractionActive(true);
     for (const listener of this.#viewportMovementListeners) {
@@ -2596,6 +2649,8 @@ export class MapLibreFacade implements MapFacade {
     this.#pointInspectionAbort = null;
     this.#pendingNearbyPoiRefresh = null;
     this.#bottomOverlayInsetPx = 0;
+    this.#pendingPointRevealWidth = null;
+    this.#pointReveal = null;
     this.#pointInspector.close();
     this.#map = null;
     // React renders the popup content from this state, so it must observe the close.

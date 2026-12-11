@@ -891,9 +891,25 @@ export function MapWorkspace({
   // search, its height must become camera padding before the held move starts.
   useEffect(() => {
     const sheet = sheetRef.current;
-    if (sheetCoordinate === null || sheet === null) return;
-    // offsetHeight ignores the Slide transform, so the entering sheet reports its full height.
-    facade.revealPointInspection(sheet.offsetHeight);
+    if (sheetCoordinate === null || sheet === null) return undefined;
+    // Offset dimensions ignore the Slide transform during entry.
+    let height = sheet.offsetHeight;
+    let width = sheet.offsetWidth;
+    facade.revealPointInspection(height, width);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    // Weather and nearby data can raise the top edge independently of the point.
+    const resize = new ResizeObserver(() => {
+      const nextHeight = sheet.offsetHeight;
+      const nextWidth = sheet.offsetWidth;
+      if (nextHeight === height && nextWidth === width) return;
+      height = nextHeight;
+      width = nextWidth;
+      facade.revealPointInspection(height, width);
+    });
+    resize.observe(sheet, { box: 'border-box' });
+    return () => {
+      resize.disconnect();
+    };
   }, [facade, sheetCoordinate]);
 
   // A search's camera move waits until its inspection has opened: the facade then looks
@@ -2654,19 +2670,22 @@ export function MapWorkspace({
           aria-labelledby="map-point-inspector-title"
           elevation={8}
           sx={{
-            // Wide sheets on landscape phones and tablets lay their content out in columns.
             containerType: 'inline-size',
             containerName: mapPointSheetContainer,
             position: 'absolute',
             left: 0,
             right: 0,
+            width: '100%',
+            maxWidth: 576,
+            mx: 'auto',
             bottom: 0,
             // Above the shell's mobile track summary (z-index 5) that shares the bottom edge.
             zIndex: 6,
-            // The sheet grows to its content, up to 60% of the map so the point stays in
-            // view above it on a phone; the actions below then scroll.
-            maxHeight: '60%',
-            overflowY: 'auto',
+            // Leave the revealed point below the search bar in the exposed map strip.
+            height: 'min(576px, max(60%, 300px), calc(100% - 112px))',
+            overflow: 'clip',
+            display: 'flex',
+            flexDirection: 'column',
             px: 2,
             pt: 1.5,
             // With the last row's 10 px padding this mirrors the 12 px top inset.

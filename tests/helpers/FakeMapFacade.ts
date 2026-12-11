@@ -205,7 +205,7 @@ export class FakeMapFacade implements MapFacade {
     this.pointInspectionPopupEnabled = enabled;
   }
 
-  public revealPointInspection(bottomInsetPx: number): void {
+  public revealPointInspection(bottomInsetPx: number, _sheetWidthPx: number): void {
     this.pointInspectionRevealInsets.push(bottomInsetPx);
   }
 

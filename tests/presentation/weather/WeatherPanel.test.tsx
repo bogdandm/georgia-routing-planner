@@ -488,7 +488,7 @@ describe('WeatherPanel', () => {
     ],
     temperatureMinCelsius: -8,
     temperatureMaxCelsius: -2,
-    gridDepthCm: 61,
+    gridDepthCm: 60,
     snowfallMm: 20,
     meltMm: 0,
   };
@@ -525,7 +525,7 @@ describe('WeatherPanel', () => {
             meltMm: 60,
             gridDepthCm: null,
           },
-          { ...layeredDay, date: '2026-07-21', gridDepthCm: 15 },
+          { ...layeredDay, date: '2026-07-21', gridDepthCm: 15, meltMm: 1 },
         ],
       },
     });
@@ -553,32 +553,33 @@ describe('WeatherPanel', () => {
     });
     expect(season).toHaveAttribute('aria-valuenow', '0');
     expect(season.getAttribute('aria-valuetext')).toMatch(
-      /^Sat, Jul 18 · 30 cm, 60 mm of water, 200 kg\/m³ · snowfall 20 mm, melt 0 mm · .+ · IFS grid 61 cm · Layers from ground up: 10 cm · 400 kg\/m³; 20 cm · 100 kg\/m³$/u,
+      /^Sat, Jul 18 · 30 cm, 60 mm of water, 200 kg\/m³ · snowfall 20 mm, melt 0 mm · .+ · IFS grid 60 cm · Layers from ground up: 10 cm · 400 kg\/m³; 20 cm · 100 kg\/m³$/u,
     );
     expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
     expect(within(dialog).getByText('550+')).toBeVisible();
-    expect(within(season).getByText('61 cm')).toBeVisible();
+    expect(within(season).getByText('60 cm')).toBeVisible();
     expect(season.querySelectorAll('svg[preserveAspectRatio="none"]')).toHaveLength(3);
     const depth = season.querySelector('svg');
     const fills = depth?.querySelectorAll('g[shape-rendering="crispEdges"] path');
     expect(fills).toHaveLength(2);
-    // 61 cm spans 122 units. The denser ten centimetres swap from bottom to top.
+    // 60 cm spans 120 units. The denser ten centimetres swap from bottom to top.
     const dark = fills?.[0];
     const light = fills?.[1];
     expect(dark?.getAttribute('d')).toBe(
-      'M 0 136 H 1 V 116 H 0 ZM 1 96 H 2 V 76 H 1 ZM 3 136 H 4 V 116 H 3 Z',
+      'M 0 134 H 1 V 114 H 0 ZM 1 94 H 2 V 74 H 1 ZM 3 134 H 4 V 114 H 3 Z',
     );
     expect(light?.getAttribute('d')).toBe(
-      'M 0 116 H 1 V 76 H 0 ZM 1 136 H 2 V 96 H 1 ZM 3 116 H 4 V 76 H 3 Z',
+      'M 0 114 H 1 V 74 H 0 ZM 1 134 H 2 V 94 H 1 ZM 3 114 H 4 V 74 H 3 Z',
     );
     expect(dark?.getAttribute('fill')).toContain(`${appColors.brand.deepSpace} 69.`);
-    expect(light?.getAttribute('fill')).toContain(`${appColors.brand.deepSpace} 9.`);
+    expect(dark?.getAttribute('fill')).not.toContain(appColors.surface.panel);
+    expect(light?.getAttribute('fill')).toContain(appColors.surface.panel);
     const strokes = depth?.querySelectorAll('g[stroke-dasharray="4 3"] path');
     expect(Array.from(strokes ?? [], (path) => path.getAttribute('d'))).toEqual([
-      'M 0.5 14 L 1.5 76',
-      'M 0.5 14 L 1.5 76',
-      'M 3.48 106 L 3.52 106',
-      'M 3.48 106 L 3.52 106',
+      'M 0.5 14 L 1.5 74',
+      'M 0.5 14 L 1.5 74',
+      'M 3.48 104 L 3.52 104',
+      'M 3.48 104 L 3.52 104',
     ]);
     expect(strokes?.[0]).toHaveAttribute('stroke', appColors.surface.panel);
     expect(strokes?.[1]).toHaveAttribute('stroke', appColors.text.primary);
@@ -600,11 +601,46 @@ describe('WeatherPanel', () => {
     expect(season.getAttribute('aria-valuetext')).not.toMatch(/Layers|IFS grid/u);
     await user.keyboard('{Home}');
     expect(season).toHaveAttribute('aria-valuenow', '0');
+    // At 125% zoom a 264-unit plot including the month axis is 330 px tall.
     vi.spyOn(season, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(20, 0, 400, 300),
+      new DOMRect(20, 40, 500, 330),
     );
-    fireEvent.pointerMove(season, { clientX: 270 });
+    const hover = (index: number, y: number) => {
+      fireEvent.pointerMove(season, {
+        clientX: 20 + (index + 0.5) * 125,
+        clientY: 40 + y * 1.25,
+      });
+      return season.querySelector('output');
+    };
+    expect(hover(0, 14)).toHaveTextContent('IFS grid 60 cm');
+    expect(hover(0, 71)).toHaveTextContent('30 cm');
+    expect(hover(0, 96)).toHaveTextContent('100 kg/m³');
+    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
+      bottom: '4px',
+    });
+    expect(hover(0, 127)).toHaveTextContent('400 kg/m³');
+    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
+      top: '4px',
+    });
+    expect(hover(1, 127)).toHaveTextContent('100 kg/m³');
+    expect(hover(3, 104)).toHaveTextContent('100 kg/m³');
+    expect(hover(2, 96)).toHaveTextContent('0 cm');
     expect(season).toHaveAttribute('aria-valuenow', '2');
+    expect(hover(0, 152)).toHaveTextContent('+20 mm');
+    expect(hover(2, 187)).toHaveTextContent('−60 mm');
+    // Just above zero, the short melt bar is closer than the tall snowfall bar.
+    expect(hover(3, 160)).toHaveTextContent('−1.0 mm');
+    expect(hover(3, 152)).toHaveTextContent('+20 mm');
+    expect(hover(0, 224)).toHaveTextContent('-2 °C');
+    expect(hover(0, 246)).toHaveTextContent('-8 °C');
+    expect(hover(0, 255)).toBeNull();
+    fireEvent.pointerLeave(season);
+    const zero = within(season).getByText('0 °C');
+    const freezingLine = season.querySelector('line[stroke-dasharray="4 3"]');
+    expect(parseFloat(getComputedStyle(zero).top) + 7).toBeCloseTo(
+      Number(freezingLine?.getAttribute('y1')),
+      2,
+    );
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => {
@@ -623,7 +659,7 @@ describe('WeatherPanel', () => {
           densityKgPerM3,
           waterMm: 0.3 * densityKgPerM3,
           layers: [{ thicknessCm: 30, densityKgPerM3 }],
-          gridDepthCm: length === 1 ? 61 : null,
+          gridDepthCm: length === 1 ? 0 : null,
         };
       });
       renderWithI18n(
@@ -648,11 +684,33 @@ describe('WeatherPanel', () => {
       const depth = slider.querySelector('svg');
       expect(depth).toHaveAttribute('viewBox', `0 0 ${String(length)} 136`);
       expect(depth).toHaveStyle({ width: '100%' });
-      expect(depth?.querySelectorAll('g[shape-rendering] path')).toHaveLength(
-        Math.min(64, length),
-      );
+      const fills = depth?.querySelectorAll('g[shape-rendering] path');
+      expect(fills).toHaveLength(Math.min(64, length));
+      if (length === 365) {
+        // September 2025 starts on Monday. December 1 is also a Monday:
+        // draw one stronger month boundary there instead of two overlapping lines.
+        const panels = slider.querySelectorAll('svg[preserveAspectRatio="none"]');
+        for (const panel of panels) {
+          const guides = panel.querySelectorAll('line[y2="100%"]');
+          expect(
+            Array.from(guides)
+              .slice(0, 5)
+              .map((line) => line.getAttribute('x1')),
+          ).toEqual(['7', '14', '21', '28', '30']);
+          const december = panel.querySelectorAll('line[x1="91"]');
+          expect(december).toHaveLength(1);
+          expect(december[0]).toHaveAttribute('stroke-opacity', '0.6');
+        }
+        // The fixture increases by 2 kg/m³ daily: day 54 is 148, day 55 is 150.
+        for (const path of fills ?? []) {
+          const firstDay = Number(path.getAttribute('d')?.split(' ')[1]);
+          expect(path.getAttribute('fill')?.includes(appColors.surface.panel)).toBe(
+            firstDay < 55,
+          );
+        }
+      }
       const grid = depth?.querySelector('path[stroke-width="1.5"]');
-      if (length === 1) expect(grid).toHaveAttribute('d', 'M 0.495 14 L 0.505 14');
+      if (length === 1) expect(grid).toHaveAttribute('d', 'M 0.495 134 L 0.505 134');
       else expect(grid).toBeNull();
       expect(slider.getAttribute('aria-valuetext')).toContain('30 cm · 40 kg/m³');
     },

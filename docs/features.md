@@ -982,18 +982,21 @@ shaded. Each slice stacks modelled layers from the ground up at their physical
 thickness. Darker means denser, from 50 to 550+ kg/m³, not older. These are not observed
 strata: thin neighbouring layers can merge, and snow-free days stay blank. The dashed
 line is the unadjusted IFS grid depth and breaks where it is unavailable. Separate
-panels show daily snowfall and melt as water and the point's temperature range. Midnight
-closes the preceding day; a partial day ends at its last covered hour. Pointing or using
-the arrow keys reads out the day's bulk values; Home and End jump to the first and last
-days. The accessible day description also lists each layer's thickness and density. On a
-phone the dialog keeps an 8 px margin. On larger screens the entire report, including
-text, charts and the day readout, scales up to 125% as space permits in both dimensions.
-Temperatures and metric values in these cards stay on one line; a temperature too wide
-for its column is drawn in a smaller font instead of wrapping. A row narrower than 252
-px moves precipitation and wind below the condition. Condition text wraps only between
-words and hyphenates a word too long for its column in the interface language.
-Activating a row opens a non-modal floating 24-hour table for that period that closes on
-Escape, outside click, or panel scroll.
+panels show daily snowfall and melt as water and the point's temperature range, with the
+freezing line labelled 0 °C. Thin vertical lines mark Mondays between month boundaries.
+Midnight closes the preceding day; a partial day ends at its last covered hour. Pointing
+at a snow layer shows its density. Elsewhere the nearest depth, daily snowfall or melt,
+or temperature extreme is labelled next to its marker. The day's summary floats above or
+below the pointer. The arrow keys read out daily bulk values; Home and End jump to the
+first and last days. The accessible day description also lists each layer's thickness
+and density. On a phone the dialog keeps an 8 px margin. On larger screens the entire
+report, including text, charts and the day readout, scales up to 125% as space permits
+in both dimensions. Temperatures and metric values in these cards stay on one line; a
+temperature too wide for its column is drawn in a smaller font instead of wrapping. A
+row narrower than 252 px moves precipitation and wind below the condition. Condition
+text wraps only between words and hyphenates a word too long for its column in the
+interface language. Activating a row opens a non-modal floating 24-hour table for that
+period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

@@ -18,6 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import {
+  useCallback,
   useId,
   useMemo,
   useState,
@@ -34,6 +35,7 @@ import type {
 import type { MapCoordinate } from '@/presentation/map/mapTypes';
 import { appColors } from '@/presentation/theme/appColors';
 import {
+  formatWeatherMillimetres,
   formatWeatherSnowDepthCentimetres,
   formatWeatherTemperatureRange,
 } from '@/presentation/weather/weatherFormatters';
@@ -42,6 +44,11 @@ import {
 const captionHeight = 14;
 const monthAxisHeight = 16;
 const depthHeight = 136;
+// Keep a valid 0 cm IFS dash clear of the panel divider.
+const depthBaseline = depthHeight - 2;
+const waterHeight = 56;
+const temperatureHeight = 56;
+const chartHeight = depthHeight + waterHeight + temperatureHeight;
 const gridColor = appColors.text.primary;
 const forecastShade = appColors.surface.selected;
 const snowfallColor = appColors.brand.blueGreen;
@@ -132,26 +139,48 @@ function densityShade(densityKgPerM3: number): number {
   return Math.round(63 * Math.min(1, Math.max(0, (densityKgPerM3 - 50) / 500)));
 }
 
+// Lighten only the powder end, rejoining the original ramp at 150 kg/m³.
+const powderLimit = densityShade(150);
+const powderColor = mixColor(appColors.brand.sky, appColors.surface.panel, 0.6);
+const settledColor = mixColor(
+  appColors.brand.sky,
+  appColors.brand.deepSpace,
+  powderLimit / 63,
+);
+
+function mixColor(from: string, to: string, fraction: number): string {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour interpolation.
+  return `color-mix(in srgb, ${from}, ${to} ${String(fraction * 100)}%)`;
+}
+
+function layerColor(shade: number): string {
+  return shade < powderLimit
+    ? mixColor(powderColor, settledColor, shade / powderLimit)
+    : mixColor(appColors.brand.sky, appColors.brand.deepSpace, shade / 63);
+}
+
 /** One strip of the season chart; children draw in day and pixel units. */
 function ChartPanel({
   caption,
   aside,
+  asideY,
   height,
   dayCount,
   nowX,
-  monthStarts,
+  timeGrid,
   children,
 }: {
   readonly caption: string;
   readonly aside?: ReactNode;
+  readonly asideY?: number;
   readonly height: number;
   readonly dayCount: number;
   readonly nowX: number;
-  readonly monthStarts: readonly number[];
+  readonly timeGrid: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Box sx={{ position: 'relative', height, borderBottom: 1, borderColor: 'divider' }}>
+    <Box sx={{ position: 'relative', height }}>
       <Box
         component="svg"
         aria-hidden="true"
@@ -167,19 +196,17 @@ function ChartPanel({
           height={height}
           fill={forecastShade}
         />
-        {monthStarts.map((index) => (
-          <line
-            key={index}
-            x1={index}
-            x2={index}
-            y1={0}
-            y2={height}
-            stroke={appColors.border.default}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
         {children}
+        {timeGrid}
+        <line
+          x1={0}
+          x2={dayCount}
+          y1={height}
+          y2={height}
+          stroke={appColors.border.default}
+          strokeWidth={2}
+          vectorEffect="non-scaling-stroke"
+        />
       </Box>
       <Typography
         variant="caption"
@@ -202,8 +229,13 @@ function ChartPanel({
           component="div"
           sx={{
             position: 'absolute',
-            top: 0,
+            top:
+              asideY === undefined
+                ? 0
+                : Math.min(height - captionHeight, asideY - captionHeight / 2),
             right: 4,
+            bgcolor: asideY === undefined ? undefined : 'background.paper',
+            px: asideY === undefined ? 0 : 0.25,
             fontSize: 10,
             lineHeight: `${String(captionHeight)}px`,
             pointerEvents: 'none',
@@ -452,7 +484,10 @@ export function SnowModelDialog({
   currentTime,
 }: SnowModelDialogProps): ReactElement {
   const { i18n, t } = useLingui();
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{
+    index: number;
+    y: number | null;
+  } | null>(null);
   const { days, current } = snowpack;
   // A fragment reference; React's IDs carry characters `url(#…)` would need escaped.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG element ID.
@@ -461,7 +496,7 @@ export function SnowModelDialog({
   const todayIndex = days.findIndex((day) => day.date === currentTime.slice(0, 10));
   const nowX =
     todayIndex < 0 ? dayCount : todayIndex + Number(currentTime.slice(11, 13)) / 24;
-  const shownIndex = selectedIndex ?? (todayIndex < 0 ? dayCount - 1 : todayIndex);
+  const shownIndex = selection?.index ?? (todayIndex < 0 ? dayCount - 1 : todayIndex);
   const shownDay = days[shownIndex];
   const dayFormat = new Intl.DateTimeFormat(i18n.locale, {
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Intl option tokens.
@@ -485,8 +520,27 @@ export function SnowModelDialog({
     shownDay === undefined ? '' : dayFormat.format(utcDate(shownDay.date));
   const shownDetails = shownDay === undefined ? '' : describeDay(shownDay, i18n);
   const cursorFraction = (shownIndex + 0.5) / dayCount;
-  const monthStarts = days.flatMap((day, index) =>
-    index > 0 && day.date.endsWith('-01') ? [index] : [],
+  const timeGrid = useMemo(
+    () =>
+      days.map(({ date }, index) => {
+        if (index === 0) return null;
+        const month = date.endsWith('-01');
+        if (!month && new Date(date).getUTCDay() !== 1) return null;
+        return (
+          <line
+            key={date}
+            x1={index}
+            x2={index}
+            y1={0}
+            y2="100%"
+            stroke={appColors.border.strong}
+            strokeOpacity={month ? 0.6 : 0.25}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+      }),
+    [days],
   );
   const monthLabels = days.flatMap((day, index) =>
     day.date.endsWith('-01')
@@ -502,10 +556,13 @@ export function SnowModelDialog({
       ),
     [days],
   );
+  const depthY = useCallback(
+    (centimetres: number) =>
+      depthBaseline - (centimetres / depthMaximumCm) * (depthBaseline - captionHeight),
+    [depthMaximumCm],
+  );
   const depthChart = useMemo(() => {
     if (!open || days.length === 0) return null;
-    const depthY = (centimetres: number) =>
-      depthHeight - (centimetres / depthMaximumCm) * (depthHeight - captionHeight);
     // Each shade is one compound path; retain actual thickness even for thin layers.
     const stacks = new Map<number, string>();
     for (const [index, day] of days.entries()) {
@@ -530,11 +587,7 @@ export function SnowModelDialog({
       <>
         <g shapeRendering="crispEdges">
           {Array.from(stacks, ([shade, path]) => (
-            <path
-              key={shade}
-              d={path}
-              fill={`color-mix(in srgb, ${appColors.brand.sky}, ${appColors.brand.deepSpace} ${String((shade / 63) * 100)}%)`}
-            />
+            <path key={shade} d={path} fill={layerColor(shade)} />
           ))}
         </g>
         {grid.map((path) => (
@@ -555,9 +608,8 @@ export function SnowModelDialog({
         ))}
       </>
     );
-  }, [open, days, depthMaximumCm]);
+  }, [open, days, depthY]);
 
-  const waterHeight = 56;
   const snowfallMaximum = Math.max(0, ...days.map((day) => day.snowfallMm));
   const meltMaximum = Math.max(0, ...days.map((day) => day.meltMm));
   const waterRange = snowfallMaximum + meltMaximum;
@@ -569,15 +621,8 @@ export function SnowModelDialog({
     1 +
     (waterRange > 0 ? snowfallMaximum * waterScale : waterUsable / 2);
 
-  const temperatureHeight = 56;
-  const seasonMinimumCelsius = Math.min(
-    ...days.map((day) => day.temperatureMinCelsius),
-  );
-  const seasonMaximumCelsius = Math.max(
-    ...days.map((day) => day.temperatureMaxCelsius),
-  );
-  const temperatureLow = Math.min(-5, seasonMinimumCelsius);
-  const temperatureHigh = Math.max(5, seasonMaximumCelsius);
+  const temperatureLow = Math.min(-5, ...days.map((day) => day.temperatureMinCelsius));
+  const temperatureHigh = Math.max(5, ...days.map((day) => day.temperatureMaxCelsius));
   const temperatureY = (celsius: number) =>
     temperatureHeight -
     1 -
@@ -596,14 +641,68 @@ export function SnowModelDialog({
       .reverse(),
   ];
 
+  // Use the same unscaled chart coordinates as the SVG, even when the dialog is zoomed.
   const selectAtPointer = (event: PointerEvent<HTMLElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    if (bounds.width <= 0) return;
+    if (bounds.width <= 0 || bounds.height <= 0) return;
     const fraction = (event.clientX - bounds.left) / bounds.width;
-    setSelectedIndex(
-      Math.min(dayCount - 1, Math.max(0, Math.floor(fraction * dayCount))),
-    );
+    const index = Math.min(dayCount - 1, Math.max(0, Math.floor(fraction * dayCount)));
+    const y =
+      ((event.clientY - bounds.top) / bounds.height) * (chartHeight + monthAxisHeight);
+    setSelection({ index, y });
   };
+  function nearestValue(day: PointSnowpackDay, y: number) {
+    if (y < depthHeight) {
+      // A reference line crossing the pack must not hide a thin layer's density.
+      let thickness = 0;
+      for (const layer of day.layers) {
+        thickness += layer.thicknessCm;
+        if (y <= depthBaseline && y >= depthY(thickness)) {
+          return { y, label: formatDensity(layer.densityKgPerM3, i18n) };
+        }
+      }
+      const top = depthY(day.depthCm);
+      if (
+        day.gridDepthCm !== null &&
+        Math.abs(y - depthY(day.gridDepthCm)) < Math.abs(top - y)
+      ) {
+        const grid = formatWeatherSnowDepthCentimetres(day.gridDepthCm, i18n);
+        return { y: depthY(day.gridDepthCm), label: i18n._(msg`IFS grid ${grid}`) };
+      }
+      return { y: top, label: formatWeatherSnowDepthCentimetres(day.depthCm, i18n) };
+    }
+    if (y < depthHeight + waterHeight) {
+      const baseline = depthHeight + waterBaseline;
+      const snow = day.snowfallMm;
+      const melt = day.meltMm;
+      const snowY = baseline - snow * waterScale;
+      const meltY = baseline + melt * waterScale;
+      if (snow > 0 && (melt === 0 || y <= (snowY + meltY) / 2)) {
+        return {
+          y: snowY,
+          label: `+${formatWeatherMillimetres(snow, i18n)}`,
+        };
+      }
+      return {
+        y: meltY,
+        label: `${melt > 0 ? '−' : ''}${formatWeatherMillimetres(melt, i18n)}`,
+      };
+    }
+    if (y >= chartHeight) return null;
+    const offset = depthHeight + waterHeight;
+    const high = day.temperatureMaxCelsius;
+    const low = day.temperatureMinCelsius;
+    const value =
+      y - offset < (temperatureY(high) + temperatureY(low)) / 2 ? high : low;
+    return {
+      y: offset + temperatureY(value),
+      label: formatWeatherTemperatureRange(value, value, i18n),
+    };
+  }
+  const pointerY = selection?.y ?? null;
+  const marker =
+    shownDay && pointerY !== null ? nearestValue(shownDay, pointerY) : null;
+  const readoutAbove = pointerY === null || pointerY > chartHeight / 2;
   const stepWithKeys = (event: KeyboardEvent<HTMLElement>) => {
     const next =
       event.key === 'ArrowLeft'
@@ -617,7 +716,7 @@ export function SnowModelDialog({
               : null;
     if (next === null) return;
     event.preventDefault();
-    setSelectedIndex(Math.min(dayCount - 1, Math.max(0, next)));
+    setSelection({ index: Math.min(dayCount - 1, Math.max(0, next)), y: null });
   };
 
   const cellElevation = formatElevation(snowpack.cellElevationMeters, i18n);
@@ -776,18 +875,17 @@ export function SnowModelDialog({
                 onPointerMove={selectAtPointer}
                 onPointerDown={selectAtPointer}
                 onPointerLeave={() => {
-                  setSelectedIndex(null);
+                  setSelection(null);
                 }}
                 onBlur={() => {
-                  setSelectedIndex(null);
+                  setSelection(null);
                 }}
                 onKeyDown={stepWithKeys}
                 sx={{
                   position: 'relative',
                   cursor: 'crosshair',
                   touchAction: 'pan-y',
-                  border: 1,
-                  borderColor: 'divider',
+                  outline: (theme) => `1px solid ${theme.palette.divider}`,
                   borderRadius: 1.25,
                   overflow: 'hidden',
                   '&:focus-visible': {
@@ -802,7 +900,7 @@ export function SnowModelDialog({
                   height={depthHeight}
                   dayCount={dayCount}
                   nowX={nowX}
-                  monthStarts={monthStarts}
+                  timeGrid={timeGrid}
                 >
                   {depthChart}
                 </ChartPanel>
@@ -823,7 +921,7 @@ export function SnowModelDialog({
                   height={waterHeight}
                   dayCount={dayCount}
                   nowX={nowX}
-                  monthStarts={monthStarts}
+                  timeGrid={timeGrid}
                 >
                   <line
                     x1={0}
@@ -859,15 +957,12 @@ export function SnowModelDialog({
                 </ChartPanel>
                 <ChartPanel
                   caption={t`Temperature at this point, °C`}
-                  aside={formatWeatherTemperatureRange(
-                    seasonMinimumCelsius,
-                    seasonMaximumCelsius,
-                    i18n,
-                  )}
+                  aside={formatWeatherTemperatureRange(0, 0, i18n)}
+                  asideY={temperatureY(0)}
                   height={temperatureHeight}
                   dayCount={dayCount}
                   nowX={nowX}
-                  monthStarts={monthStarts}
+                  timeGrid={timeGrid}
                 >
                   <defs>
                     <linearGradient
@@ -931,7 +1026,7 @@ export function SnowModelDialog({
                     </Typography>
                   ))}
                 </Box>
-                {selectedIndex === null || shownDay === undefined ? null : (
+                {selection === null || shownDay === undefined ? null : (
                   <>
                     <Box
                       aria-hidden="true"
@@ -945,12 +1040,54 @@ export function SnowModelDialog({
                         pointerEvents: 'none',
                       }}
                     />
+                    {marker === null ? null : (
+                      <Box
+                        aria-hidden="true"
+                        style={{ top: marker.y }}
+                        sx={{
+                          position: 'absolute',
+                          left: `${String(cursorFraction * 100)}%`,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            position: 'absolute',
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            bgcolor: gridColor,
+                            border: `2px solid ${appColors.surface.panel}`,
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                        />
+                        <Typography
+                          component="output"
+                          variant="caption"
+                          sx={{
+                            position: 'absolute',
+                            left: cursorFraction < 0.5 ? 8 : undefined,
+                            right: cursorFraction < 0.5 ? undefined : 8,
+                            transform: 'translateY(-50%)',
+                            whiteSpace: 'nowrap',
+                            bgcolor: gridColor,
+                            color: appColors.text.inverse,
+                            px: 0.5,
+                            fontWeight: 600,
+                            borderRadius: 0.75,
+                          }}
+                        >
+                          {marker.label}
+                        </Typography>
+                      </Box>
+                    )}
                     {/* Floats over the chart, so pointing never moves the layout. */}
                     <Box
                       aria-hidden="true"
                       sx={{
                         position: 'absolute',
-                        top: captionHeight + 2,
+                        top: readoutAbove ? 4 : undefined,
+                        bottom: readoutAbove ? undefined : 4,
                         left: `${String(cursorFraction * 100)}%`,
                         transform: `translateX(${String(-cursorFraction * 100)}%)`,
                         // Its own width, not the room left of the cursor, which
@@ -990,7 +1127,7 @@ export function SnowModelDialog({
                     sx={{
                       width: 48,
                       height: 8,
-                      background: `linear-gradient(to right, ${appColors.brand.sky}, ${appColors.brand.deepSpace})`,
+                      background: `linear-gradient(to right, ${powderColor}, ${settledColor} ${String((powderLimit / 63) * 100)}%, ${appColors.brand.deepSpace})`,
                     }}
                   />
                   <Typography variant="caption">{formatNumber(550, i18n)}+</Typography>

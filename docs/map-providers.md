@@ -657,14 +657,31 @@ not retried; each attempt gets the full 15 s timeout.
 
 ### Snow history
 
-Snow depth comes from the app's own snow model, run on hourly `temperature_2m`,
-`precipitation`, `wind_speed_10m` (in m/s), and `snow_depth` from
+The point and route snow model uses hourly `temperature_2m` (°C), `precipitation` (mm),
+`relative_humidity_2m` (%) and the sum of horizontal `direct_radiation` and
+`diffuse_radiation` (W/m²) from
 `https://historical-forecast-api.open-meteo.com/v1/forecast`, which joins archived and
 current runs into one series, so a single request covers 1 September through the
 forecast's last date. Requests send `elevation=nan` and `cell_selection=nearest`, so
 each location returns its grid cell's own height and unadjusted values; the snow model
-applies the height difference itself, and the grid's `snow_depth` is shown only as a
-reference.
+applies the height difference itself. The temperature adjustment varies with global
+horizontal irradiance, without local terrain shadows. Precipitation increases by 5% per
+100 m above the cell and stays unchanged below it. The same request includes
+`snow_depth` (m), which is not an input to the calculation. The raw IFS depth appears as
+a dashed reference in centimetres; a missing value breaks only that line.
+
+Each location starts at the first hour with all five weather inputs and stops at the
+next missing input, even if later values are available. Zero sunlight is valid. No
+covered hours means no estimate. Precipitation belongs to the hour ending at the local
+timestamp. The report counts midnight toward the previous day's totals and shows the
+state after that hour, or after the last covered hour for a partial day. Fresh layers
+group snowfall by timestamp date; the September reset happens before processing
+midnight.
+
+On held-out Swiss stations, the open-sky model driven by IFS had a mean absolute depth
+error of about 26 cm against [SLF measured snow depth](https://measurement-data.slf.ch/)
+across 40 stations. That average is not an uncertainty interval for an individual point
+and does not establish accuracy in Georgia or with ICON-EU.
 
 The Weather panel requests one IFS coordinate alongside its forecast, from the 1
 September before the day preceding the clock's UTC date through eight days after the UTC

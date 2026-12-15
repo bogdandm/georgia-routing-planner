@@ -14,6 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-id: jV1Vwn
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/weatherFormatters.ts
 msgid "{centimetres} cm"
 msgstr "{centimetres} cm"
@@ -180,11 +181,6 @@ msgstr "{sky, select, clear {Mostly clear with occasional rain} mostly_clear {Mo
 msgid "{snowDepthLabel}. Show the snow model"
 msgstr "{snowDepthLabel}. Show the snow model"
 
-#. js-lingui-id: 6JRilB
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "{temperatureShift} °C · precipitation ×{precipitationFactor}"
-msgstr "{temperatureShift} °C · precipitation ×{precipitationFactor}"
-
 #. js-lingui-id: XdCytn
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} cloud cover {cloudCover} percent"
@@ -244,6 +240,11 @@ msgstr "{time} wind {speed} metres per second, critical"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} wind {speed} metres per second, strong"
 msgstr "{time} wind {speed} metres per second, strong"
+
+#. js-lingui-id: dc9wZI
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{visibleShift} °C · precipitation ×{precipitationFactor}"
+msgstr "{visibleShift} °C · precipitation ×{precipitationFactor}"
 
 #. js-lingui-id: USukLP
 #: src/presentation/weather/WeatherPanel.tsx
@@ -334,11 +335,6 @@ msgstr "Dense freezing drizzle"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Density"
 msgstr "Density"
-
-#. js-lingui-id: m7MmpT
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Density, kg/m³"
-msgstr "Density, kg/m³"
 
 #. js-lingui-id: TGPSD2
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -445,6 +441,16 @@ msgstr "Intermittent fog"
 msgid "Intermittent reduced visibility"
 msgstr "Intermittent reduced visibility"
 
+#. js-lingui-id: eencNL
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Layer density, kg/m³"
+msgstr "Layer density, kg/m³"
+
+#. js-lingui-id: 4aIC23
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Layers from ground up: {layers}"
+msgstr "Layers from ground up: {layers}"
+
 #. js-lingui-id: na3eOk
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Light drizzle"
@@ -499,11 +505,6 @@ msgstr "melt"
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "mm"
 msgstr "mm"
-
-#. js-lingui-id: I0EGvV
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Model at this point"
-msgstr "Model at this point"
 
 #. js-lingui-id: QfriLd
 #: src/presentation/weather/weatherConditionLabels.ts

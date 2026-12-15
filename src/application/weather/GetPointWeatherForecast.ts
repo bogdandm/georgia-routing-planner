@@ -23,6 +23,7 @@ import {
 import {
   simulatePointSnowpack,
   snowSeasonStartDate,
+  type SnowLayer,
 } from '@/domain/weather/pointSnowModel';
 
 export const DEFAULT_WEATHER_MODEL: WeatherModel = 'ecmwf_ifs';
@@ -67,6 +68,7 @@ export interface PointSnowpackState {
 /** One local date of the season; the state is the one after its last modelled hour. */
 export interface PointSnowpackDay extends PointSnowpackState {
   readonly date: string;
+  readonly layers: readonly SnowLayer[];
   /** Water that fell as snow at the point during the date. */
   readonly snowfallMm: number;
   readonly meltMm: number;
@@ -80,8 +82,9 @@ export interface PointSnowpackDay extends PointSnowpackState {
 /** How the snow model reached the point's depths from the grid cell's season weather. */
 export interface PointSnowpack {
   readonly cellElevationMeters: number;
-  /** What moving the cell's weather to the point's elevation added. */
-  readonly temperatureShiftCelsius: number;
+  /** Range of hourly temperature adjustments over the covered series. */
+  readonly temperatureShiftMinCelsius: number;
+  readonly temperatureShiftMaxCelsius: number;
   readonly precipitationFactor: number;
   /** The state in the forecast's current hour; null when the history misses it. */
   readonly current: PointSnowpackState | null;
@@ -261,45 +264,56 @@ export function modelPointSnowpack(
     };
   };
   const depthCm = new Map<string, number>();
-  const dateIndexes = new Map<string, number[]>();
+  const days: PointSnowpackDay[] = [];
   const firstDate = series.hours[0]?.time.slice(0, 10) ?? '';
+  const currentHour = `${currentTime.slice(0, 13)}:00`;
+  let current: PointSnowpackState | null = null;
+  let temperatureShiftMinCelsius = 0;
+  let temperatureShiftMaxCelsius = 0;
+  let snowfallMm = 0;
+  let meltMm = 0;
+  let temperatureMinCelsius = Infinity;
+  let temperatureMaxCelsius = -Infinity;
   for (const [index, hour] of series.hours.entries()) {
     depthCm.set(hour.time, run.depthCm[index] ?? 0);
-    const date = intervalDate(hour.time);
-    // The first hour closes the day before the history starts.
-    if (date < firstDate) continue;
-    const indexes = dateIndexes.get(date);
-    if (indexes === undefined) dateIndexes.set(date, [index]);
-    else indexes.push(index);
+    if (hour.time === currentHour && current === null) current = stateAt(index);
+    const adjusted = run.temperatureCelsius[index] ?? 0;
+    const shift = adjusted - hour.temperatureCelsius;
+    temperatureShiftMinCelsius =
+      index === 0 ? shift : Math.min(temperatureShiftMinCelsius, shift);
+    temperatureShiftMaxCelsius =
+      index === 0 ? shift : Math.max(temperatureShiftMaxCelsius, shift);
+    // The first midnight closes the day before the history starts.
+    if (index === 0 && intervalDate(hour.time) < firstDate) continue;
+    snowfallMm += run.snowfallMm[index] ?? 0;
+    meltMm += run.meltMm[index] ?? 0;
+    temperatureMinCelsius = Math.min(temperatureMinCelsius, adjusted);
+    temperatureMaxCelsius = Math.max(temperatureMaxCelsius, adjusted);
+    const layers = run.layersByHour.get(index);
+    if (layers === undefined) continue;
+    days.push({
+      date: intervalDate(hour.time),
+      ...stateAt(index),
+      layers,
+      snowfallMm,
+      meltMm,
+      temperatureMinCelsius,
+      temperatureMaxCelsius,
+      gridDepthCm: hour.snowDepthCm,
+    });
+    snowfallMm = 0;
+    meltMm = 0;
+    temperatureMinCelsius = Infinity;
+    temperatureMaxCelsius = -Infinity;
   }
-  const sum = (values: Float64Array, indexes: readonly number[]) =>
-    indexes.reduce((total, index) => total + (values[index] ?? 0), 0);
-  const days = [...dateIndexes].map(([date, indexes]): PointSnowpackDay => {
-    const last = indexes.at(-1) ?? 0;
-    const temperatures = indexes.map(
-      (index) =>
-        (series.hours[index]?.temperatureCelsius ?? 0) + run.temperatureShiftCelsius,
-    );
-    return {
-      date,
-      ...stateAt(last),
-      snowfallMm: sum(run.snowfallMm, indexes),
-      meltMm: sum(run.meltMm, indexes),
-      temperatureMinCelsius: Math.min(...temperatures),
-      temperatureMaxCelsius: Math.max(...temperatures),
-      gridDepthCm: series.hours[last]?.snowDepthCm ?? null,
-    };
-  });
-  const currentIndex = series.hours.findIndex(
-    (hour) => hour.time === `${currentTime.slice(0, 13)}:00`,
-  );
   return {
     depthCm,
     snowpack: {
       cellElevationMeters: series.cellElevationMeters,
-      temperatureShiftCelsius: run.temperatureShiftCelsius,
+      temperatureShiftMinCelsius,
+      temperatureShiftMaxCelsius,
       precipitationFactor: run.precipitationFactor,
-      current: currentIndex < 0 ? null : stateAt(currentIndex),
+      current,
       days,
     },
   };

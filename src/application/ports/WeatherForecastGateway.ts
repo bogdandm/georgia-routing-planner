@@ -1,4 +1,5 @@
 import type { ElevationCoordinate } from '@/application/ports/ElevationProvider';
+import type { PointSnowWeatherHour } from '@/domain/weather/pointSnowModel';
 
 export type WeatherModel = 'ecmwf_ifs';
 
@@ -74,13 +75,7 @@ export interface WeatherForecastGateway {
 export type SnowForcingModel = 'ecmwf_ifs' | 'icon_eu';
 
 /** One hour of a model grid cell, at the cell's own elevation. */
-export interface SnowForcingHour {
-  /** Local `YYYY-MM-DDTHH:00` at the requested coordinate. */
-  readonly time: string;
-  readonly temperatureCelsius: number;
-  readonly precipitationMm: number;
-  /** 10 m wind, which makes fresh snow denser; null where the model omits it. */
-  readonly windSpeedMetresPerSecond: number | null;
+export interface SnowForcingHour extends PointSnowWeatherHour {
   /** The model's own snow depth in the cell; null where the model omits it. */
   readonly snowDepthCm: number | null;
 }

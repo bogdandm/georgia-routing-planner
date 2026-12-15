@@ -296,7 +296,8 @@ describe('TrackWeatherSection', () => {
         time: `2026-07-${String(1 + Math.floor(index / 24)).padStart(2, '0')}T${String(index % 24).padStart(2, '0')}:00`,
         temperatureCelsius,
         precipitationMm: index < 24 ? 2 : 0,
-        windSpeedMetresPerSecond: 3,
+        relativeHumidityPercent: 90,
+        shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
         snowDepthCm: 30,
       }));
       return {
@@ -393,9 +394,13 @@ describe('TrackWeatherSection', () => {
       );
       expect(
         within(dialog).getByRole('group', {
-          name: /^The IFS cell at 2,000 m moved to this point at 2,900 m: /u,
+          name: /^The IFS cell at 2,000 m moved to this point at 2,900 m: -4\.5…-2\.7 °C/u,
         }),
       ).toBeVisible();
+      expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
+      expect(
+        within(dialog).getByRole('slider').getAttribute('aria-valuetext'),
+      ).toContain('Layers from ground up:');
     });
 
     it('reads the chart out by keyboard and moves the map with Enter', async () => {

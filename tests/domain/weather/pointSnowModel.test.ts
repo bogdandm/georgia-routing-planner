@@ -2,132 +2,155 @@ import { describe, expect, it } from 'vitest';
 
 import {
   simulatePointSnowpack,
+  simulateSnowDepth,
   snowSeasonStartDate,
   type PointSnowWeatherHour,
 } from '@/domain/weather/pointSnowModel';
 
-/** Local `YYYY-MM-DDTHH:00` of consecutive hours from `start`, read as UTC. */
-function hourTime(start: string, index: number): string {
-  return new Date(Date.parse(`${start}:00Z`) + index * 3_600_000)
-    .toISOString()
-    .slice(0, 16);
-}
-
-/** `waterMm` of snow in the first hour at −5 °C, then `hours` more at `temperatureCelsius`. */
-function snowfallThen(
-  hours: number,
-  temperatureCelsius: number,
-  { waterMm = 10, windSpeedMetresPerSecond = 0, start = '2026-12-01T00:00' } = {},
-): PointSnowWeatherHour[] {
-  return [
-    {
-      time: start,
-      temperatureCelsius: -5,
-      precipitationMm: waterMm,
-      windSpeedMetresPerSecond,
-    },
-    ...Array.from({ length: hours }, (_, index) => ({
-      time: hourTime(start, index + 1),
-      temperatureCelsius,
-      precipitationMm: 0,
-      windSpeedMetresPerSecond: 0,
-    })),
-  ];
+/** Synthetic hourly inputs; both consumers must get identical depths at every hour. */
+function simulate(
+  length: number,
+  weather: (index: number) => Partial<PointSnowWeatherHour>,
+  rise = 0,
+  start = '2026-12-01T00:00',
+) {
+  const hours = Array.from({ length }, (_, i) => ({
+    time: new Date(Date.parse(`${start}:00Z`) + i * 3_600_000)
+      .toISOString()
+      .slice(0, 16),
+    temperatureCelsius: -5,
+    precipitationMm: 0,
+    relativeHumidityPercent: 90,
+    shortwaveRadiationWattsPerSquareMeter: 0,
+    ...weather(i),
+  }));
+  const run = simulatePointSnowpack(hours, 2000 + rise, 2000);
+  expect(simulateSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.depthCm);
+  for (const [i, layers] of run.layersByHour) {
+    const thickness = layers.reduce((sum, layer) => sum + layer.thicknessCm, 0);
+    const water = layers.reduce(
+      (sum, layer) => sum + (layer.thicknessCm * layer.densityKgPerM3) / 100,
+      0,
+    );
+    expect(run.depthCm[i]).toBeCloseTo(thickness, 8);
+    expect(run.waterMm[i]).toBeCloseTo(water, 8);
+  }
+  return run;
 }
 
 describe('simulatePointSnowpack', () => {
-  it('lays fresh snow lighter in calm cold air and denser in wind', () => {
-    // 109 + 6 · (−5) = 79 kg/m³ calm; 26 · √9 = 78 kg/m³ more in a 9 m/s wind.
-    const calm = simulatePointSnowpack(snowfallThen(0, -5), 1_000, 1_000);
-    const windy = simulatePointSnowpack(
-      snowfallThen(0, -5, { windSpeedMetresPerSecond: 9 }),
-      1_000,
-      1_000,
-    );
-
-    expect(calm.depthCm[0]).toBeCloseTo(1_000 / 79, 0);
-    expect(windy.depthCm[0]).toBeCloseTo(1_000 / 157, 0);
+  it('warms and drains a cold column faster in strong sunlight, only above +1 °C', () => {
+    const thaw = (radiation: number, temperature = 5) =>
+      simulate(72, (i) => ({
+        precipitationMm: i === 0 ? 50 : 0,
+        temperatureCelsius: i < 48 ? -5 : temperature,
+        shortwaveRadiationWattsPerSquareMeter: i < 48 ? 0 : radiation,
+      }));
+    const sunny = thaw(600);
+    expect(sunny.depthCm[47]).toBeCloseTo(33.1101552, 5);
+    expect(sunny.depthCm[71]).toBeCloseTo(12.0953672, 5);
+    expect(sunny.waterMm[71]).toBeCloseTo(34.0270597, 5);
+    expect(sunny.densityKgPerM3[71]).toBeCloseTo(281.32308, 5);
+    expect(thaw(90).waterMm[71]).toBeCloseTo(49.3645784, 5);
+    expect(thaw(600, 1).meltMm.every((melt) => melt === 0)).toBe(true);
   });
 
-  it('keeps the last known wind through an hour the model omits', () => {
-    const hours: PointSnowWeatherHour[] = [
-      {
-        time: '2026-12-01T00:00',
-        temperatureCelsius: -5,
-        precipitationMm: 0,
-        windSpeedMetresPerSecond: 9,
-      },
-      {
-        time: '2026-12-01T01:00',
-        temperatureCelsius: -5,
-        precipitationMm: 10,
-        windSpeedMetresPerSecond: null,
-      },
-    ];
-
-    expect(simulatePointSnowpack(hours, 1_000, 1_000).depthCm[1]).toBeCloseTo(
-      1_000 / 157,
-      0,
+  it('merges adjacent layers without losing snow or changing earlier profiles', () => {
+    const run = simulate(
+      288,
+      (i) => ({
+        precipitationMm: i % 24 === 1 ? 10 : 0,
+        shortwaveRadiationWattsPerSquareMeter: i % 24 === 12 ? 420 : 0,
+      }),
+      500,
     );
+    expect(run.depthCm[287]).toBeCloseTo(81.3251543, 5);
+    expect(run.waterMm[287]).toBeCloseTo(150, 5);
+    expect(run.densityKgPerM3[287]).toBeCloseTo(184.4447777, 5);
+    expect(run.layersByHour.size).toBe(13);
+    expect(run.layersByHour.get(24)).toHaveLength(1);
+    expect(run.layersByHour.get(287)).toHaveLength(10);
+    for (const layers of run.layersByHour.values())
+      expect(layers.length).toBeLessThanOrEqual(10);
+  });
+
+  it('warms lower terrain more by day without reducing precipitation', () => {
+    const run = simulate(
+      72,
+      (i) => ({
+        temperatureCelsius: i < 48 ? -10 : 1,
+        precipitationMm: i === 1 || i === 30 ? 12 : 0,
+        shortwaveRadiationWattsPerSquareMeter: i % 24 >= 9 && i % 24 <= 17 ? 450 : 0,
+      }),
+      -1004,
+    );
+    expect(run.precipitationFactor).toBe(1);
+    expect(run.temperatureCelsius[0]).toBeCloseTo(-10 + 4.016, 5);
+    expect(run.temperatureCelsius[12]).toBeCloseTo(-10 + 6.024, 5);
+    expect(run.depthCm[71]).toBeCloseTo(8.3568464, 5);
+    expect(run.waterMm[71]).toBeCloseTo(16.973965, 5);
+  });
+
+  it('drains bare rain but deposits snow in drier air at the same temperature', () => {
+    const run = simulate(2, (i) => ({
+      temperatureCelsius: 1.5,
+      precipitationMm: 10,
+      relativeHumidityPercent: i === 0 ? 100 : 60,
+    }));
+    expect([...run.snowfallMm]).toEqual([0, 10]);
+    expect([...run.waterMm]).toEqual([0, 10]);
+    expect(run.layersByHour.get(0)).toEqual([]);
+  });
+
+  it('refreezes rain in cold snow and retains liquid beyond the gross melt', () => {
+    const run = simulate(3, (i) => ({
+      temperatureCelsius: i === 0 ? -20 : 3,
+      precipitationMm: i === 0 ? 50 : i === 1 ? 30 : 0,
+    }));
+    // Even filling 3% of the entire layer volume cannot explain the gain without freezing.
+    expect(run.waterMm[1]).toBeGreaterThan(50 + 0.3 * (run.depthCm[1] ?? 0));
+    expect(run.waterMm[1]).toBeLessThan(80);
+    expect(run.snowfallMm[1]).toBe(0);
+    expect(run.meltMm[1]).toBe(0);
+    expect(run.meltMm[2]).toBeCloseTo(0.12);
+  });
+
+  it('reports only the remaining ice as gross melt when all layers disappear', () => {
+    const run = simulate(
+      4,
+      (i) => ({
+        temperatureCelsius: i < 2 ? -5 : 15,
+        precipitationMm: i < 2 ? 0.1 : 0,
+      }),
+      0,
+      '2026-12-01T23:00',
+    );
+    expect(run.layersByHour.get(1)).toHaveLength(2);
+    expect(run.meltMm[2]).toBeCloseTo(0.2);
+    expect(run.densityKgPerM3[2]).toBe(0);
+    expect(run.layersByHour.get(3)).toEqual([]);
   });
 
   it('settles a deep pack faster than a shallow one under its own weight', () => {
-    const tenDays = 10 * 24;
-    const shallow = simulatePointSnowpack(snowfallThen(tenDays, -5), 1_000, 1_000);
-    const deep = simulatePointSnowpack(
-      snowfallThen(tenDays, -5, { waterMm: 200 }),
-      1_000,
-      1_000,
-    );
-
-    // Both start at 79 kg/m³ and densify; twenty times the water ends up less than
-    // twenty times as deep.
+    const settled = (mm: number) =>
+      simulate(241, (i) => ({ precipitationMm: i === 0 ? mm : 0 }));
+    const shallow = settled(10);
+    const deep = settled(200);
     expect(shallow.depthCm.at(-1)).toBeLessThan(shallow.depthCm[0] ?? 0);
     expect(shallow.waterMm.at(-1)).toBe(10);
     expect((deep.depthCm.at(-1) ?? 0) / (shallow.depthCm.at(-1) ?? 1)).toBeLessThan(20);
   });
 
-  it('melts 3 mm of water per degree-day above freezing until no snow is left', () => {
-    // At +4 °C, 0.5 mm melts each hour: 10 mm lasts 20 hours.
-    const run = simulatePointSnowpack(snowfallThen(24, 4), 1_000, 1_000);
-
-    expect(run.depthCm[19]).toBeGreaterThan(0);
-    expect(run.depthCm[20]).toBe(0);
-    expect(run.densityKgPerM3[20]).toBe(0);
-    expect(run.meltMm.reduce((total, value) => total + value, 0)).toBeCloseTo(10);
-  });
-
-  it('starts a new season without snow at local 1 September', () => {
-    const run = simulatePointSnowpack(
-      snowfallThen(3, -5, { start: '2026-08-31T22:00' }),
-      1_000,
-      1_000,
+  it('resets before processing midnight snowfall on local 1 September', () => {
+    const run = simulate(
+      4,
+      (i) => ({ precipitationMm: i === 0 ? 10 : i === 2 ? 3 : 0 }),
+      0,
+      '2026-08-31T22:00',
     );
-
-    // 22:00 and 23:00 hold the old season's snow; midnight starts the new one.
-    expect(run.waterMm[1]).toBe(10);
-    expect(run.waterMm[2]).toBe(0);
-    expect(run.depthCm[3]).toBe(0);
-  });
-
-  it("moves the cell's weather to the point's height", () => {
-    // +3 °C at a 1,000 m cell is −3.5 °C at 2,000 m, with 50% more precipitation.
-    const run = simulatePointSnowpack(
-      [
-        {
-          time: '2026-12-01T00:00',
-          temperatureCelsius: 3,
-          precipitationMm: 10,
-          windSpeedMetresPerSecond: 0,
-        },
-      ],
-      2_000,
-      1_000,
-    );
-
-    expect(run.temperatureShiftCelsius).toBeCloseTo(-6.5);
-    expect(run.precipitationFactor).toBeCloseTo(1.5);
-    expect(run.snowfallMm[0]).toBeCloseTo(15);
+    expect([...run.waterMm]).toEqual([10, 10, 3, 3]);
+    expect(run.layersByHour.get(2)).toHaveLength(1);
+    expect(run.depthCm[2]).toBe(simulate(1, () => ({ precipitationMm: 3 })).depthCm[0]);
   });
 });
 

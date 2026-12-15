@@ -23,6 +23,7 @@ import {
   selectTrackSnowForcingLocations,
   simulateTrackSnowDepth,
   summarizeTrackWeatherCheckpoint,
+  trackLocationSnowpack,
   trackRouteLocationAt,
   trackSnowDepthAlongRoute,
   trackWeatherDates,
@@ -1199,12 +1200,19 @@ describe('route snow depth', () => {
   /** Eight local days from 18 July; `hour` gives each hour's values. */
   function forcingSeries(
     cellElevationMeters: number,
-    hour: (index: number) => Omit<SnowForcingHour, 'time'>,
+    hour: (
+      index: number,
+    ) => Pick<
+      SnowForcingHour,
+      'temperatureCelsius' | 'precipitationMm' | 'snowDepthCm'
+    >,
   ): SnowForcingSeries {
     return {
       cellElevationMeters,
       hours: Array.from({ length: 8 * 24 }, (_, index) => ({
         time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
+        relativeHumidityPercent: 90,
+        shortwaveRadiationWattsPerSquareMeter: 300,
         ...hour(index),
       })),
     };
@@ -1221,13 +1229,11 @@ describe('route snow depth', () => {
     const wet = forcingSeries(1_000, (index) => ({
       temperatureCelsius: 4,
       precipitationMm: index === 0 ? 10 : 0,
-      windSpeedMetresPerSecond: 0,
       snowDepthCm: 7,
     }));
     const dry = forcingSeries(1_000, () => ({
       temperatureCelsius: -10,
       precipitationMm: 0,
-      windSpeedMetresPerSecond: 0,
       snowDepthCm: null,
     }));
     const histories = simulateTrackSnowDepth(
@@ -1239,14 +1245,10 @@ describe('route snow depth', () => {
       [wet, dry],
     );
 
-    // 0 km and the 2 km tie read the wet cell, 4 km the dry one. The wet cell's rain
-    // stays rain at 1,000 m; at 1,500 m it is +0.75 °C, so seven eighths of 12.5 mm
-    // fall as snow of 113.5 kg/m³, less a little melt, then settle: about 9.4 cm.
-    expect(histories.map((history) => history.modelledCm[0])).toEqual([
-      0,
-      expect.closeTo(9.37, 1),
-      0,
-    ]);
+    // The 2 km tie uses the wet cell: +1.5 °C and RH 90% give 30% snow.
+    expect(histories[0]?.modelledCm[0]).toBe(0);
+    expect(histories[1]?.modelledCm[0]).toBeGreaterThan(0);
+    expect(histories[2]?.modelledCm[0]).toBe(0);
     expect(histories.map((history) => history.gridCm[0])).toEqual([7, 7, null]);
   });
 
@@ -1255,22 +1257,35 @@ describe('route snow depth', () => {
       { distanceMeters: 0, elevationMeters: 2_000 },
       { distanceMeters: 1_000, elevationMeters: 2_000 },
     ]);
-    const [history] = simulateTrackSnowDepth(
-      selectTrackSnowDepthLocations(route),
-      [{ coordinate: [44, 42], elevationMeters: 2_000, distanceMeters: 0 }],
-      [
-        forcingSeries(1_000, (index) => ({
-          temperatureCelsius: 4,
-          precipitationMm: index === 0 ? 10 : 0,
-          windSpeedMetresPerSecond: 0,
-          snowDepthCm: 0,
-        })),
-      ],
+    const locations = selectTrackSnowDepthLocations(route);
+    const summit = {
+      coordinate: [44, 42],
+      elevationMeters: 2_000,
+      distanceMeters: 0,
+    } as const;
+    const forcing = [
+      forcingSeries(1_000, (index) => ({
+        temperatureCelsius: 4,
+        precipitationMm: index === 0 ? 10 : 0,
+        snowDepthCm: 0,
+      })),
+    ];
+    const [history] = simulateTrackSnowDepth(locations, [summit], forcing);
+    const report = trackLocationSnowpack(
+      summit,
+      [summit],
+      forcing,
+      2_000,
+      '2026-07-18T00:00',
     );
-
-    // −2.5 °C at 2,000 m and 50% more precipitation: 15 mm of fresh snow at 94 kg/m³,
-    // which settles to about 95 kg/m³ within the hour.
-    expect(history?.modelledCm[0]).toBeCloseTo(15.8, 1);
+    expect(report?.current).toMatchObject({
+      waterMm: 15,
+      depthCm: history?.modelledCm[0],
+    });
+    expect(report?.days[0]).toMatchObject({
+      temperatureMinCelsius: -1,
+      layers: [{ thicknessCm: history?.modelledCm[24] }],
+    });
     expect(history?.gridCm[0]).toBe(0);
   });
 
@@ -1289,7 +1304,6 @@ describe('route snow depth', () => {
         forcingSeries(1_000, (index) => ({
           temperatureCelsius: 10,
           precipitationMm: 0,
-          windSpeedMetresPerSecond: 0,
           snowDepthCm: index === 10 ? null : index,
         })),
       ],

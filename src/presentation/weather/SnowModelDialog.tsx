@@ -645,6 +645,8 @@ export function SnowModelDialog({
       slotProps={{
         paper: {
           sx: {
+            // Keep the compact layout through 800 × 680, then scale text and charts together.
+            zoom: 'clamp(1, min(100vw / 800px, 100dvh / 680px), 1.25)',
             '@media (max-width: 599.95px)': {
               m: 1,
               width: 'calc(100% - 16px)',

@@ -528,11 +528,14 @@ the snow fraction. Rather than clearing snow on a calendar date, the model looks
 warm month ending with no snow both on initially bare ground and with a metre of old
 snow. Without one in the past year, a point whose 30-day mean never rose above 0 °C is
 treated as permanent snow and shows fresh snow only; any other point starts nine months
-back from the IFS snow depth of that day, adjusted to its height. It tracks up to ten
-layers as snow accumulates, settles and melts. Liquid water can refreeze, stay in the
-snow or drain through it. These are local estimates, not measured depths or evidence of
-safe travel. The chart draws one solid line per model with the band between them shaded.
-The IFS grid comparison is only in the detailed report. Mapped glacier and
+back from the IFS snow depth of that day, adjusted from the IFS cell's elevation to its
+height. Both rules need a full year of weather up to the forecast. A gap in archived
+weather keeps the hours after it, so the forecast is never lost, but the model never
+bridges the gap; a point whose year is cut short shows fresh snow only. It tracks up to
+ten layers as snow accumulates, settles and melts. Liquid water can refreeze, stay in
+the snow or drain through it. These are local estimates, not measured depths or evidence
+of safe travel. The chart draws one solid line per model with the band between them
+shaded. The IFS grid comparison is only in the detailed report. Mapped glacier and
 permanent-snow samples are highlighted. Where they or a missing starting state prevent a
 total estimate, the depth line breaks and fresh snow remaining from the last 7 days is
 reported separately. ICON-EU forecasts five days, so its line is missing on later dates.
@@ -984,12 +987,16 @@ missing starting state, the cards show retained fresh snow from the previous 7 d
 instead of a total, even when none remains. This zero does not mean bare ground. Fresh
 snow carries its own icon, a snowflake with a clock, whose tooltip says that the total
 depth is unknown. When the model has no snow on the ground, the track cards show a
-struck-through snowflake, never on fresh-only values. Activating the **Now** snow value
-opens a dialog with the place and coordinates of the point and a row of the model's
-current depth, water and bulk density. The same report opens at the highest point of a
-track. A second row, on the same columns, shows how much snow fell over the last day, 3
-days and 7 days, each with how much of that snow remains after settling and melt; where
-only fresh snow is shown, a 30-day window follows. These windows overlap and end at the
+struck-through snowflake, never on fresh-only values; Weather forecast rows show nothing
+then. The **Now** row also shows a seasonal depth below 1 cm, as 0 cm, when snow fell in
+the last 7 days and has since melted. Where only fresh snow is shown but less than a
+week of weather precedes the hour, **Now** shows the remaining snow of the longest
+complete shorter window, named by its length. Activating the **Now** snow value opens a
+dialog with the place and coordinates of the point and a row of the model's current
+depth, water and bulk density. The same report opens at the highest point of a track. A
+second row, on the same columns, shows how much snow fell over the last day, 3 days and
+7 days, each with how much of that snow remains after settling and melt; where only
+fresh snow is shown, a 30-day window follows. These windows overlap and end at the
 current hour. Only complete windows are shown. A footnote beside the chart legend names
 the IFS cell's elevation, the range of hourly temperature adjustments to this point and
 the precipitation multiplier. On ice or where older snow may remain, the report omits
@@ -1046,19 +1053,19 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   an anchored popup with the weather for the next three hours, then coordinates and
   terrain elevation as one label-and-value grid, and the nearest map feature with its
   distance. The weather shows the condition, temperature range, wind, precipitation, and
-  the modelled snow depth when it rounds to at least 1 cm (or the remaining 7-day fresh
-  snow when total depth is unknown); it is requested once the terrain elevation settles,
-  so the snow model runs at the elevation shown, and a failed request retries when the
-  app becomes visible again. Activating the snow depth opens the same snow model dialog
-  as the Weather panel. For a search, the nearest feature is looked up once the camera
-  arrives and the destination's basemap tiles load; other layers do not delay it. When
-  the provider's original name differs from the displayed name, it appears as a second
-  line in the same **Nearby map feature** group, without its own label. **Google
-  Search** searches the original name; **Google Search (En)** searches the preferred
-  English/display name. If a variant is missing, its search uses the available name
-  instead. Neither search adds a country. Coordinate links to external maps belong to
-  point actions, not the desktop inspection popup. While the popup is visible, the next
-  map click only closes it.
+  the modelled snow depth when it rounds to at least 1 cm, or after recently melted
+  snow, or the remaining fresh snow when total depth is unknown, under the same rules as
+  the **Now** row; it is requested once the terrain elevation settles, so the snow model
+  runs at the elevation shown, and a failed request retries when the app becomes visible
+  again. Activating the snow depth opens the same snow model dialog as the Weather
+  panel. For a search, the nearest feature is looked up once the camera arrives and the
+  destination's basemap tiles load; other layers do not delay it. When the provider's
+  original name differs from the displayed name, it appears as a second line in the same
+  **Nearby map feature** group, without its own label. **Google Search** searches the
+  original name; **Google Search (En)** searches the preferred English/display name. If
+  a variant is missing, its search uses the available name instead. Neither search adds
+  a country. Coordinate links to external maps belong to point actions, not the desktop
+  inspection popup. While the popup is visible, the next map click only closes it.
 - **Sun shadows:** sun shadows are the default style of relief shading; the classic
   fixed-light hillshade is the alternative. The sun button directly below the map-layer
   chooser opens a compact non-modal panel; opening it does not turn shadows on. Its

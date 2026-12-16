@@ -569,6 +569,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         http.get(weatherProviderConfiguration.historicalForecastUrl, ({ request }) => {
           requestUrl(new URL(request.url));
           return HttpResponse.json({
+            elevation: 1_534,
             hourly_units: { time: 'iso8601', snow_depth: 'm' },
             hourly: {
               time: ['2026-12-01T23:00', '2026-12-02T00:00', '2026-12-02T01:00'],
@@ -579,7 +580,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       );
       const { services, gateway } = createGateway();
 
-      const depths = await gateway.fetchSnowGrid(
+      const { cellElevationMeters, depthsCm } = await gateway.fetchSnowGrid(
         gridInput,
         new AbortController().signal,
       );
@@ -598,7 +599,8 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         timeformat: 'iso8601',
         hourly: 'snow_depth',
       });
-      expect([...depths]).toEqual([
+      expect(cellElevationMeters).toBe(1_534);
+      expect([...depthsCm]).toEqual([
         ['2026-12-01T23:00', 0],
         ['2026-12-02T01:00', 12.5],
       ]);
@@ -616,6 +618,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         mswServer.use(
           http.get(weatherProviderConfiguration.historicalForecastUrl, () =>
             HttpResponse.json({
+              elevation: 1_534,
               hourly_units: { time: 'iso8601', snow_depth: unit },
               hourly: { time: [time], snow_depth: depths },
             }),
@@ -647,7 +650,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
     });
 
     it.each(['relative_humidity_2m', 'direct_radiation', 'diffuse_radiation'] as const)(
-      'requires contiguous %s coverage and validates its unit and length',
+      'keeps the latest contiguous %s coverage and validates its unit and length',
       async (field) => {
         const cell = snowLocation(1456, [-2, -3, -4, -5]);
         mswServer.use(
@@ -661,8 +664,9 @@ describe('OpenMeteoWeatherForecastGateway', () => {
         const values = cell.hourly[field];
         values[0] = null;
         values[2] = null;
+        // A gap restarts the run, so the hours after it, up to the forecast, survive.
         expect((await fetchCell())[0]?.hours.map(({ time }) => time)).toEqual([
-          '2026-12-01T01:00',
+          '2026-12-01T03:00',
         ]);
         values[2] = 0;
         values[3] = null;

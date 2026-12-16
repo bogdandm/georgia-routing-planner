@@ -101,6 +101,32 @@ describe('adaptive snow weather', () => {
     });
   });
 
+  it('needs the cold year to reach the forecast before calling it permanent snow', async () => {
+    // The recent request stops twelve days before the forecast starts.
+    const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>(
+      ({ coordinates, startDate, endDate }) =>
+        Promise.resolve(
+          coordinates.map(() =>
+            history(startDate, endDate === '2026-02-08' ? '2026-01-20' : endDate, -5),
+          ),
+        ),
+    );
+    const [land] = await loadSnowHistory(
+      { fetchSnowForcing },
+      null,
+      {
+        ...input,
+        coordinates: [input.coordinates[0]],
+        elevations: [4000],
+        firstDate: '2026-02-01',
+        endDate: '2026-02-08',
+      },
+      signal,
+    );
+    expect(land?.hours[0]?.time).toBe('2025-02-01T00:00');
+    expect(land).toMatchObject({ cover: 'unknown', start: null });
+  });
+
   describe('a year above freezing without a melt-out', () => {
     // +3 °C never reaches the +6 °C month that confirms bare ground.
     const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>(
@@ -111,7 +137,10 @@ describe('adaptive snow weather', () => {
 
     it('starts nine months back from the height-corrected IFS depth', async () => {
       const fetchSnowGrid = vi.fn<SnowGridGateway['fetchSnowGrid']>(() =>
-        Promise.resolve(new Map([['2025-10-23T00:00', 80]])),
+        Promise.resolve({
+          cellElevationMeters: 1000,
+          depthsCm: new Map([['2025-10-23T00:00', 80]]),
+        }),
       );
       const [land] = await loadSnowHistory(
         { fetchSnowForcing },
@@ -142,6 +171,23 @@ describe('adaptive snow weather', () => {
         cover: 'glacier',
         start: null,
       });
+    });
+
+    it('corrects the IFS depth from the IFS cell, not the forcing cell', async () => {
+      // An ICON-EU forcing cell at the point's 1,000 m, an IFS cell 400 m lower.
+      const [land] = await loadSnowHistory(
+        { fetchSnowForcing },
+        {
+          fetchSnowGrid: () =>
+            Promise.resolve({
+              cellElevationMeters: 600,
+              depthsCm: new Map([['2025-10-23T00:00', 80]]),
+            }),
+        },
+        one,
+        signal,
+      );
+      expect(land?.start?.depthCm).toBeCloseTo(96);
     });
 
     it('stays fresh-only without the IFS depth', async () => {

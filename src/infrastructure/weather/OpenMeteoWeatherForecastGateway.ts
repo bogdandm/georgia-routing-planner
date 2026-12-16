@@ -16,6 +16,7 @@ import {
   type HourlyWeatherForecast,
   type SnowForcingGateway,
   type SnowForcingSeries,
+  type SnowGrid,
   type SnowGridGateway,
   type WeatherForecastData,
   type WeatherForecastGateway,
@@ -209,14 +210,16 @@ function normalizeSnowForcing(
   if (snowForcingVariables.some((field) => hourly[field].length !== time.length)) {
     throw invalidResponse('Open-Meteo returned mismatched hourly arrays.');
   }
-  const hours: PointSnowWeatherHour[] = [];
+  let hours: PointSnowWeatherHour[] = [];
+  let gap = false;
   for (const [index, hourTime] of time.entries()) {
     const temperatureCelsius = hourly.temperature_2m[index];
     const precipitationMm = hourly.precipitation[index];
     const relativeHumidityPercent = hourly.relative_humidity_2m[index];
     const direct = hourly.direct_radiation[index];
     const diffuse = hourly.diffuse_radiation[index];
-    // Skip an uncovered prefix, then stop at the first gap in the forcing.
+    // Keep the latest covered run: a gap in older archive weather restarts it, so the
+    // forecast is never lost behind the gap, and missing trailing hours end it.
     if (
       typeof temperatureCelsius !== 'number' ||
       typeof precipitationMm !== 'number' ||
@@ -224,8 +227,12 @@ function normalizeSnowForcing(
       typeof direct !== 'number' ||
       typeof diffuse !== 'number'
     ) {
-      if (hours.length > 0) break;
+      gap = hours.length > 0;
       continue;
+    }
+    if (gap) {
+      hours = [];
+      gap = false;
     }
     hours.push({
       time: hourTime,
@@ -239,6 +246,7 @@ function normalizeSnowForcing(
 }
 
 const snowGridSchema = z.object({
+  elevation: z.number(),
   hourly_units: z.object({ time: z.literal('iso8601'), snow_depth: z.literal('m') }),
   hourly: z.object({
     time: z.array(localTimestampSchema),
@@ -246,8 +254,8 @@ const snowGridSchema = z.object({
   }),
 });
 
-function normalizeSnowGrid(raw: unknown): ReadonlyMap<string, number> {
-  const { hourly } = snowGridSchema.parse(raw);
+function normalizeSnowGrid(raw: unknown): SnowGrid {
+  const { elevation, hourly } = snowGridSchema.parse(raw);
   if (hourly.snow_depth.length !== hourly.time.length) {
     throw invalidResponse('Open-Meteo returned mismatched hourly arrays.');
   }
@@ -256,7 +264,7 @@ function normalizeSnowGrid(raw: unknown): ReadonlyMap<string, number> {
     const meters = hourly.snow_depth[index];
     if (typeof meters === 'number') depths.set(time, meters * 100);
   }
-  return depths;
+  return { cellElevationMeters: elevation, depthsCm: depths };
 }
 
 type ForecastResponse = z.infer<typeof forecastSchema>;
@@ -587,7 +595,7 @@ export class OpenMeteoWeatherForecastGateway
   public fetchSnowGrid(
     input: Parameters<SnowGridGateway['fetchSnowGrid']>[0],
     signal: AbortSignal,
-  ): Promise<ReadonlyMap<string, number>> {
+  ): Promise<SnowGrid> {
     return this.fetchSnowHistory(
       {
         coordinates: [input.coordinate],

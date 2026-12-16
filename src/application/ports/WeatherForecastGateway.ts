@@ -77,8 +77,9 @@ export type SnowForcingModel = 'ecmwf_ifs' | 'icon_eu';
 export interface SnowForcingSeries {
   readonly cellElevationMeters: number;
   /**
-   * Consecutive hours from the first the model covers until its first gap, so a model
-   * whose archive starts late or whose forecast ends early yields a shorter series.
+   * The latest run of consecutive covered hours, through the last hour the model
+   * covers. A gap or a late archive start shortens it from the front; a forecast that
+   * ends early shortens it from the back.
    */
   readonly hours: readonly PointSnowWeatherHour[];
 }
@@ -97,7 +98,13 @@ export interface SnowForcingGateway {
   ): Promise<readonly SnowForcingSeries[]>;
 }
 
-/** Raw IFS cell depth in centimetres by local hour; missing values have no entry. */
+/** The raw depth of the IFS cell nearest a point, at that cell's own elevation. */
+export interface SnowGrid {
+  readonly cellElevationMeters: number;
+  /** Centimetres by local hour; missing values have no entry. */
+  readonly depthsCm: ReadonlyMap<string, number>;
+}
+
 export interface SnowGridGateway {
   fetchSnowGrid(
     input: {
@@ -107,7 +114,7 @@ export interface SnowGridGateway {
       readonly endDate: string;
     },
     signal: AbortSignal,
-  ): Promise<ReadonlyMap<string, number>>;
+  ): Promise<SnowGrid>;
 }
 
 /** Glacier membership in input order. Missing tiles yield false; cancellation rejects. */

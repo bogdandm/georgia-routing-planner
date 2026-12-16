@@ -553,6 +553,7 @@ export function TrackWeatherSection({
               }}
               isDay
               showSnowDepth
+              showNoSnow
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {
@@ -648,6 +649,7 @@ export function TrackWeatherSection({
               }}
               isDay={summary.isDay}
               showSnowDepth
+              showNoSnow
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {

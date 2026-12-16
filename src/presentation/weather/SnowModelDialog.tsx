@@ -581,10 +581,10 @@ function useSnowGrid(snowpack: PointSnowpack) {
     const load = async () => {
       let depths: ReadonlyMap<string, number> | null;
       try {
-        depths = await snowGrid.fetchSnowGrid(
+        ({ depthsCm: depths } = await snowGrid.fetchSnowGrid(
           { coordinate: snowpack.gridCoordinate, startDate, endDate },
           signal,
-        );
+        ));
       } catch {
         depths = null;
       }
@@ -1004,8 +1004,9 @@ function OpenSnowModelDialog({
           {seasonal && snowpack.ifsStart !== null && (
             <Typography variant="body2" color="text.secondary">
               <Trans>
-                No snow-free day in the past year. The season starts on {ifsStartDate}{' '}
-                from the IFS snow depth, adjusted to this height: {ifsStartDepth}.
+                No melt-out could be confirmed in the past year. The season starts on{' '}
+                {ifsStartDate} from the IFS snow depth, adjusted to this height:{' '}
+                {ifsStartDepth}.
               </Trans>
             </Typography>
           )}

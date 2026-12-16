@@ -8,7 +8,10 @@ import {
   type PointWeatherForecast,
   type PointSnowpackDay,
 } from '@/application/weather/GetPointWeatherForecast';
-import { PointWeatherForecastError } from '@/application/ports/WeatherForecastGateway';
+import {
+  PointWeatherForecastError,
+  type SnowGrid,
+} from '@/application/ports/WeatherForecastGateway';
 import { SnowModelDialog } from '@/presentation/weather/SnowModelDialog';
 import { RuntimeServicesProvider } from '@/bootstrap/RuntimeServicesProvider';
 import { activateAppLocale } from '@/presentation/localization/appI18n';
@@ -468,6 +471,8 @@ describe('WeatherPanel', () => {
         within(firstDailyRow).getByRole('article', { name: 'Night forecast' }),
       ).queryByLabelText(/snow depth/u),
     ).not.toBeInTheDocument();
+    // Only track cards mark a modelled snow-free period.
+    expect(screen.queryByLabelText(/no snow on the ground/u)).not.toBeInTheDocument();
     await userEvent
       .setup()
       .click(
@@ -587,6 +592,39 @@ describe('WeatherPanel', () => {
     },
   );
 
+  it('opens the report on the longest shorter window without a week of history', async () => {
+    const forecast = await testForecast();
+    const services = createTestServices();
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue({
+      ...forecast,
+      snowpack: {
+        ...snowpack,
+        cover: 'unknown',
+        fresh: snowpack.fresh.filter(({ hours }) => hours < 168),
+      },
+      currentThreeHours: {
+        ...forecast.currentThreeHours,
+        snowDepthMaxCm: null,
+        freshSnowMaxCm: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderPanel(services);
+    act(() => {
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+    });
+    const current = await screen.findByRole('button', {
+      name: 'Now · next 3 h fresh snow remaining from the last 3 days: up to 0 cm. Show the snow model',
+    });
+    expect(current).toHaveTextContent('Fresh snow left · 3 days');
+    await user.click(current);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Fresh snow, last 3 days').parentElement).toHaveTextContent(
+      'Fresh snow, last 3 days8 cm0 cm left',
+    );
+    expect(dialog.queryByText('Fresh snow, last 7 days')).not.toBeInTheDocument();
+  });
+
   it.each([
     [3, true],
     [0, false],
@@ -632,7 +670,7 @@ describe('WeatherPanel', () => {
       snowpack,
       currentThreeHours: { ...forecast.currentThreeHours, snowDepthMaxCm: 30 },
     });
-    const first = deferred<ReadonlyMap<string, number>>();
+    const first = deferred<SnowGrid>();
     const grid = vi
       .spyOn(services.snowGrid, 'fetchSnowGrid')
       .mockReturnValueOnce(first.promise)
@@ -653,7 +691,10 @@ describe('WeatherPanel', () => {
     await user.click(open);
     expect(await screen.findByText('IFS snow depth unavailable.')).toBeVisible();
     await act(async () => {
-      first.resolve(new Map([[layeredDay.endTime, 77]]));
+      first.resolve({
+        cellElevationMeters: 1_000,
+        depthsCm: new Map([[layeredDay.endTime, 77]]),
+      });
       await first.promise;
     });
     expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
@@ -694,14 +735,15 @@ describe('WeatherPanel', () => {
         ],
       },
     });
-    const fetchGrid = vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue(
-      new Map([
+    const fetchGrid = vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue({
+      cellElevationMeters: 1_000,
+      depthsCm: new Map([
         [layeredDay.endTime, 60],
         ['2026-07-19T23:00', 30],
         ['2026-07-21T00:00', 15],
         ['2026-07-21T23:00', 95],
       ]),
-    );
+    });
     const user = userEvent.setup();
     renderPanel(services);
 
@@ -849,9 +891,12 @@ describe('WeatherPanel', () => {
         };
       });
       const services = createTestServices();
-      vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue(
-        new Map([[length === 1 ? '2025-09-01T23:00' : '2025-09-01T09:00', 0]]),
-      );
+      vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue({
+        cellElevationMeters: 1_000,
+        depthsCm: new Map([
+          [length === 1 ? '2025-09-01T23:00' : '2025-09-01T09:00', 0],
+        ]),
+      });
       renderWithI18n(
         <RuntimeServicesProvider services={services}>
           <SnowModelDialog

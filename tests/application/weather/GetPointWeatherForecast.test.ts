@@ -587,7 +587,10 @@ describe('GetPointWeatherForecast', () => {
         },
       );
       const fetchSnowGrid = vi.fn<SnowGridGateway['fetchSnowGrid']>(() =>
-        Promise.resolve(new Map([['2025-10-21T00:00', 80]])),
+        Promise.resolve({
+          cellElevationMeters: 1_000,
+          depthsCm: new Map([['2025-10-21T00:00', 80]]),
+        }),
       );
       const result = await createUseCase(
         { fetch: vi.fn().mockResolvedValue(forecastData()) },

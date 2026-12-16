@@ -3,6 +3,7 @@ import type {
   SnowForcingGateway,
   SnowForcingModel,
   SnowForcingSeries,
+  SnowGrid,
   SnowGridGateway,
 } from '@/application/ports/WeatherForecastGateway';
 import {
@@ -32,11 +33,16 @@ export interface SnowClearance {
   readonly start: SeasonStart | null;
 }
 
+/** The raw IFS depth at the nine-month start, at the IFS cell's own elevation. */
+export interface IfsStart extends SnowStart {
+  readonly cellElevationMeters: number;
+}
+
 /** Coverage at the highest non-glacier sample sharing this weather cell. */
 export interface SnowHistory extends SnowForcingSeries, SnowClearance {
   readonly checkedElevation: number | null;
   /** The raw IFS cell depth at the nine-month start, when a sample needs it. */
-  readonly ifsStart: SnowStart | null;
+  readonly ifsStart: IfsStart | null;
 }
 
 const unresolved: SnowClearance = { cover: 'unknown', start: null };
@@ -45,11 +51,18 @@ function daysBefore(date: string, days: number): string {
   return new Date(Date.parse(date) - days * dayMs).toISOString().slice(0, 10);
 }
 
-/** Only a full year shows whether the point ever had a warm month. */
+/**
+ * Only a full year shows whether the point ever had a warm month. Hours are
+ * consecutive, so a series reaching back a year and up to `firstDate` covers it all.
+ */
 function coversYear(series: SnowForcingSeries, firstDate: string): boolean {
   const first = series.hours[0]?.time;
+  const last = series.hours.at(-1)?.time;
   return (
-    first !== undefined && first <= `${daysBefore(firstDate, longestHistory)}T00:00`
+    first !== undefined &&
+    last !== undefined &&
+    first <= `${daysBefore(firstDate, longestHistory)}T00:00` &&
+    last >= `${firstDate}T00:00`
   );
 }
 
@@ -57,13 +70,13 @@ function coversYear(series: SnowForcingSeries, firstDate: string): boolean {
  * A confirmed melt-out starts the season on bare ground. Otherwise a year without a
  * 30-day mean above 0 °C means permanent snow, shown as fresh snow only; any warmer
  * year starts from the IFS depth nine months back, raised or lowered by half per km
- * between the model cell and the point.
+ * between the IFS cell and the point.
  */
 function classify(
   series: SnowForcingSeries,
   elevationMeters: number,
   firstDate: string,
-  ifsStart: SnowStart | null,
+  ifsStart: IfsStart | null,
 ): SnowClearance {
   const { hours, cellElevationMeters } = series;
   const cleared = snowClearedIndex(
@@ -86,7 +99,8 @@ function classify(
   );
   if (warmest !== null && warmest <= 0) return { cover: 'glacier', start: null };
   if (ifsStart === null) return unresolved;
-  const riseKm = (elevationMeters - cellElevationMeters) / 1000;
+  // The forcing cell can be ICON-EU's; the depth belongs to the IFS cell.
+  const riseKm = (elevationMeters - ifsStart.cellElevationMeters) / 1000;
   return {
     cover: 'seasonal',
     start: {
@@ -243,9 +257,9 @@ export async function loadSnowHistory(
     const time = `${startDate}T00:00`;
     const startIndex = series.hours.findIndex((hour) => hour.time === time);
     if (startIndex < 0) return;
-    let depths: ReadonlyMap<string, number>;
+    let grid: SnowGrid;
     try {
-      depths = await gridGateway.fetchSnowGrid(
+      grid = await gridGateway.fetchSnowGrid(
         { coordinate, startDate, endDate: startDate },
         signal,
       );
@@ -253,9 +267,13 @@ export async function loadSnowHistory(
       if (signal.aborted) throw error;
       return;
     }
-    const depthCm = depths.get(time);
+    const depthCm = grid.depthsCm.get(time);
     if (depthCm === undefined) return;
-    const ifsStart = { index: startIndex, depthCm };
+    const ifsStart = {
+      index: startIndex,
+      depthCm,
+      cellElevationMeters: grid.cellElevationMeters,
+    };
     result[index] = {
       ...series,
       ...classify(series, elevation, firstDate, ifsStart),

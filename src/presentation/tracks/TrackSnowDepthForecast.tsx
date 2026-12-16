@@ -151,6 +151,12 @@ function SnowDepthChart({
   const depths = known.map((sample) => sample.snowDepthCm);
   const maximumCm = Math.max(...depths);
   const minimumCm = Math.min(...depths);
+  // On a mixed route the maximum can be retained fresh snow, not a total depth.
+  const maximumIsTotal = runs.some(
+    ({ quantity, run }) =>
+      quantity === 'snowDepthCm' &&
+      run.some((sample) => sample.snowDepthCm === maximumCm),
+  );
   /** Distances with a depth on some line, which the arrow keys step through. */
   const stops = [...new Set(known.map((sample) => sample.distanceMeters))].sort(
     (left, right) => left - right,
@@ -451,7 +457,7 @@ function SnowDepthChart({
             pointerEvents: 'none',
           }}
         >
-          {hasSeasonal ? (
+          {maximumIsTotal ? (
             <AcUnitOutlinedIcon sx={{ fontSize: 10 }} />
           ) : (
             <FreshSnowIcon sx={{ fontSize: 10 }} />

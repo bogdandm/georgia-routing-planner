@@ -168,7 +168,8 @@ export function createTestServices(
   };
   const glaciers = options.glaciers ?? null;
   const snowGrid = options.snowGrid ?? {
-    fetchSnowGrid: () => Promise.resolve(new Map<string, number>()),
+    fetchSnowGrid: () =>
+      Promise.resolve({ cellElevationMeters: 0, depthsCm: new Map<string, number>() }),
   };
   const pointWeatherForecast =
     options.pointWeatherForecast ??

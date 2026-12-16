@@ -596,6 +596,11 @@ msgstr "Ночь"
 msgid "no snow"
 msgstr "снега нет"
 
+#. js-lingui-id: NEd9EJ
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "No snow-free day in the past year. The season starts on {ifsStartDate} from the IFS snow depth, adjusted to this height: {ifsStartDepth}."
+msgstr "За последний год не было дня без снега. Сезон начинается {ifsStartDate} с глубины снега IFS, пересчитанной на эту высоту: {ifsStartDepth}."
+
 #. js-lingui-id: 08Nk9q
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Not enough weather history to estimate fresh snow."

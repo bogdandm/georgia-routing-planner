@@ -514,6 +514,11 @@ msgstr "Создать трек в обратную сторону"
 msgid "Create round trip"
 msgstr "Туда-обратно"
 
+#. js-lingui-id: Rwr9rS
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Dashed or dotted: fresh snow remaining (7 days)"
+msgstr "Пунктир и точки — остаток свежего снега за 7 суток"
+
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Day"
@@ -869,6 +874,21 @@ msgstr "Прогноз по высоте"
 msgid "Forecast date"
 msgstr "Дата прогноза"
 
+#. js-lingui-id: lvi3iT
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Fresh snow remaining (7 days)"
+msgstr "Остаток свежего снега за 7 суток"
+
+#. js-lingui-id: T1YEQk
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Fresh snow remaining from the last 7 days along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Остаток свежего снега за последние 7 суток на маршруте: от {minimumLabel} до {maximumLabel}"
+
+#. js-lingui-id: 9K7x0L
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Glacier"
+msgstr "Ледник"
+
 #. js-lingui-id: ZtKYrn
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Grade"
@@ -914,11 +934,6 @@ msgstr "Отчёт о времени прохождения"
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Idle before start and after finish"
 msgstr "Простой до старта и после финиша"
-
-#. js-lingui-id: 9AwNYV
-#: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "IFS grid"
-msgstr "Сетка IFS"
 
 #. js-lingui-id: nyzDhI
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -1239,6 +1254,11 @@ msgstr "Нет сохранённых треков с таким названи�
 #: src/presentation/tracks/ClimbsDescentsSection.tsx
 msgid "No significant climbs or descents."
 msgstr "Нет значимых подъёмов и спусков."
+
+#. js-lingui-id: 4hWsfk
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Old snow cover unknown"
+msgstr "Глубина старого снега неизвестна"
 
 #. js-lingui-id: zsJUbn
 #: src/presentation/tracks/TracksWorkspace.tsx
@@ -1626,6 +1646,11 @@ msgstr "Войдите, чтобы открыть публичный досту�
 msgid "Slower"
 msgstr "Медленнее"
 
+#. js-lingui-id: JiA8JY
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow"
+msgstr "Снег"
+
 #. js-lingui-id: 2P_EGe
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth"
@@ -1635,6 +1660,11 @@ msgstr "Глубина снега"
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Глубина снега по маршруту: от {minimumLabel} до {maximumLabel}"
+
+#. js-lingui-id: ZEp3Vl
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth and fresh snow remaining from the last 7 days along the route"
+msgstr "Глубина снега и остаток свежего снега за последние 7 суток на маршруте"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

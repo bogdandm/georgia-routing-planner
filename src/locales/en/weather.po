@@ -39,6 +39,11 @@ msgstr "{elevation} m"
 msgid "{label} forecast"
 msgstr "{label} forecast"
 
+#. js-lingui-id: ZMwtRK
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} fresh snow remaining from the last {freshDays, plural, one {day} other {# days}}: up to {snowDepth}"
+msgstr "{label} fresh snow remaining from the last {freshDays, plural, one {day} other {# days}}: up to {snowDepth}"
+
 #. js-lingui-id: M5q3wg
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} gusts"
@@ -88,6 +93,11 @@ msgstr "{label} wind {minimumWind} to {maximumWind} metres per second"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label}: {condition}"
 msgstr "{label}: {condition}"
+
+#. js-lingui-id: pT3RpU
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label}: no snow on the ground"
+msgstr "{label}: no snow on the ground"
 
 #. js-lingui-id: eG3c17
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -155,6 +165,11 @@ msgstr "{periodKind, select, current {Poor visibility for most of the interval} 
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{periodKind, select, current {Reduced visibility for most of the interval} day {Reduced visibility for most of the day} other {Reduced visibility for most of the night}}"
 msgstr "{periodKind, select, current {Reduced visibility for most of the interval} day {Reduced visibility for most of the day} other {Reduced visibility for most of the night}}"
+
+#. js-lingui-id: PJnBo7
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{retained} left"
+msgstr "{retained} left"
 
 #. js-lingui-id: kHCM7U
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -241,10 +256,10 @@ msgstr "{time} wind {speed} metres per second, critical"
 msgid "{time} wind {speed} metres per second, strong"
 msgstr "{time} wind {speed} metres per second, strong"
 
-#. js-lingui-id: dc9wZI
+#. js-lingui-id: iAV_ty
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "{visibleShift} °C · precipitation ×{precipitationFactor}"
-msgstr "{visibleShift} °C · precipitation ×{precipitationFactor}"
+msgid "{windowDays, plural, =1 {Fresh snow, last day} other {Fresh snow, last # days}}"
+msgstr "{windowDays, plural, =1 {Fresh snow, last day} other {Fresh snow, last # days}}"
 
 #. js-lingui-id: USukLP
 #: src/presentation/weather/WeatherPanel.tsx
@@ -381,6 +396,26 @@ msgstr "Forecast time"
 msgid "Freezing precipitation"
 msgstr "Freezing precipitation"
 
+#. js-lingui-id: bZ55Vd
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Fresh snow"
+msgstr "Fresh snow"
+
+#. js-lingui-id: aN1XR-
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow from the last {freshDays, plural, one {day} other {# days}}; total depth unknown"
+msgstr "Fresh snow from the last {freshDays, plural, one {day} other {# days}}; total depth unknown"
+
+#. js-lingui-id: JV0CEX
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow left · {freshDays, plural, one {# day} other {# days}}"
+msgstr "Fresh snow left · {freshDays, plural, one {# day} other {# days}}"
+
+#. js-lingui-id: yQS0oh
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Glacier: only fresh snow is shown."
+msgstr "Glacier: only fresh snow is shown."
+
 #. js-lingui-id: tQu0TY
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Gusts"
@@ -426,10 +461,15 @@ msgstr "IFS grid"
 msgid "IFS grid {grid}"
 msgstr "IFS grid {grid}"
 
-#. js-lingui-id: 284pye
+#. js-lingui-id: sX_CWc
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "IFS grid cell"
-msgstr "IFS grid cell"
+msgid "IFS grid cell at {cellElevation}, adjusted to this point: <0>{temperatureShift} °C</0>, precipitation ×{precipitationFactor}"
+msgstr "IFS grid cell at {cellElevation}, adjusted to this point: <0>{temperatureShift} °C</0>, precipitation ×{precipitationFactor}"
+
+#. js-lingui-id: v_j_wB
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS snow depth unavailable."
+msgstr "IFS snow depth unavailable."
 
 #. js-lingui-id: saHs6K
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -475,6 +515,11 @@ msgstr "Loading current, day, and night summary"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Loading hourly forecast"
 msgstr "Loading hourly forecast"
+
+#. js-lingui-id: VEbMCX
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Loading IFS snow depth…"
+msgstr "Loading IFS snow depth…"
 
 #. js-lingui-id: VhOOOR
 #: src/presentation/weather/WeatherPanel.tsx
@@ -541,10 +586,20 @@ msgstr "Next 24 hours"
 msgid "Night"
 msgstr "Night"
 
+#. js-lingui-id: uU_l5B
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "No melt-out could be confirmed in the past year. The season starts on {ifsStartDate} from the IFS snow depth, adjusted to this height: {ifsStartDepth}."
+msgstr "No melt-out could be confirmed in the past year. The season starts on {ifsStartDate} from the IFS snow depth, adjusted to this height: {ifsStartDepth}."
+
 #. js-lingui-id: vg7eXc
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "no snow"
 msgstr "no snow"
+
+#. js-lingui-id: 08Nk9q
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Not enough weather history to estimate fresh snow."
+msgstr "Not enough weather history to estimate fresh snow."
 
 #. js-lingui-id: V5eHC4
 #: src/presentation/weather/WeatherPanel.tsx
@@ -555,6 +610,11 @@ msgstr "Now · next 3 h"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Occasional snow"
 msgstr "Occasional snow"
+
+#. js-lingui-id: wDxejd
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Older snow may remain. Only fresh snow is shown."
+msgstr "Older snow may remain. Only fresh snow is shown."
 
 #. js-lingui-id: 27TKdk
 #: src/presentation/weather/WeatherPanel.tsx
@@ -696,16 +756,6 @@ msgstr "Temp (°C)"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Temperature, °C"
 msgstr "Temperature, °C"
-
-#. js-lingui-id: IXA31I
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
-msgstr "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
-
-#. js-lingui-id: jjotHJ
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "This point"
-msgstr "This point"
 
 #. js-lingui-id: OyW0XY
 #: src/presentation/weather/weatherConditionLabels.ts

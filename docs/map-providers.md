@@ -661,47 +661,65 @@ The point and route snow model uses hourly `temperature_2m` (°C), `precipitatio
 `relative_humidity_2m` (%) and the sum of horizontal `direct_radiation` and
 `diffuse_radiation` (W/m²) from
 `https://historical-forecast-api.open-meteo.com/v1/forecast`, which joins archived and
-current runs into one series, so a single request covers 1 September through the
-forecast's last date. Requests send `elevation=nan` and `cell_selection=nearest`, so
-each location returns its grid cell's own height and unadjusted values; the snow model
-applies the height difference itself. The temperature adjustment varies with global
-horizontal irradiance, without local terrain shadows. Precipitation increases by 5% per
-100 m above the cell and stays unchanged below it. The same request includes
-`snow_depth` (m), which is not an input to the calculation. The raw IFS depth appears as
-a dashed reference in centimetres; a missing value breaks only that line.
+current runs into one series. Requests send `elevation=nan` and
+`cell_selection=nearest`, so each location returns its grid cell's own height and
+unadjusted values; the snow model applies the height difference itself. The temperature
+adjustment varies with global horizontal irradiance, without local terrain shadows.
+Precipitation increases by 5% per 100 m above the cell and stays unchanged below it.
+Neither IFS nor ICON-EU history requests include `snow_depth`. Opening a seasonal report
+requests `snow_depth` (m) separately for its IFS cell. A missing value breaks only the
+dashed comparison line; an unavailable comparison never suppresses the local estimate. A
+cell without a confirmed melt-out in a full year also requests one day of IFS
+`snow_depth` nine months back to start its season, for ICON-EU cells too.
 
-Each location starts at the first hour with all five weather inputs and stops at the
-next missing input, even if later values are available. Zero sunlight is valid. No
-covered hours means no estimate. Precipitation belongs to the hour ending at the local
-timestamp. The report counts midnight toward the previous day's totals and shows the
-state after that hour, or after the last covered hour for a partial day. Fresh layers
-group snowfall by timestamp date; the September reset happens before processing
-midnight.
+Each location keeps its latest run of consecutive hours with all five weather inputs: a
+missing input restarts the run, so archived hours before a gap are dropped while the
+forecast after it is kept, and missing trailing hours end the run. Zero sunlight is
+valid. No covered hours means no estimate. Precipitation belongs to the hour ending at
+the local timestamp. The report counts midnight toward the previous day's totals and
+shows the state after that hour, or after the last covered hour for a partial day. Fresh
+layers group snowfall by timestamp date. Each deposition's share of layer thickness is
+diluted when mixed with other snow and follows that layer through settling and melt. The
+fresh snow figures are estimates, not a measurement of distinct recent strata.
 
-On held-out Swiss stations, the open-sky model driven by IFS had a mean absolute depth
-error of about 26 cm against [SLF measured snow depth](https://measurement-data.slf.ch/)
-across 40 stations. That average is not an uncertainty interval for an individual point
-and does not establish accuracy in Georgia or with ICON-EU.
+The initial history window depends on elevation, latitude and time since local summer
+solstice. A shorter window is a request optimization, not a claim that the ground was
+bare. At a local midnight before the forecast, both a bare start and a start with 1 m of
+old snow (350 kg/m³, −2 °C) must have melted out, with mean height-adjusted temperature
+over the preceding 720 hours at least +6 °C. Where necessary, requests add earlier
+weather only for unresolved cells, up to 365 days of history. This is a heuristic:
+deeper snow can persist. After a full year without confirmed melt-out, with weather
+reaching the first forecast date, a sample whose warmest 720-hour mean stays at or below
+0 °C counts as permanent snow and reports only recent snow. Any other sample starts 270
+days before the first forecast date from the IFS cell depth at that local midnight,
+changed by 50% per km of height difference to that IFS cell, whose elevation comes with
+the depth even when the weather comes from an ICON-EU cell, and never below zero, as one
+layer at 350 kg/m³ and −2 °C. Without a melt-out, missing history, a gap or an
+unavailable IFS depth leave only recent snow.
 
-The Weather panel requests one IFS coordinate alongside its forecast, from the 1
-September before the day preceding the clock's UTC date through eight days after the UTC
-date, because local forecast dates run from a day behind UTC to a day ahead; the model
-starts afresh at each local 1 September inside the series. Track cards and markers
-request no history of their own.
+Glacier detection reads the configured basemap's `landcover` polygons with `class=ice`
+at z14 for the actual sample points, even offscreen and with the layer hidden. Missing
+tiles leave the weather-based test in control. Glacier-only cells need just 30 days of
+history. The model does not estimate the thickness of glacier ice or firn.
 
-The track snow-depth chart sends one request per model (`ecmwf_ifs`, `icon_eu`) with up
-to six route coordinates about 5 km apart, through the day after the last forecast date;
-the track's forecast cards reuse its IFS series. ICON-EU values end with its five-day
-forecast.
+The Weather panel and map popup use the forecast's local dates and point elevation.
+Track cards share the route chart's IFS weather. The chart uses up to six coordinates
+about 5 km apart per model (`ecmwf_ifs`, `icon_eu`) through the day after the last
+forecast date. The highest non-glacier sample per cell guides history loading; each
+sample uses its own height and surface. ICON-EU values end with its five-day forecast.
+Markers request no snow history. Each optional weather history request makes one attempt
+with an 8 s timeout. Open-Meteo counts each coordinate and every two weeks as one call,
+so longer histories and additional models cost more even when batched.
 
-History requests are optional, so each makes a single attempt with an 8 s timeout
-instead of the forecast's retries: a rate limit or a stalled request delays the forecast
-it accompanies by that timeout at most, and leaves no snow depth until it is retried.
-
-Open-Meteo counts each coordinate and every two weeks as one call. A point costs about
-(weeks since 1 September ÷ 2) calls: about 8 in December and 17 in April. Opening a
-track's weather costs about 2 × 6 times as many for the chart: about 100 calls in
-December and 200 in April.
+Against [SLF measured snow depth](https://measurement-data.slf.ch/), mean absolute error
+was 25.96 cm over 14,480 daily comparisons at 40 held-out Swiss stations (November–April
+2024/25 and 2025/26), including 30.18 cm for 1,084 measured depths of 90–110 cm. At 13
+German stations (4–131 m) in the same winters, error against
+[DWD daily snow depth](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/)
+(`SHK_TAG`, 06 UTC) was 0.56 cm over 4,647 valid readings, but 3.97 cm on the 426 days
+with measured snow. The second German winter uses provisional data. These IFS averages
+are not uncertainty intervals and do not establish accuracy in Georgia, on glaciers, for
+retained fresh snow or with ICON-EU.
 
 Reanalysis was compared on one Borjomi hike and rejected: ERA5 arrives about six days
 late, after the snowfall that mattered, and moved depths by up to 17 cm without matching

@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
   HourlyWeatherForecast,
-  SnowForcingHour,
-  SnowForcingSeries,
   WeatherForecastData,
   WeatherForecastGateway,
 } from '@/application/ports/WeatherForecastGateway';
 import { GetPointWeatherForecast } from '@/application/weather/GetPointWeatherForecast';
+import type { SnowHistory } from '@/application/weather/snowHistory';
 import {
   adjustedTrackRouteTiming,
   createTrackTimingRoute,
+  deepestTrackSnowDepth,
   defaultTrackWeatherDate,
   defaultTrackWeatherTimelineSettings,
   defaultTrackRouteTiming,
@@ -26,6 +26,7 @@ import {
   trackLocationSnowpack,
   trackRouteLocationAt,
   trackSnowDepthAlongRoute,
+  trackSnowElevations,
   trackWeatherDates,
   trackWeatherLocalTime,
   trackWeatherTimeline,
@@ -48,6 +49,7 @@ import {
 } from '@/domain/tracks/hikingTime';
 import type { TrackMarker } from '@/domain/tracks/localTrack';
 import * as trackCalculations from '@/domain/tracks/trackCalculations';
+import type { PointSnowWeatherHour } from '@/domain/weather/pointSnowModel';
 
 const hour = 3_600;
 
@@ -1197,26 +1199,50 @@ describe('route snow depth', () => {
     expect(trackRouteLocationAt(route, 1_000).elevationMeters).toBeUndefined();
   });
 
-  /** Eight local days from 18 July; `hour` gives each hour's values. */
+  const firstDate = '2026-07-18';
+  const warmHours = 32 * 24;
+
+  /** A warm, dry month, then eight local days from 18 July. */
   function forcingSeries(
     cellElevationMeters: number,
     hour: (
       index: number,
-    ) => Pick<
-      SnowForcingHour,
-      'temperatureCelsius' | 'precipitationMm' | 'snowDepthCm'
-    >,
-  ): SnowForcingSeries {
+    ) => Pick<PointSnowWeatherHour, 'temperatureCelsius' | 'precipitationMm'>,
+  ): SnowHistory {
     return {
       cellElevationMeters,
-      hours: Array.from({ length: 8 * 24 }, (_, index) => ({
-        time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
-        relativeHumidityPercent: 90,
-        shortwaveRadiationWattsPerSquareMeter: 300,
-        ...hour(index),
-      })),
+      checkedElevation: cellElevationMeters,
+      cover: 'seasonal',
+      start: { index: 0, depthCm: 0, source: 'melt-out' },
+      ifsStart: null,
+      hours: Array.from({ length: warmHours + 8 * 24 }, (_, offset) => {
+        const index = offset - warmHours;
+        return {
+          time: new Date(Date.UTC(2026, 6, 18, index)).toISOString().slice(0, 16),
+          relativeHumidityPercent: 90,
+          shortwaveRadiationWattsPerSquareMeter: 300,
+          ...(index < 0 ? { temperatureCelsius: 20, precipitationMm: 0 } : hour(index)),
+        };
+      }),
     };
   }
+
+  it('sizes mixed cells by their highest non-glacier location and keeps ice-only cells short', () => {
+    const cells = selectTrackSnowForcingLocations(ridgeProfile());
+    const samples = selectTrackSnowDepthLocations(ridgeProfile());
+    // The glacier summit and the seasonal 4 km point share the second cell.
+    expect(
+      trackSnowElevations(samples, cells, [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+      ]),
+    ).toEqual([2_300, 2_600, samples[4]?.elevationMeters, null]);
+  });
 
   it('runs the snow model at each location on its nearest cell along the route', () => {
     const route = profile([
@@ -1229,12 +1255,10 @@ describe('route snow depth', () => {
     const wet = forcingSeries(1_000, (index) => ({
       temperatureCelsius: 4,
       precipitationMm: index === 0 ? 10 : 0,
-      snowDepthCm: 7,
     }));
     const dry = forcingSeries(1_000, () => ({
       temperatureCelsius: -10,
       precipitationMm: 0,
-      snowDepthCm: null,
     }));
     const histories = simulateTrackSnowDepth(
       locations,
@@ -1243,13 +1267,17 @@ describe('route snow depth', () => {
         { coordinate: [44.04, 42], elevationMeters: 2_000, distanceMeters: 4_000 },
       ],
       [wet, dry],
+      firstDate,
+      [],
     );
 
     // The 2 km tie uses the wet cell: +1.5 °C and RH 90% give 30% snow.
-    expect(histories[0]?.modelledCm[0]).toBe(0);
-    expect(histories[1]?.modelledCm[0]).toBeGreaterThan(0);
-    expect(histories[2]?.modelledCm[0]).toBe(0);
-    expect(histories.map((history) => history.gridCm[0])).toEqual([7, 7, null]);
+    const depths = locations.map(
+      (location) => histories.get(location)?.modelledCm[warmHours],
+    );
+    expect(depths[0]).toBe(0);
+    expect(depths[1]).toBeGreaterThan(0);
+    expect(depths[2]).toBe(0);
   });
 
   it('turns rain on a cell into snow at a location far above it', () => {
@@ -1267,26 +1295,112 @@ describe('route snow depth', () => {
       forcingSeries(1_000, (index) => ({
         temperatureCelsius: 4,
         precipitationMm: index === 0 ? 10 : 0,
-        snowDepthCm: 0,
       })),
     ];
-    const [history] = simulateTrackSnowDepth(locations, [summit], forcing);
-    const report = trackLocationSnowpack(
-      summit,
+    const histories = simulateTrackSnowDepth(
+      locations,
       [summit],
       forcing,
-      2_000,
-      '2026-07-18T00:00',
+      firstDate,
+      [],
     );
-    expect(report?.current).toMatchObject({
+    const history = Array.from(histories.values()).at(-1);
+    if (!history) throw new Error('Expected a model run at the finish.');
+    const report = trackLocationSnowpack(history, '2026-07-18T00:00');
+    expect(report.gridCoordinate).toEqual({ longitude: 44, latitude: 42 });
+    expect(report.current).toMatchObject({
       waterMm: 15,
-      depthCm: history?.modelledCm[0],
+      depthCm: history.modelledCm[warmHours],
     });
-    expect(report?.days[0]).toMatchObject({
+    expect(report.days.find((day) => day.date === firstDate)).toMatchObject({
       temperatureMinCelsius: -1,
-      layers: [{ thicknessCm: history?.modelledCm[24] }],
+      layers: [{ thicknessCm: history.modelledCm[warmHours + 24] }],
     });
-    expect(history?.gridCm[0]).toBe(0);
+  });
+
+  it('interrupts seasonal depth at a glacier in the same cell, even after fresh snow ages out', () => {
+    const route = profile([
+      { distanceMeters: 0, elevationMeters: 2_000 },
+      { distanceMeters: 4_000, elevationMeters: 2_000 },
+    ]);
+    const locations = selectTrackSnowDepthLocations(route);
+    const forcing = forcingSeries(2_000, (index) => ({
+      temperatureCelsius: -8,
+      precipitationMm: index === 0 ? 20 : 0,
+    }));
+    const histories = simulateTrackSnowDepth(
+      locations,
+      locations.slice(0, 1),
+      [forcing],
+      firstDate,
+      [false, true, false],
+    );
+    const read = (date: string) =>
+      trackSnowDepthAlongRoute(date, 9, route, [0, 2 * hour], locations, histories);
+    expect(read(firstDate)[1]?.freshWeekCm).toBeGreaterThan(0);
+    // The week window still holds that snow on 22 July and drops it on 25 July.
+    expect(read('2026-07-22')[1]?.freshWeekCm).toBeGreaterThan(0);
+    const after = read('2026-07-25');
+    expect(after[0]?.snowDepthCm).toBeGreaterThan(0);
+    expect(after[1]).toMatchObject({
+      cover: 'glacier',
+      snowDepthCm: null,
+      freshWeekCm: 0,
+    });
+    expect(after[2]?.snowDepthCm).toBeGreaterThan(0);
+    const readings = locations.map((location) => ({
+      history: histories.get(location),
+      time: '2026-07-25T10:00',
+    }));
+    expect(deepestTrackSnowDepth(readings)).toEqual({
+      snowDepthMaxCm: null,
+      freshSnowMaxCm: 0,
+    });
+  });
+
+  it('omits uncovered fresh hours instead of treating them as zero or total depth', () => {
+    const route = ridgeProfile();
+    const locations = selectTrackSnowDepthLocations(route);
+    const cold = forcingSeries(2_000, () => ({
+      temperatureCelsius: -10,
+      precipitationMm: 1,
+    }));
+    const short = {
+      ...cold,
+      hours: cold.hours.slice(warmHours),
+      cover: 'unknown' as const,
+      start: null,
+    };
+    const histories = simulateTrackSnowDepth(
+      locations,
+      locations.slice(0, 1),
+      [short],
+      firstDate,
+      [],
+    );
+    const samples = trackSnowDepthAlongRoute(
+      firstDate,
+      9,
+      route,
+      [],
+      locations,
+      histories,
+    );
+    expect(samples[0]).toMatchObject({
+      cover: 'unknown',
+      snowDepthCm: null,
+      freshWeekCm: null,
+    });
+    const late = trackSnowDepthAlongRoute(
+      '2026-07-25',
+      9,
+      route,
+      [],
+      locations,
+      histories,
+    );
+    expect(late[0]?.snowDepthCm).toBeNull();
+    expect(late[0]?.freshWeekCm).toBeGreaterThan(0);
   });
 
   it('reads each location in the hour the hiker passes it, across midnight', () => {
@@ -1295,34 +1409,31 @@ describe('route snow depth', () => {
       { distanceMeters: 4_000, elevationMeters: 1_000 },
     ]);
     const locations = selectTrackSnowDepthLocations(route);
-    // The grid's own depth counts hours from the first date's midnight; the model
-    // omits it at 10:00.
-    const histories = simulateTrackSnowDepth(
-      locations,
-      [{ coordinate: [44, 42], elevationMeters: 1_000, distanceMeters: 0 }],
-      [
-        forcingSeries(1_000, (index) => ({
-          temperatureCelsius: 10,
-          precipitationMm: 0,
-          snowDepthCm: index === 10 ? null : index,
-        })),
-      ],
-    );
+    // A synthetic seasonal depth in cm counts hours since midnight, except at 10:00.
+    const series = forcingSeries(1_000, () => ({
+      temperatureCelsius: 10,
+      precipitationMm: 0,
+    }));
+    const hours = series.hours.slice(warmHours);
+    const hourIndex = new Map(hours.map(({ time }, index) => [time, index]));
+    hourIndex.delete('2026-07-18T10:00');
+    const history = {
+      series,
+      forcingCoordinate: [44, 42] as const,
+      elevationMeters: 1_000,
+      cover: 'seasonal' as const,
+      start: null,
+      hourIndex,
+      modelledCm: Float64Array.from(hours, (_, index) => index),
+    };
+    const histories = new Map(locations.map((location) => [location, history]));
     // Two hours from the start to the finish.
     const elapsed = [0, 2 * hour];
     const read = (date: string, startHour: number) =>
-      trackSnowDepthAlongRoute(
-        date,
-        startHour,
-        route,
-        elapsed,
-        locations,
-        histories,
-        'gridCm',
-      );
+      trackSnowDepthAlongRoute(date, startHour, route, elapsed, locations, histories);
 
-    // The location passed at 10:00 has no grid depth: a gap, and the later one shows.
-    expect(read('2026-07-18', 9.5)).toEqual([
+    // The location passed at 10:00 has a gap; the later one still shows.
+    expect(read('2026-07-18', 9.5)).toMatchObject([
       { distanceMeters: 0, snowDepthCm: 9 },
       { distanceMeters: 2_000, snowDepthCm: null },
       { distanceMeters: 4_000, snowDepthCm: 11 },
@@ -1337,16 +1448,5 @@ describe('route snow depth', () => {
       null,
       null,
     ]);
-    expect(
-      trackSnowDepthAlongRoute(
-        '2026-07-18',
-        9.5,
-        route,
-        elapsed,
-        locations,
-        histories,
-        'modelledCm',
-      ).map((sample) => sample.snowDepthCm),
-    ).toEqual([0, 0, 0]);
   });
 });

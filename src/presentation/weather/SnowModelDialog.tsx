@@ -1,10 +1,9 @@
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import CompressOutlinedIcon from '@mui/icons-material/CompressOutlined';
-import EastIcon from '@mui/icons-material/East';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ThermostatOutlinedIcon from '@mui/icons-material/ThermostatOutlined';
 import WaterDropOutlinedIcon from '@mui/icons-material/WaterDropOutlined';
@@ -19,8 +18,11 @@ import {
 } from '@mui/material';
 import {
   useCallback,
+  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
@@ -32,6 +34,7 @@ import type {
   PointSnowpack,
   PointSnowpackDay,
 } from '@/application/weather/GetPointWeatherForecast';
+import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import type { MapCoordinate } from '@/presentation/map/mapTypes';
 import { appColors } from '@/presentation/theme/appColors';
 import {
@@ -40,15 +43,44 @@ import {
   formatWeatherTemperatureRange,
 } from '@/presentation/weather/weatherFormatters';
 
-/** Room at the top of each chart panel for its caption. */
-const captionHeight = 14;
-const monthAxisHeight = 16;
-const depthHeight = 136;
+/** Room at the top of each chart panel for its caption, in the theme's caption size. */
+const captionHeight = 18;
+const monthAxisHeight = 20;
+const depthHeight = 160;
 // Keep a valid 0 cm IFS dash clear of the panel divider.
 const depthBaseline = depthHeight - 2;
-const waterHeight = 56;
-const temperatureHeight = 56;
+const waterHeight = 68;
+const temperatureHeight = 68;
 const chartHeight = depthHeight + waterHeight + temperatureHeight;
+/** The season chart's units from its top through the month axis. */
+const chartUnits = chartHeight + monthAxisHeight;
+
+/* eslint-disable lingui/no-unlocalized-strings -- CSS tokens. */
+/**
+ * Screens with room for a 1200 px report. Its charts draw each unit 1.5 px tall and
+ * label them in body text, so overlays position in percent of the chart, never in units.
+ */
+const largeDialog = '@media (min-width: 1400px) and (min-height: 900px)';
+const largeChartScale = 1.5;
+
+function chartRowSx(units: number) {
+  return { height: units, [largeDialog]: { height: units * largeChartScale } } as const;
+}
+
+/** Captions and legends read as body text in the large report. */
+const largeCaptionSx = { [largeDialog]: { fontSize: '0.875rem' } } as const;
+
+/** Chart text centred in a row `units` tall. */
+function chartTextSx(units: number) {
+  return {
+    lineHeight: `${String(units)}px`,
+    [largeDialog]: {
+      lineHeight: `${String(units * largeChartScale)}px`,
+      fontSize: '0.875rem',
+    },
+  } as const;
+}
+/* eslint-enable lingui/no-unlocalized-strings */
 const gridColor = appColors.text.primary;
 const forecastShade = appColors.surface.selected;
 const snowfallColor = appColors.brand.blueGreen;
@@ -180,7 +212,7 @@ function ChartPanel({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Box sx={{ position: 'relative', height }}>
+    <Box sx={{ position: 'relative', ...chartRowSx(height) }}>
       <Box
         component="svg"
         aria-hidden="true"
@@ -215,8 +247,7 @@ function ChartPanel({
           position: 'absolute',
           top: 0,
           left: 4,
-          fontSize: 10,
-          lineHeight: `${String(captionHeight)}px`,
+          ...chartTextSx(captionHeight),
           pointerEvents: 'none',
         }}
       >
@@ -232,12 +263,11 @@ function ChartPanel({
             top:
               asideY === undefined
                 ? 0
-                : Math.min(height - captionHeight, asideY - captionHeight / 2),
+                : `${String((Math.min(height - captionHeight, asideY - captionHeight / 2) / height) * 100)}%`,
             right: 4,
             bgcolor: asideY === undefined ? undefined : 'background.paper',
             px: asideY === undefined ? 0 : 0.25,
-            fontSize: 10,
-            lineHeight: `${String(captionHeight)}px`,
+            ...chartTextSx(captionHeight),
             pointerEvents: 'none',
           }}
         >
@@ -287,40 +317,65 @@ function LegendItem({ children }: { readonly children: ReactNode }): ReactElemen
   );
 }
 
+/** Summary rows share one column rhythm, so state and fresh-snow tiles line up. */
+function tileRowSx(columns: number) {
+  return {
+    display: 'grid',
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS value.
+    gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
+    columnGap: 2,
+    alignItems: 'start',
+  } as const;
+}
+
 function StateTile({
   label,
   value,
+  note,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly value: string;
+  readonly note?: string | undefined;
 }): ReactElement {
   return (
-    <Box
-      sx={{
-        flex: 1,
-        minWidth: 0,
-        px: 1,
-        py: 0.75,
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1.25,
-      }}
-    >
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ display: 'block', ...largeCaptionSx }}
+      >
         {label}
       </Typography>
       <Typography
         variant="subtitle1"
-        sx={{ fontWeight: 700, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}
+        sx={{
+          fontWeight: 700,
+          lineHeight: 1.25,
+          fontVariantNumeric: 'tabular-nums',
+          [largeDialog]: { fontSize: '1.25rem' },
+        }}
       >
         {value}
       </Typography>
+      {note === undefined ? null : (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: 'block', ...largeCaptionSx }}
+        >
+          {note}
+        </Typography>
+      )}
     </Box>
   );
 }
 
+interface ChartDay extends PointSnowpackDay {
+  readonly gridDepthCm: number | null;
+}
+
 /** One season day's end-of-day snowpack and what changed it. */
-function describeDay(day: PointSnowpackDay, i18n: I18n): string {
+function describeDay(day: ChartDay, i18n: I18n): string {
   const depth = formatWeatherSnowDepthCentimetres(day.depthCm, i18n);
   const water = formatMillimetres(day.waterMm, i18n);
   const snowfall = formatMillimetres(day.snowfallMm, i18n);
@@ -389,9 +444,12 @@ function ReadoutValue({
 function DayReadout({
   day,
   date,
+  maxWidth,
 }: {
-  readonly day: PointSnowpackDay;
+  readonly day: ChartDay;
   readonly date: string;
+  /** A definite CSS length, so the value grid can count how many columns fit. */
+  readonly maxWidth: string;
 }): ReactElement {
   const { i18n } = useLingui();
   const iconSx = { fontSize: 14, color: 'text.secondary' } as const;
@@ -407,7 +465,9 @@ function DayReadout({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(2, max-content)',
+          // Two columns where they fit beside the cursor, one on a narrow side.
+          gridTemplateColumns: 'repeat(auto-fit, minmax(7.5rem, max-content))',
+          maxWidth,
           columnGap: 1.5,
           rowGap: 0.25,
         }}
@@ -469,13 +529,82 @@ interface SnowModelDialogProps {
   readonly currentTime: string;
 }
 
-/**
- * What the point snow model computed: the current snowpack, how the grid cell's weather
- * was moved to the point, and the season day by day. Pointing at or arrowing through
- * the chart reads out one day.
- */
-export function SnowModelDialog({
-  open,
+/** One tile per window: how much snow fell, and how much of it still lies. */
+function FreshSnowTiles({ snowpack }: { readonly snowpack: PointSnowpack }) {
+  const { t, i18n } = useLingui();
+  if (snowpack.fresh.length === 0) {
+    return snowpack.cover === 'seasonal' ? null : (
+      <Typography variant="body2">
+        <Trans>Not enough weather history to estimate fresh snow.</Trans>
+      </Typography>
+    );
+  }
+  return (
+    <Box role="group" aria-label={t`Fresh snow`} sx={tileRowSx(snowpack.fresh.length)}>
+      {snowpack.fresh.map(({ hours, fallenCm, retainedCm }) => {
+        const retained = formatWeatherSnowDepthCentimetres(retainedCm, i18n);
+        const windowDays = hours / 24;
+        return (
+          <StateTile
+            key={hours}
+            label={
+              <Plural
+                value={windowDays}
+                _1="Fresh snow, last day"
+                other="Fresh snow, last # days"
+              />
+            }
+            value={formatWeatherSnowDepthCentimetres(fallenCm, i18n)}
+            // Depths show whole centimetres; nothing that rounds to 0 cm can remain.
+            note={Math.round(fallenCm) > 0 ? t`${retained} left` : undefined}
+          />
+        );
+      })}
+    </Box>
+  );
+}
+
+const noDays: readonly PointSnowpackDay[] = [];
+
+/** The optional IFS comparison is independent of the point estimate. */
+function useSnowGrid(snowpack: PointSnowpack) {
+  const { snowGrid } = useRuntimeServices();
+  const [result, setResult] = useState<{
+    readonly source: PointSnowpack;
+    readonly depths: ReadonlyMap<string, number> | null;
+  }>();
+  useEffect(() => {
+    if (snowpack.cover !== 'seasonal') return;
+    const startDate = snowpack.days[0]?.endTime.slice(0, 10);
+    const endDate = snowpack.days.at(-1)?.endTime.slice(0, 10);
+    if (!startDate || !endDate) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = async () => {
+      let depths: ReadonlyMap<string, number> | null;
+      try {
+        ({ depthsCm: depths } = await snowGrid.fetchSnowGrid(
+          { coordinate: snowpack.gridCoordinate, startDate, endDate },
+          signal,
+        ));
+      } catch {
+        depths = null;
+      }
+      if (!signal.aborted) setResult({ source: snowpack, depths });
+    };
+    void load();
+    return () => {
+      controller.abort();
+    };
+  }, [snowGrid, snowpack]);
+  return result?.source === snowpack ? result.depths : undefined;
+}
+
+export function SnowModelDialog(props: SnowModelDialogProps): ReactElement | null {
+  return props.open ? <OpenSnowModelDialog {...props} /> : null;
+}
+
+function OpenSnowModelDialog({
   onClose,
   snowpack,
   elevationMeters,
@@ -488,7 +617,15 @@ export function SnowModelDialog({
     index: number;
     y: number | null;
   } | null>(null);
-  const { days, current } = snowpack;
+  const seasonal = snowpack.cover === 'seasonal';
+  const days = seasonal ? snowpack.days : noDays;
+  const current = seasonal ? snowpack.current : null;
+  const grid = useSnowGrid(snowpack);
+  const gridDepths = useMemo(
+    () => (grid ? days.map((day) => grid.get(day.endTime) ?? null) : []),
+    [days, grid],
+  );
+  const hasGrid = gridDepths.some((value) => value !== null);
   // A fragment reference; React's IDs carry characters `url(#…)` would need escaped.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG element ID.
   const temperatureGradientId = `snow-temperature-${useId().replace(/[^\w-]/gu, '')}`;
@@ -497,7 +634,11 @@ export function SnowModelDialog({
   const nowX =
     todayIndex < 0 ? dayCount : todayIndex + Number(currentTime.slice(11, 13)) / 24;
   const shownIndex = selection?.index ?? (todayIndex < 0 ? dayCount - 1 : todayIndex);
-  const shownDay = days[shownIndex];
+  const dayAtCursor = days[shownIndex];
+  const shownDay = dayAtCursor && {
+    ...dayAtCursor,
+    gridDepthCm: gridDepths[shownIndex] ?? null,
+  };
   const dayFormat = new Intl.DateTimeFormat(i18n.locale, {
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Intl option tokens.
     weekday: 'short',
@@ -519,6 +660,12 @@ export function SnowModelDialog({
   const shownDate =
     shownDay === undefined ? '' : dayFormat.format(utcDate(shownDay.date));
   const shownDetails = shownDay === undefined ? '' : describeDay(shownDay, i18n);
+  const ifsStartDate =
+    snowpack.ifsStart === null ? '' : dayFormat.format(utcDate(snowpack.ifsStart.date));
+  const ifsStartDepth =
+    snowpack.ifsStart === null
+      ? ''
+      : formatWeatherSnowDepthCentimetres(snowpack.ifsStart.depthCm, i18n);
   const cursorFraction = (shownIndex + 0.5) / dayCount;
   const timeGrid = useMemo(
     () =>
@@ -548,13 +695,19 @@ export function SnowModelDialog({
       : [],
   );
 
-  const depthMaximumCm = useMemo(
+  /** The scale's top and the first day reaching it, where its guide line starts. */
+  const { depthMaximumCm, deepestIndex } = useMemo(
     () =>
       days.reduce(
-        (maximum, day) => Math.max(maximum, day.depthCm, day.gridDepthCm ?? 0),
-        1,
+        (deepest, day, index) => {
+          const depthCm = Math.max(day.depthCm, gridDepths[index] ?? 0);
+          return depthCm > deepest.depthMaximumCm
+            ? { depthMaximumCm: depthCm, deepestIndex: index }
+            : deepest;
+        },
+        { depthMaximumCm: 1, deepestIndex: 0 },
       ),
-    [days],
+    [days, gridDepths],
   );
   const depthY = useCallback(
     (centimetres: number) =>
@@ -562,7 +715,7 @@ export function SnowModelDialog({
     [depthMaximumCm],
   );
   const depthChart = useMemo(() => {
-    if (!open || days.length === 0) return null;
+    if (days.length === 0) return null;
     // Each shade is one compound path; retain actual thickness even for thin layers.
     const stacks = new Map<number, string>();
     for (const [index, day] of days.entries()) {
@@ -579,18 +732,24 @@ export function SnowModelDialog({
         bottom = top;
       }
     }
-    const grid = linePaths(
-      days.map((day) => day.gridDepthCm),
-      depthY,
-    );
+    const gridPaths = linePaths(gridDepths, depthY);
     return (
       <>
+        {/* Each shade rasterizes on its own; under the dialog's zoom, shared edges
+            round apart. A 1 px outline in the fill colour closes those seams. */}
         <g shapeRendering="crispEdges">
           {Array.from(stacks, ([shade, path]) => (
-            <path key={shade} d={path} fill={layerColor(shade)} />
+            <path
+              key={shade}
+              d={path}
+              fill={layerColor(shade)}
+              stroke={layerColor(shade)}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
           ))}
         </g>
-        {grid.map((path) => (
+        {gridPaths.map((path) => (
           <g key={path} fill="none" strokeDasharray={dash}>
             <path
               d={path}
@@ -608,7 +767,7 @@ export function SnowModelDialog({
         ))}
       </>
     );
-  }, [open, days, depthY]);
+  }, [days, depthY, gridDepths]);
 
   const snowfallMaximum = Math.max(0, ...days.map((day) => day.snowfallMm));
   const meltMaximum = Math.max(0, ...days.map((day) => day.meltMm));
@@ -647,11 +806,10 @@ export function SnowModelDialog({
     if (bounds.width <= 0 || bounds.height <= 0) return;
     const fraction = (event.clientX - bounds.left) / bounds.width;
     const index = Math.min(dayCount - 1, Math.max(0, Math.floor(fraction * dayCount)));
-    const y =
-      ((event.clientY - bounds.top) / bounds.height) * (chartHeight + monthAxisHeight);
+    const y = ((event.clientY - bounds.top) / bounds.height) * chartUnits;
     setSelection({ index, y });
   };
-  function nearestValue(day: PointSnowpackDay, y: number) {
+  function nearestValue(day: ChartDay, y: number) {
     if (y < depthHeight) {
       // A reference line crossing the pack must not hide a thin layer's density.
       let thickness = 0;
@@ -702,7 +860,33 @@ export function SnowModelDialog({
   const pointerY = selection?.y ?? null;
   const marker =
     shownDay && pointerY !== null ? nearestValue(shownDay, pointerY) : null;
-  const readoutAbove = pointerY === null || pointerY > chartHeight / 2;
+  // The day readout hangs off the labelled marker, beside the cursor on its roomier
+  // side: below an upper-half marker and above a lower-half one, so it never covers it.
+  const readoutAnchorY = marker?.y ?? pointerY;
+  const cursorLeft = cursorFraction < 0.5;
+  const chartRef = useRef<HTMLDivElement>(null);
+  const readoutRef = useRef<HTMLDivElement>(null);
+  // Its height depends on the day and on how many columns fit, so the vertical place
+  // is measured after layout and clamped to the chart, which clips overflow. Runs
+  // before paint on every render; React never sets `top` itself.
+  useLayoutEffect(() => {
+    const readout = readoutRef.current;
+    const chart = chartRef.current;
+    if (!readout || !chart) return;
+    const chartPx = chart.getBoundingClientRect().height;
+    const readoutPx = readout.getBoundingClientRect().height;
+    let wantedPx = 4;
+    if (readoutAnchorY !== null) {
+      const anchorPx = (readoutAnchorY / chartUnits) * chartPx;
+      wantedPx =
+        readoutAnchorY < chartHeight / 2 ? anchorPx + 14 : anchorPx - 14 - readoutPx;
+    }
+    const topPx = Math.min(Math.max(0, wantedPx), Math.max(0, chartPx - readoutPx));
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS length.
+    readout.style.top = `${String(topPx)}px`;
+  });
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS length.
+  const readoutRoom = `${String(Math.max(cursorFraction, 1 - cursorFraction) * 100)}cqw`;
   const stepWithKeys = (event: KeyboardEvent<HTMLElement>) => {
     const next =
       event.key === 'ArrowLeft'
@@ -730,13 +914,29 @@ export function SnowModelDialog({
   const minimum = shiftFormat.format(snowpack.temperatureShiftMinCelsius);
   const maximum = shiftFormat.format(snowpack.temperatureShiftMaxCelsius);
   const temperatureShift = minimum === maximum ? minimum : `${minimum}…${maximum}`;
-  const visibleShift = temperatureShift.replace('…', '…\u200b');
   const precipitationFactor = formatNumber(snowpack.precipitationFactor, i18n, 2);
+  // Model provenance, not a reading: a footnote that sits beside the chart legend.
+  const ifsNote = (
+    <Typography
+      variant="caption"
+      color="text.secondary"
+      sx={{ mr: 'auto', fontVariantNumeric: 'tabular-nums', ...largeCaptionSx }}
+    >
+      {/* The range and its unit never wrap apart. */}
+      <Trans>
+        IFS grid cell at {cellElevation}, adjusted to this point:{' '}
+        <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+          {temperatureShift} °C
+        </Box>
+        , precipitation ×{precipitationFactor}
+      </Trans>
+    </Typography>
+  );
   const depthMaximum = formatWeatherSnowDepthCentimetres(depthMaximumCm, i18n);
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       fullWidth
       maxWidth="sm"
@@ -744,8 +944,10 @@ export function SnowModelDialog({
       slotProps={{
         paper: {
           sx: {
-            // Keep the compact layout through 800 × 680, then scale text and charts together.
-            zoom: 'clamp(1, min(100vw / 800px, 100dvh / 680px), 1.25)',
+            // Larger screens give the season charts width; text and controls keep
+            // the app's size.
+            '@media (min-width: 1000px)': { maxWidth: 800 },
+            [largeDialog]: { maxWidth: 1200 },
             '@media (max-width: 599.95px)': {
               m: 1,
               width: 'calc(100% - 16px)',
@@ -796,7 +998,7 @@ export function SnowModelDialog({
       <DialogContent>
         <Stack spacing={2}>
           {current === null ? null : (
-            <Stack direction="row" spacing={1}>
+            <Box sx={tileRowSx(3)}>
               <StateTile
                 label={t`Snow depth`}
                 value={formatWeatherSnowDepthCentimetres(current.depthCm, i18n)}
@@ -813,58 +1015,31 @@ export function SnowModelDialog({
                     : formatDensity(current.densityKgPerM3, i18n)
                 }
               />
-            </Stack>
+            </Box>
           )}
-          <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: 'flex-end' }}
-            aria-label={t`The IFS cell at ${cellElevation} moved to this point at ${pointElevation}: ${temperatureShift} °C, precipitation ×${precipitationFactor}`}
-            role="group"
-          >
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block' }}
-              >
-                <Trans>IFS grid cell</Trans>
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {cellElevation}
-              </Typography>
-            </Box>
-            <Stack sx={{ alignItems: 'center', minWidth: 0 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
-              >
-                <Trans>
-                  {visibleShift} °C · precipitation ×{precipitationFactor}
-                </Trans>
-              </Typography>
-              <EastIcon
-                aria-hidden="true"
-                sx={{ color: 'text.secondary', fontSize: 20 }}
-              />
-            </Stack>
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block' }}
-              >
-                <Trans>This point</Trans>
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {pointElevation}
-              </Typography>
-            </Box>
-          </Stack>
+          {!seasonal && (
+            <Typography variant="body2">
+              {snowpack.cover === 'glacier' ? (
+                <Trans>Glacier: only fresh snow is shown.</Trans>
+              ) : (
+                <Trans>Older snow may remain. Only fresh snow is shown.</Trans>
+              )}
+            </Typography>
+          )}
+          {seasonal && snowpack.ifsStart !== null && (
+            <Typography variant="body2" color="text.secondary">
+              <Trans>
+                No melt-out could be confirmed in the past year. The season starts on{' '}
+                {ifsStartDate} from the IFS snow depth, adjusted to this height:{' '}
+                {ifsStartDepth}.
+              </Trans>
+            </Typography>
+          )}
+          <FreshSnowTiles snowpack={snowpack} />
           {days.length === 0 ? null : (
             <Box>
               <Box
+                ref={chartRef}
                 role="slider"
                 tabIndex={0}
                 aria-label={t`Day of the snow season`}
@@ -885,6 +1060,8 @@ export function SnowModelDialog({
                   position: 'relative',
                   cursor: 'crosshair',
                   touchAction: 'pan-y',
+                  // Lets the day readout size itself in cqw against the chart's width.
+                  containerType: 'inline-size',
                   outline: (theme) => `1px solid ${theme.palette.divider}`,
                   borderRadius: 1.25,
                   overflow: 'hidden',
@@ -897,11 +1074,23 @@ export function SnowModelDialog({
                 <ChartPanel
                   caption={t`Snow depth`}
                   aside={depthMaximum}
+                  asideY={depthY(depthMaximumCm)}
                   height={depthHeight}
                   dayCount={dayCount}
                   nowX={nowX}
                   timeGrid={timeGrid}
                 >
+                  {/* Leads from the deepest snow to its label at the right edge. */}
+                  <line
+                    x1={deepestIndex + 0.5}
+                    x2={dayCount}
+                    y1={depthY(depthMaximumCm)}
+                    y2={depthY(depthMaximumCm)}
+                    stroke={appColors.border.strong}
+                    strokeWidth={1}
+                    strokeDasharray={dash}
+                    vectorEffect="non-scaling-stroke"
+                  />
                   {depthChart}
                 </ChartPanel>
                 <ChartPanel
@@ -1004,7 +1193,7 @@ export function SnowModelDialog({
                     vectorEffect="non-scaling-stroke"
                   />
                 </ChartPanel>
-                <Box sx={{ position: 'relative', height: monthAxisHeight }}>
+                <Box sx={{ position: 'relative', ...chartRowSx(monthAxisHeight) }}>
                   {monthLabels.map(({ index, label }) => (
                     <Typography
                       key={index}
@@ -1016,8 +1205,7 @@ export function SnowModelDialog({
                         top: 0,
                         left: `${String((index / dayCount) * 100)}%`,
                         px: 0.5,
-                        fontSize: 10,
-                        lineHeight: `${String(monthAxisHeight)}px`,
+                        ...chartTextSx(monthAxisHeight),
                         whiteSpace: 'nowrap',
                         pointerEvents: 'none',
                       }}
@@ -1033,7 +1221,7 @@ export function SnowModelDialog({
                       sx={{
                         position: 'absolute',
                         top: 0,
-                        bottom: monthAxisHeight,
+                        bottom: `${String((monthAxisHeight / chartUnits) * 100)}%`,
                         left: `${String(cursorFraction * 100)}%`,
                         borderLeft: 1,
                         borderColor: 'text.secondary',
@@ -1043,7 +1231,7 @@ export function SnowModelDialog({
                     {marker === null ? null : (
                       <Box
                         aria-hidden="true"
-                        style={{ top: marker.y }}
+                        style={{ top: `${String((marker.y / chartUnits) * 100)}%` }}
                         sx={{
                           position: 'absolute',
                           left: `${String(cursorFraction * 100)}%`,
@@ -1066,8 +1254,8 @@ export function SnowModelDialog({
                           variant="caption"
                           sx={{
                             position: 'absolute',
-                            left: cursorFraction < 0.5 ? 8 : undefined,
-                            right: cursorFraction < 0.5 ? undefined : 8,
+                            left: cursorLeft ? 8 : undefined,
+                            right: cursorLeft ? undefined : 8,
                             transform: 'translateY(-50%)',
                             whiteSpace: 'nowrap',
                             bgcolor: gridColor,
@@ -1075,6 +1263,7 @@ export function SnowModelDialog({
                             px: 0.5,
                             fontWeight: 600,
                             borderRadius: 0.75,
+                            ...largeCaptionSx,
                           }}
                         >
                           {marker.label}
@@ -1083,17 +1272,18 @@ export function SnowModelDialog({
                     )}
                     {/* Floats over the chart, so pointing never moves the layout. */}
                     <Box
+                      ref={readoutRef}
                       aria-hidden="true"
                       sx={{
                         position: 'absolute',
-                        top: readoutAbove ? 4 : undefined,
-                        bottom: readoutAbove ? undefined : 4,
-                        left: `${String(cursorFraction * 100)}%`,
-                        transform: `translateX(${String(-cursorFraction * 100)}%)`,
-                        // Its own width, not the room left of the cursor, which
-                        // squeezes it near the right edge.
+                        left: cursorLeft
+                          ? `calc(${String(cursorFraction * 100)}% + 8px)`
+                          : undefined,
+                        right: cursorLeft
+                          ? undefined
+                          : `calc(${String((1 - cursorFraction) * 100)}% + 8px)`,
                         width: 'max-content',
-                        maxWidth: 'min(280px, 100%)',
+                        '& .MuiTypography-caption': largeCaptionSx,
                         px: 0.75,
                         py: 0.25,
                         borderRadius: 1,
@@ -1102,51 +1292,90 @@ export function SnowModelDialog({
                         pointerEvents: 'none',
                       }}
                     >
-                      <DayReadout day={shownDay} date={shownDate} />
+                      <DayReadout
+                        day={shownDay}
+                        date={shownDate}
+                        // The room beside the cursor, less its 8 px gap and 12 px padding.
+                        maxWidth={`min(268px, calc(${readoutRoom} - 24px))`}
+                      />
                     </Box>
                   </>
                 )}
               </Box>
+              {/* From 600 px the note and the legend share a line when both fit;
+                  otherwise the legend moves below as one group. A phone shows the
+                  legend first, the density scale on its own line, then the note. */}
               <Stack
-                direction="row"
                 sx={{
-                  flexWrap: 'wrap',
-                  justifyContent: 'flex-end',
+                  flexDirection: { xs: 'column-reverse', sm: 'row' },
+                  flexWrap: { sm: 'wrap' },
+                  alignItems: { xs: 'flex-start', sm: 'baseline' },
                   columnGap: 1.5,
-                  rowGap: 0.25,
+                  rowGap: { xs: 0.5, sm: 0.25 },
                   mt: 0.75,
+                  '& .MuiTypography-caption': largeCaptionSx,
                 }}
               >
-                <LegendItem>
-                  <Typography variant="caption">
-                    <Trans>Layer density, kg/m³</Trans>
-                  </Typography>
-                  <Typography variant="caption">{formatNumber(50, i18n)}</Typography>
-                  <Box
-                    aria-hidden="true"
-                    sx={{
-                      width: 48,
-                      height: 8,
-                      background: `linear-gradient(to right, ${powderColor}, ${settledColor} ${String((powderLimit / 63) * 100)}%, ${appColors.brand.deepSpace})`,
-                    }}
-                  />
-                  <Typography variant="caption">{formatNumber(550, i18n)}+</Typography>
-                </LegendItem>
-                <LegendItem>
-                  <LegendSwatch kind="dashed" color={gridColor} />
-                  <Typography variant="caption">
-                    <Trans>IFS grid</Trans>
-                  </Typography>
-                </LegendItem>
-                <LegendItem>
-                  <LegendSwatch kind="area" color={forecastShade} />
-                  <Typography variant="caption">
-                    <Trans>Forecast</Trans>
-                  </Typography>
-                </LegendItem>
+                {ifsNote}
+                <Stack
+                  direction="row"
+                  sx={{
+                    flexWrap: 'wrap',
+                    justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+                    columnGap: 1.5,
+                    rowGap: 0.25,
+                    ml: { sm: 'auto' },
+                    '@media (max-width: 599.95px)': {
+                      '& > :first-of-type': { flexBasis: '100%' },
+                    },
+                  }}
+                >
+                  <LegendItem>
+                    <Typography variant="caption" color="text.secondary">
+                      <Trans>Layer density, kg/m³</Trans>
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {formatNumber(50, i18n)}
+                    </Typography>
+                    <Box
+                      aria-hidden="true"
+                      sx={{
+                        width: 48,
+                        height: 8,
+                        background: `linear-gradient(to right, ${powderColor}, ${settledColor} ${String((powderLimit / 63) * 100)}%, ${appColors.brand.deepSpace})`,
+                      }}
+                    />
+                    <Typography variant="caption" color="text.secondary">
+                      {formatNumber(550, i18n)}+
+                    </Typography>
+                  </LegendItem>
+                  {hasGrid ? (
+                    <LegendItem>
+                      <LegendSwatch kind="dashed" color={gridColor} />
+                      <Typography variant="caption" color="text.secondary">
+                        <Trans>IFS grid</Trans>
+                      </Typography>
+                    </LegendItem>
+                  ) : (
+                    <Typography variant="caption" role="status" color="text.secondary">
+                      {grid === undefined ? (
+                        <Trans>Loading IFS snow depth…</Trans>
+                      ) : (
+                        <Trans>IFS snow depth unavailable.</Trans>
+                      )}
+                    </Typography>
+                  )}
+                  <LegendItem>
+                    <LegendSwatch kind="area" color={forecastShade} />
+                    <Typography variant="caption" color="text.secondary">
+                      <Trans>Forecast</Trans>
+                    </Typography>
+                  </LegendItem>
+                </Stack>
               </Stack>
             </Box>
           )}
+          {days.length === 0 ? ifsNote : null}
         </Stack>
       </DialogContent>
     </Dialog>

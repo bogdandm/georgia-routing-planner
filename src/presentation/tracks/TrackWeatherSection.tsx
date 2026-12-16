@@ -45,7 +45,6 @@ import {
   planTrackWeatherTimeline,
   routeElapsedSeconds,
   selectTrackElevationLocations,
-  simulateTrackSnowDepth,
   summarizeTrackWeatherCheckpoint,
   trackCheckpointTimes,
   deepestTrackSnowDepth,
@@ -54,7 +53,7 @@ import {
   trackWeatherLocalTime,
   trackWeatherWeekday,
   type TrackElevationLocations,
-  type TrackSnowDepthHistory,
+  type TrackPeriodSnow,
   type TrackTimingRoute,
   type TrackWeatherCheckpoint,
   type TrackWeatherLocation,
@@ -118,6 +117,14 @@ function locationKey(location: TrackWeatherLocation): string {
   const [longitude, latitude] = location.coordinate;
   const elevation = location.elevationMeters;
   return `${longitude.toFixed(5)},${latitude.toFixed(5)},${elevation === undefined ? '' : Math.round(elevation).toString()}`;
+}
+
+/** A zero matters on ice: it means no fresh snow, not bare ground. */
+function showsSnow(period: TrackPeriodSnow): boolean {
+  return (
+    typeof period.freshSnowMaxCm === 'number' ||
+    hasVisibleWeatherSnowDepth(period.snowDepthMaxCm)
+  );
 }
 
 function utcDate(date: string): Date {
@@ -300,26 +307,11 @@ export function TrackWeatherSection({
     }
     return all;
   }, [elevationLocations, timeline]);
-  // The cards read their snow depth from the chart's IFS season weather instead of a
-  // request each, so cards and chart agree and a track costs two history requests.
-  const snowForcing = useTrackSnowForcing(timingRoute, dates, expanded);
-  const ifsForcing = snowForcing.models.ecmwf_ifs;
-  // Cards wait for it, so their snow depth arrives with them rather than after.
-  const snowSettled = ifsForcing !== undefined || snowForcing.locations.length === 0;
-  const cardSnowHistories = useMemo(() => {
-    const histories = new Map<string, TrackSnowDepthHistory>();
-    if (ifsForcing?.status !== 'ready') return histories;
-    const simulated = simulateTrackSnowDepth(
-      locations,
-      snowForcing.locations,
-      ifsForcing.series,
-    );
-    for (const [index, location] of locations.entries()) {
-      const history = simulated[index];
-      if (history !== undefined) histories.set(locationKey(location), history);
-    }
-    return histories;
-  }, [ifsForcing, locations, snowForcing.locations]);
+  // Cards and chart share the IFS runs. The underlying weekly forecasts stay intact.
+  const snowForcing = useTrackSnowForcing(timingRoute, locations, dates, expanded);
+  const cardSnowHistories = snowForcing.models.ecmwf_ifs;
+  const snowSettled =
+    cardSnowHistories !== undefined || snowForcing.chartLocations.length === 0;
   const [forecasts, setForecasts] = useState<ReadonlyMap<string, ForecastState>>(
     () => new Map(),
   );
@@ -407,7 +399,7 @@ export function TrackWeatherSection({
     location: TrackWeatherLocation,
     forecast: PointWeatherForecast,
   ) => {
-    const history = cardSnowHistories.get(locationKey(location));
+    const history = cardSnowHistories?.get(location);
     return deepestTrackSnowDepth(
       forecast.hourly
         .filter(
@@ -423,7 +415,7 @@ export function TrackWeatherSection({
     const times = trackCheckpointTimes(selectedDate, checkpoint);
     return deepestTrackSnowDepth(
       checkpoint.hours.map((hour, index) => ({
-        history: cardSnowHistories.get(locationKey(hour.location)),
+        history: cardSnowHistories?.get(hour.location),
         time: times[index] ?? '',
       })),
     );
@@ -439,12 +431,12 @@ export function TrackWeatherSection({
       const state = forecastFor(location);
       return (
         state?.status === 'ready' &&
-        hasVisibleWeatherSnowDepth(elevationSnowDepth(location, state.forecast))
+        showsSnow(elevationSnowDepth(location, state.forecast))
       );
     }) ||
     (timeline.status === 'available' &&
       timeline.checkpoints.some((checkpoint) =>
-        hasVisibleWeatherSnowDepth(checkpointSnowDepth(checkpoint)),
+        showsSnow(checkpointSnowDepth(checkpoint)),
       ));
   // The heading of the snow chart opens the snow model at the highest point, run on the
   // same IFS season weather as the cards at the profile's elevation. Any loaded elevation
@@ -458,22 +450,19 @@ export function TrackWeatherSection({
     const state = forecasts.get(locationKey(location));
     return state?.status === 'ready' ? [state.forecast.current.time] : [];
   })[0];
+  const highestHistory = cardSnowHistories?.get(highest);
+  const [highestReportOpen, setHighestReportOpen] = useState(false);
   const highestSnowpack = useMemo(
     () =>
-      ifsForcing?.status === 'ready' && currentTime !== undefined
-        ? trackLocationSnowpack(
-            highest,
-            snowForcing.locations,
-            ifsForcing.series,
-            highest.elevationMeters,
-            currentTime,
-          )
+      highestReportOpen && highestHistory !== undefined && currentTime !== undefined
+        ? trackLocationSnowpack(highestHistory, currentTime)
         : null,
-    [currentTime, highest, ifsForcing, snowForcing.locations],
+    [currentTime, highestHistory, highestReportOpen],
   );
-  const [highestReportOpen, setHighestReportOpen] = useState(false);
   const highestReportLink =
-    highestSnowpack === null || currentTime === undefined ? null : (
+    highestHistory === undefined ||
+    highestHistory.hourIndex.size === 0 ||
+    currentTime === undefined ? null : (
       <>
         <Link
           component="button"
@@ -486,20 +475,22 @@ export function TrackWeatherSection({
         >
           {t`Highest point report`}
         </Link>
-        <SnowModelDialog
-          open={highestReportOpen}
-          onClose={() => {
-            setHighestReportOpen(false);
-          }}
-          snowpack={highestSnowpack}
-          elevationMeters={highest.elevationMeters}
-          coordinate={{
-            longitude: highest.coordinate[0],
-            latitude: highest.coordinate[1],
-          }}
-          placeName={t`Highest point of the track`}
-          currentTime={currentTime}
-        />
+        {highestSnowpack === null ? null : (
+          <SnowModelDialog
+            open
+            onClose={() => {
+              setHighestReportOpen(false);
+            }}
+            snowpack={highestSnowpack}
+            elevationMeters={highest.elevationMeters}
+            coordinate={{
+              longitude: highest.coordinate[0],
+              latitude: highest.coordinate[1],
+            }}
+            placeName={t`Highest point of the track`}
+            currentTime={currentTime}
+          />
+        )}
       </>
     );
 
@@ -558,10 +549,11 @@ export function TrackWeatherSection({
               label={t`Day`}
               period={{
                 ...day.day,
-                snowDepthMaxCm: elevationSnowDepth(location, state.forecast),
+                ...elevationSnowDepth(location, state.forecast),
               }}
               isDay
               showSnowDepth
+              showNoSnow
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {
@@ -653,10 +645,11 @@ export function TrackWeatherSection({
               label={place}
               period={{
                 ...summary.period,
-                snowDepthMaxCm: checkpointSnowDepth(checkpoint),
+                ...checkpointSnowDepth(checkpoint),
               }}
               isDay={summary.isDay}
               showSnowDepth
+              showNoSnow
               stacked
               openLabel={t`Open the forecast for ${label} in Weather`}
               onOpen={() => {
@@ -1066,6 +1059,9 @@ export function TrackWeatherSection({
               startHour={forecastStartHour}
               snowExpected={cardsShowSnow}
               reportLink={highestReportLink}
+              highestFreshOnly={
+                highestHistory !== undefined && highestHistory.cover !== 'seasonal'
+              }
             />
             <Stack spacing={1}>
               <Typography component="h4" variant="subtitle2">

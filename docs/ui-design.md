@@ -62,6 +62,10 @@ marker's weather on the map. Do not mix both kinds in one group.
 - Use a triangle for grade, rotating it downward for a negative grade. Pair the icon
   directly with the signed percentage; omit redundant `Grade` and `Average` labels in
   compact metric rows.
+- Snow has three icons: a snowflake for modelled total depth, a smaller snowflake with a
+  clock for fresh snow of the last 7 days where the total is unknown, and a
+  struck-through snowflake for no snow on the ground. Each carries a tooltip with its
+  meaning, so values need no text prefix.
 - Keep the same metric-to-icon mapping across panels. A compact row may wrap as complete
   icon-value pairs, but an icon must never become separated from its value.
 - A formatted quantity such as `8 ч 2 мин` or `3,9 km/h` never wraps inside itself: the

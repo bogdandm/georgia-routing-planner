@@ -9,7 +9,11 @@ import type { MapCameraRepository } from '@/application/ports/MapCameraRepositor
 import type { SavedMarkerRepository } from '@/application/ports/SavedMarkerRepository';
 import { SearchPlaces } from '@/application/map/SearchPlaces';
 import type { SatelliteCatalogGateway } from '@/application/ports/SatelliteCatalogGateway';
-import type { SnowForcingGateway } from '@/application/ports/WeatherForecastGateway';
+import type {
+  GlacierGateway,
+  SnowForcingGateway,
+  SnowGridGateway,
+} from '@/application/ports/WeatherForecastGateway';
 import { GetPointWeatherForecast } from '@/application/weather/GetPointWeatherForecast';
 import type { StorageUsageReader } from '@/application/ports/StorageUsageReader';
 import type { TrackContentHasher } from '@/application/ports/TrackContentHasher';
@@ -46,6 +50,7 @@ import { createHttpClient } from '@/infrastructure/http/createHttpClient';
 import { RasterDemElevationProvider } from '@/infrastructure/elevation/RasterDemElevationProvider';
 import { BasemapLandmarkGateway } from '@/infrastructure/geocoding/BasemapLandmarkGateway';
 import { BasemapBorderLineGateway } from '@/infrastructure/map/BasemapBorderLineGateway';
+import { BasemapGlacierGateway } from '@/infrastructure/map/BasemapGlacierGateway';
 import { NominatimPlaceSearchGateway } from '@/infrastructure/geocoding/NominatimPlaceSearchGateway';
 import { BrowserTrailRouter } from '@/infrastructure/routing/BrowserTrailRouter';
 import { AppDatabase } from '@/infrastructure/persistence/AppDatabase';
@@ -92,8 +97,9 @@ export interface RuntimeServices {
   /** The same DEM as `elevationProvider`, loaded for CPU sunlight marches. */
   readonly terrainSampler: TerrainSamplerSource | null;
   readonly pointWeatherForecast: GetPointWeatherForecast;
-  /** Season weather history of model cells for the route snow model. */
+  readonly glaciers: GlacierGateway | null;
   readonly snowForcing: SnowForcingGateway;
+  readonly snowGrid: SnowGridGateway;
   readonly geocodingProviderConfiguration: GeocodingProviderConfigurationResult;
   readonly mapProviderConfiguration: MapProviderConfigurationResult;
   readonly mapCameraRepository: MapCameraRepository;
@@ -298,6 +304,16 @@ export function createRuntimeServices(): RuntimeServices {
     clock,
     idGenerator,
   );
+  const glaciers =
+    mapProviderConfiguration.status === 'valid'
+      ? new BasemapGlacierGateway(
+          httpClient,
+          mapProviderConfiguration.value.vector.tileJsonUrl,
+          mapProviderConfiguration.value.vector.sourceLayers.landcover,
+          mapProviderConfiguration.value.policy.requestTimeoutMs,
+          idGenerator,
+        )
+      : null;
   const pointWeatherForecast = new GetPointWeatherForecast(
     weatherForecastGateway,
     weatherForecastGateway,
@@ -305,6 +321,8 @@ export function createRuntimeServices(): RuntimeServices {
     logger,
     idGenerator,
     clock,
+    glaciers,
+    weatherForecastGateway,
   );
   const geocodingConfiguration = loadGeocodingProviderConfiguration(
     import.meta.env.VITE_GEOCODING_PROVIDER_CONFIGURATION,
@@ -426,7 +444,9 @@ export function createRuntimeServices(): RuntimeServices {
       findGoogleStreetViewPanorama(httpClient, coordinate, signal),
     terrainSampler: elevationProvider,
     pointWeatherForecast,
+    glaciers,
     snowForcing: weatherForecastGateway,
+    snowGrid: weatherForecastGateway,
     geocodingProviderConfiguration: geocodingConfiguration,
     mapCameraRepository: database,
     mapDiagnostics,

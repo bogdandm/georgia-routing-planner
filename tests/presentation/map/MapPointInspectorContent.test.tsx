@@ -294,80 +294,163 @@ describe('MapPointInspectorContent', () => {
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
-  it('loads the weather at the shown elevation and opens the snow model there', async () => {
-    // A 1,000 m cell at -5 °C with 20 mm on the first forecast night: snow at the point.
-    const snowForcing: SnowForcingGateway = {
-      fetchSnowForcing: ({ coordinates }) =>
-        Promise.resolve(
-          coordinates.map(() => ({
-            cellElevationMeters: 1_000,
-            hours: Array.from({ length: 8 * 24 }, (_, index) => ({
-              time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
-              temperatureCelsius: -5,
-              precipitationMm: index === 1 ? 20 : 0,
+  it.each(['seasonal', 'glacier'])(
+    'opens the %s snow model at the shown elevation',
+    async (cover) => {
+      // A warm or freezing history followed by 20 mm on the first forecast night.
+      const snowForcing: SnowForcingGateway = {
+        fetchSnowForcing: ({ coordinates, startDate, endDate }) => {
+          const start = Date.parse(startDate);
+          const length = (Date.parse(endDate) - start) / 3_600_000 + 24;
+          const hours = Array.from({ length }, (_, index) => {
+            const time = new Date(start + index * 3_600_000).toISOString().slice(0, 16);
+            return {
+              time,
+              temperatureCelsius: cover === 'seasonal' && time < '2026-07-18' ? 25 : -5,
+              precipitationMm: time === '2026-07-18T01:00' ? 20 : 0,
               relativeHumidityPercent: 90,
               shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
-              snowDepthCm: 30,
-            })),
-          })),
-        ),
-    };
-    const services = createTestServices({ snowForcing });
-    const execute = vi.spyOn(services.pointWeatherForecast, 'execute');
-    const user = userEvent.setup();
-    const inspection = (
-      elevation: Parameters<
-        typeof MapPointInspectorContent
-      >[0]['inspection']['elevation'],
-    ) => (
-      <MapPointInspectorContent
-        inspection={{
-          status: 'open',
-          coordinate,
-          elevation,
-          nearbyPoi: {
-            status: 'found',
-            poi: {
-              name: 'Korsa',
-              originalName: null,
-              category: 'peak',
-              distanceMeters: 320,
+            };
+          });
+          return Promise.resolve(
+            coordinates.map(() => ({ cellElevationMeters: 1_000, hours })),
+          );
+        },
+      };
+      const services = createTestServices({ snowForcing });
+      const execute = vi.spyOn(services.pointWeatherForecast, 'execute');
+      const user = userEvent.setup();
+      const inspection = (
+        elevation: Parameters<
+          typeof MapPointInspectorContent
+        >[0]['inspection']['elevation'],
+      ) => (
+        <MapPointInspectorContent
+          inspection={{
+            status: 'open',
+            coordinate,
+            elevation,
+            nearbyPoi: {
+              status: 'found',
+              poi: {
+                name: 'Korsa',
+                originalName: null,
+                category: 'peak',
+                distanceMeters: 320,
+              },
             },
-          },
-        }}
-        actions={null}
-        onClose={() => undefined}
-      />
-    );
-    const { rerender } = renderContent(inspection({ status: 'loading' }), services);
+          }}
+          actions={null}
+          onClose={() => undefined}
+        />
+      );
+      const { rerender } = renderContent(inspection({ status: 'loading' }), services);
 
-    const weather = screen.getByRole('group', { name: 'Weather forecast' });
-    expect(within(weather).getByLabelText('Loading weather…')).toBeInTheDocument();
-    expect(execute).not.toHaveBeenCalled();
+      const weather = screen.getByRole('group', { name: 'Weather forecast' });
+      expect(within(weather).getByLabelText('Loading weather…')).toBeInTheDocument();
+      expect(execute).not.toHaveBeenCalled();
 
-    rerender(inspection({ status: 'available', meters: 1_234.4 }));
-    await waitFor(() => {
-      expect(execute).toHaveBeenCalledOnce();
-    });
-    expect(execute.mock.calls[0]?.[0]).toMatchObject({
-      coordinate,
-      elevationMeters: 1_234.4,
-      snowpack: true,
-    });
-    expect(
-      await within(weather).findByLabelText(/^Now · next 3 h wind /u),
-    ).toBeInTheDocument();
-    await user.click(
-      within(weather).getByRole('button', {
-        name: /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u,
-      }),
-    );
+      rerender(inspection({ status: 'available', meters: 1_234.4 }));
+      await waitFor(() => {
+        expect(execute).toHaveBeenCalledOnce();
+      });
+      expect(execute.mock.calls[0]?.[0]).toMatchObject({
+        coordinate,
+        elevationMeters: 1_234.4,
+        snowpack: true,
+      });
+      expect(
+        await within(weather).findByLabelText(/^Now · next 3 h wind /u),
+      ).toBeInTheDocument();
+      await user.click(
+        within(weather).getByRole('button', {
+          name:
+            cover === 'seasonal'
+              ? /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u
+              : /^Now · next 3 h fresh snow remaining from the last 7 days: up to \d+ cm\. Show the snow model$/u,
+        }),
+      );
 
-    const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
-    expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
-    expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
-    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toContain(
-      'Layers from ground up:',
-    );
-  });
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Snow model at 1,234 m',
+      });
+      expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
+      expect(
+        within(within(dialog).getByRole('group', { name: 'Fresh snow' })).getByText(
+          'Fresh snow, last 3 days',
+        ),
+      ).toBeVisible();
+      if (cover === 'glacier') {
+        expect(
+          // A year below freezing counts as permanent snow.
+          within(dialog).getByText('Glacier: only fresh snow is shown.'),
+        ).toBeVisible();
+        expect(within(dialog).queryByRole('slider')).not.toBeInTheDocument();
+        return;
+      }
+      expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
+      expect(
+        within(dialog).getByRole('slider').getAttribute('aria-valuetext'),
+      ).toContain('Layers from ground up:');
+    },
+  );
+
+  it.each([
+    [5, true],
+    [0, false],
+  ])(
+    'keeps the snow model behind 0 cm only after recent snow melted (%s mm)',
+    async (precipitationMm, reachable) => {
+      // A warm history with one cold hour of snow that melts before the forecast.
+      const snowForcing: SnowForcingGateway = {
+        fetchSnowForcing: ({ coordinates, startDate, endDate }) => {
+          const start = Date.parse(startDate);
+          const length = (Date.parse(endDate) - start) / 3_600_000 + 24;
+          const hours = Array.from({ length }, (_, index) => {
+            const time = new Date(start + index * 3_600_000).toISOString().slice(0, 16);
+            const snowing = time === '2026-07-17T08:00';
+            return {
+              time,
+              temperatureCelsius: snowing ? -5 : 25,
+              precipitationMm: snowing ? precipitationMm : 0,
+              relativeHumidityPercent: 90,
+              shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
+            };
+          });
+          return Promise.resolve(
+            coordinates.map(() => ({ cellElevationMeters: 1_000, hours })),
+          );
+        },
+      };
+      const services = createTestServices({ snowForcing });
+      renderContent(
+        <MapPointInspectorContent
+          inspection={{
+            status: 'open',
+            coordinate,
+            elevation: { status: 'available', meters: 1_000 },
+            nearbyPoi: { status: 'none' },
+          }}
+          actions={null}
+          onClose={() => undefined}
+        />,
+        services,
+      );
+
+      const weather = screen.getByRole('group', { name: 'Weather forecast' });
+      await within(weather).findByLabelText(/^Now · next 3 h wind /u);
+      if (!reachable) {
+        expect(
+          within(weather).queryByRole('button', { name: /Show the snow model/u }),
+        ).not.toBeInTheDocument();
+        return;
+      }
+      const open = within(weather).getByRole('button', {
+        name: 'Now · next 3 h snow depth up to 0 centimetres. Show the snow model',
+      });
+      expect(open).toHaveTextContent('0 cm');
+      await userEvent.setup().click(open);
+      expect(await screen.findByRole('dialog')).toBeVisible();
+    },
+  );
 });

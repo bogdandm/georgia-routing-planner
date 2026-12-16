@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   PointWeatherForecastError,
+  type GlacierGateway,
   type SnowForcingGateway,
-  type SnowForcingModel,
 } from '@/application/ports/WeatherForecastGateway';
 import {
   defaultTrackWeatherDate,
@@ -283,33 +283,25 @@ describe('TrackWeatherSection', () => {
   });
 
   describe('snow depth chart', () => {
-    /**
-     * A 2,000 m cell from 1 July: 48 mm on the first day, then dry, at
-     * `temperatureCelsius` throughout, with the grid's own depth at 30 cm. Models in
-     * `failing` are unavailable.
-     */
-    function snowyForcing(
-      failing: readonly SnowForcingModel[] = [],
-      temperatureCelsius = -5,
-    ) {
-      const hours = Array.from({ length: 26 * 24 }, (_, index) => ({
-        time: `2026-07-${String(1 + Math.floor(index / 24)).padStart(2, '0')}T${String(index % 24).padStart(2, '0')}:00`,
-        temperatureCelsius,
-        precipitationMm: index < 24 ? 2 : 0,
-        relativeHumidityPercent: 90,
-        shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
-        snowDepthCm: 30,
-      }));
+    /** A warm, dry month, 48 mm on 1 July, then dry through the forecast week. */
+    function snowyForcing(temperatureCelsius = -5) {
+      const warmHours = 32 * 24;
+      const hours = Array.from({ length: warmHours + 26 * 24 }, (_, offset) => {
+        const index = offset - warmHours;
+        return {
+          time: new Date(Date.UTC(2026, 6, 1, index)).toISOString().slice(0, 16),
+          temperatureCelsius: index < 0 ? 20 : temperatureCelsius,
+          precipitationMm: index >= 0 && index < 24 ? 2 : 0,
+          relativeHumidityPercent: 90,
+          shortwaveRadiationWattsPerSquareMeter: offset % 24 === 12 ? 300 : 0,
+        };
+      });
       return {
         fetchSnowForcing: vi.fn<SnowForcingGateway['fetchSnowForcing']>(
-          ({ coordinates, model }) =>
-            failing.includes(model)
-              ? Promise.reject(
-                  new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
-                )
-              : Promise.resolve(
-                  coordinates.map(() => ({ cellElevationMeters: 2_000, hours })),
-                ),
+          ({ coordinates }) =>
+            Promise.resolve(
+              coordinates.map(() => ({ cellElevationMeters: 2_000, hours })),
+            ),
         ),
       };
     }
@@ -333,7 +325,7 @@ describe('TrackWeatherSection', () => {
       ).toHaveLength(3);
     });
 
-    it('charts both snow models and the IFS grid above the elevation forecasts', async () => {
+    it('shares both model batches across the forecast week without a grid comparison', async () => {
       const snowForcing = snowyForcing();
       services = createTestServices({ snowForcing });
       renderSection(expandedPreferences);
@@ -348,26 +340,183 @@ describe('TrackWeatherSection', () => {
       ).not.toBe(0);
       expect(screen.getByText('IFS')).toBeInTheDocument();
       expect(screen.getByText('ICON-EU')).toBeInTheDocument();
-      expect(screen.getByText('IFS grid')).toBeInTheDocument();
-      // One request per model for the 12 km route's four cells, from the season start
-      // through the day after the last forecast date of the local week. The cards
-      // reuse the IFS one instead of asking for their own.
+      expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: /July 20/ }));
+      // The four cells cover all cards and the day after the last selectable date.
       const lastDate = forecastDates().at(-1) ?? '';
       expect(
         snowForcing.fetchSnowForcing.mock.calls.map(([input]) => ({
           model: input.model,
           cells: input.coordinates.length,
-          startDate: input.startDate,
           endDate: input.endDate,
         })),
       ).toEqual(
         (['ecmwf_ifs', 'icon_eu'] as const).map((model) => ({
           model,
           cells: 4,
-          startDate: '2025-09-01',
           endDate: trackWeatherDates(lastDate)[1],
         })),
       );
+    });
+
+    it('uses a single mask for the summit glacier, other chart points and checkpoint hours', async () => {
+      // The 6 km summit sits midway between forcing locations; neither is on ice.
+      const glacierMask = vi.fn<GlacierGateway['glacierMask']>((coordinates) =>
+        Promise.resolve(
+          coordinates.map(({ longitude }) => Math.abs(longitude - 44.06) < 0.001),
+        ),
+      );
+      services = createTestServices({
+        snowForcing: snowyForcing(),
+        glaciers: { glacierMask },
+      });
+      const user = userEvent.setup();
+      renderSection(expandedPreferences);
+
+      const chart = await screen.findByRole('slider', {
+        name: /^Snow depth and fresh snow/u,
+      });
+      const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
+      expect(
+        within(highest).getByLabelText(
+          /fresh snow remaining from the last 7 days: up to 0\scm/u,
+        ),
+      ).toBeVisible();
+      expect(
+        within(highest).queryByLabelText(/snow depth up to/u),
+      ).not.toBeInTheDocument();
+      expect(
+        within(highest).getByLabelText(
+          'Fresh snow from the last 7 days; total depth unknown',
+        ),
+      ).toBeVisible();
+      const lowest = screen.getByRole('group', { name: 'Lowest, 2,000\u00a0m' });
+      expect(within(lowest).getByLabelText(/snow depth up to/u)).toBeVisible();
+      const checkpoint = screen.getByRole('group', { name: /12:00, At .*2,900/u });
+      expect(
+        within(checkpoint).getByLabelText(/fresh snow remaining from the last 7 days/u),
+      ).toBeVisible();
+      chart.focus();
+      await user.keyboard('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
+      expect(chart.getAttribute('aria-valuetext')).toMatch(
+        /^6\.0\skm · Glacier · Fresh snow remaining \(7 days\) · IFS 0\scm · ICON-EU 0\scm$/u,
+      );
+      await user.click(screen.getByRole('button', { name: 'Highest point report' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Snow model at 2,900 m',
+      });
+      expect(
+        within(dialog).getByText('Glacier: only fresh snow is shown.'),
+      ).toBeVisible();
+      expect(
+        within(dialog).queryByText('Layer density, kg/m³'),
+      ).not.toBeInTheDocument();
+      expect(glacierMask).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an entirely glaciated route and its report accessible with zero fresh snow', async () => {
+      const glacierMask: GlacierGateway['glacierMask'] = (coordinates) =>
+        Promise.resolve(coordinates.map(() => true));
+      services = createTestServices({
+        snowForcing: snowyForcing(),
+        glaciers: { glacierMask },
+      });
+      renderSection(expandedPreferences);
+
+      const chart = await screen.findByRole('slider', {
+        name: /^Fresh snow remaining from the last 7 days along the route: 0\scm to 0\scm$/u,
+      });
+      expect(
+        screen.getByRole('button', { name: 'Highest point report' }),
+      ).toBeVisible();
+      expect(screen.queryByLabelText(/snow depth up to/u)).not.toBeInTheDocument();
+      // No fresh snow on ice is not bare ground.
+      expect(screen.queryByLabelText(/no snow on the ground/u)).not.toBeInTheDocument();
+      chart.focus();
+      await userEvent.setup().keyboard('{End}');
+      expect(chart.getAttribute('aria-valuetext')).toMatch(
+        /Glacier · Fresh snow remaining \(7 days\) · IFS 0\scm/u,
+      );
+    });
+
+    it('reopens just the ice-only cell when a changed start time puts a checkpoint hour on land', async () => {
+      // At 09:00 the first cell covers the icy 0, 1.6 and 2 km points. A 09:30
+      // start puts the first hour at 0.8 km on land; 2.4 and 4 km are also on land.
+      const glacierMask: GlacierGateway['glacierMask'] = (coordinates) =>
+        Promise.resolve(
+          coordinates.map(
+            ({ longitude }) =>
+              longitude <= 44.02 && Math.abs(longitude - 44.008) > 0.001,
+          ),
+        );
+      const snowForcing = snowyForcing();
+      services = createTestServices({ snowForcing, glaciers: { glacierMask } });
+      const user = userEvent.setup();
+      renderSection(expandedPreferences);
+
+      const start = screen.getByRole('group', { name: /09:00, Start,/u });
+      await within(start).findByLabelText(/fresh snow remaining from the last 7 days/u);
+      const loaded = snowForcing.fetchSnowForcing.mock.calls.length;
+      screen.getByRole('slider', { name: 'Route start' }).focus();
+      await user.keyboard('{ArrowRight}');
+      const moved = screen.getByRole('group', { name: /09:30, Start,/u });
+      expect(await within(moved).findByLabelText(/snow depth up to/u)).toBeVisible();
+      expect(
+        snowForcing.fetchSnowForcing.mock.calls
+          .slice(loaded)
+          .map(([input]) => input.coordinates),
+      ).toEqual([[{ longitude: 44, latitude: 42 }], [{ longitude: 44, latitude: 42 }]]);
+    });
+
+    it('keeps both lines with fresh snow only when that reopened cell fails', async () => {
+      const glacierMask: GlacierGateway['glacierMask'] = (coordinates) =>
+        Promise.resolve(
+          coordinates.map(
+            ({ longitude }) =>
+              longitude <= 44.02 && Math.abs(longitude - 44.008) > 0.001,
+          ),
+        );
+      const snowForcing = snowyForcing();
+      services = createTestServices({ snowForcing, glaciers: { glacierMask } });
+      const user = userEvent.setup();
+      renderSection(expandedPreferences);
+
+      const start = screen.getByRole('group', { name: /09:00, Start,/u });
+      await within(start).findByLabelText(/fresh snow remaining from the last 7 days/u);
+      const loaded = snowForcing.fetchSnowForcing.mock.calls.length;
+      snowForcing.fetchSnowForcing.mockRejectedValue(
+        new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
+      );
+      screen.getByRole('slider', { name: 'Route start' }).focus();
+      await user.keyboard('{ArrowRight}');
+      const moved = screen.getByRole('group', { name: /09:30, Start,/u });
+      expect(
+        await within(moved).findByLabelText(
+          /fresh snow remaining from the last 7 days/u,
+        ),
+      ).toBeVisible();
+      expect(screen.getByText('IFS')).toBeInTheDocument();
+      expect(screen.getByText('ICON-EU')).toBeInTheDocument();
+      // One failed request per model, without reopening the cell again.
+      expect(
+        snowForcing.fetchSnowForcing.mock.calls
+          .slice(loaded)
+          .map(([input]) => input.model),
+      ).toEqual(['ecmwf_ifs', 'icon_eu']);
+    });
+
+    it('cancels a pending mask before loading either model when the section closes', async () => {
+      const glacierMask = vi.fn<GlacierGateway['glacierMask']>(
+        () => new Promise(() => undefined),
+      );
+      const snowForcing = snowyForcing();
+      services = createTestServices({ snowForcing, glaciers: { glacierMask } });
+      renderSection(expandedPreferences);
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Weather forecast' }));
+      expect(glacierMask.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(snowForcing.fetchSnowForcing).not.toHaveBeenCalled();
     });
 
     it('titles the chart and opens the snow model at the highest point', async () => {
@@ -392,11 +541,9 @@ describe('TrackWeatherSection', () => {
       expect(dialog).toHaveAccessibleDescription(
         /^Highest point of the track · -?\d+\.\d{5}, -?\d+\.\d{5}$/u,
       );
-      expect(
-        within(dialog).getByRole('group', {
-          name: /^The IFS cell at 2,000 m moved to this point at 2,900 m: -4\.5…-2\.7 °C/u,
-        }),
-      ).toBeVisible();
+      expect(within(dialog).getByText(/^IFS grid cell at /u)).toHaveTextContent(
+        /^IFS grid cell at 2,000 m, adjusted to this point: -4\.5…-2\.7 °C/u,
+      );
       expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
       expect(
         within(dialog).getByRole('slider').getAttribute('aria-valuetext'),
@@ -414,7 +561,7 @@ describe('TrackWeatherSection', () => {
       chart.focus();
       await user.keyboard('{End}');
       expect(chart.getAttribute('aria-valuetext')).toMatch(
-        /^12\skm · IFS \d+\scm · ICON-EU \d+\scm · IFS grid 30\scm$/u,
+        /^12\skm · IFS \d+\scm · ICON-EU \d+\scm$/u,
       );
       await user.keyboard('{Enter}');
       expect(mapInteractionStore.getState().navigationCommand?.target).toMatchObject({
@@ -467,7 +614,7 @@ describe('TrackWeatherSection', () => {
     describe('while the season weather loads', () => {
       /** IFS answers at once at `temperatureCelsius`; ICON-EU never does. */
       function halfLoadedForcing(temperatureCelsius = -5) {
-        const loaded = snowyForcing([], temperatureCelsius);
+        const loaded = snowyForcing(temperatureCelsius);
         return {
           fetchSnowForcing: vi.fn<SnowForcingGateway['fetchSnowForcing']>(
             (input, signal) =>
@@ -499,6 +646,9 @@ describe('TrackWeatherSection', () => {
         const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
         await within(highest).findByRole('article', { name: 'Day forecast' });
         expect(screen.queryByText(/^Loading season weather/u)).not.toBeInTheDocument();
+        expect(
+          within(highest).getByLabelText('Day: no snow on the ground'),
+        ).toBeVisible();
       });
     });
   });

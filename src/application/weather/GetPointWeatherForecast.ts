@@ -48,7 +48,7 @@ export interface PointWeatherForecastPeriod {
   readonly precipitationMm: number;
   /** Deepest modelled snow cover in the period; null without a snow model run. */
   readonly snowDepthMaxCm: number | null;
-  /** Retained snow from the preceding 72 h, instead of an unknown total. */
+  /** Retained snow from the preceding 7 days, instead of an unknown total. */
   readonly freshSnowMaxCm?: number | null;
   readonly status: WeatherPeriodStatus;
 }
@@ -312,7 +312,7 @@ export function modelPointSnowpack(
     temperatureShiftMaxCelsius =
       index === 0 ? shift : Math.max(temperatureShiftMaxCelsius, shift);
     if (cover !== 'seasonal') {
-      const fresh = run.fresh72Cm[index];
+      const fresh = run.freshWeekCm[index];
       if (fresh !== undefined && Number.isFinite(fresh))
         freshSnowCm.set(hour.time, fresh);
       continue;
@@ -348,7 +348,11 @@ export function modelPointSnowpack(
     freshSnowCm,
     snowpack: {
       cover,
-      fresh: run.fresh,
+      // The month window stands in for an unknown total, so seasonal points omit it.
+      fresh:
+        cover === 'seasonal'
+          ? run.fresh.filter(({ hours }) => hours !== 720)
+          : run.fresh,
       gridCoordinate,
       cellElevationMeters: series.cellElevationMeters,
       temperatureShiftMinCelsius,

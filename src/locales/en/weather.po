@@ -19,6 +19,11 @@ msgstr ""
 msgid "{centimetres} cm"
 msgstr "{centimetres} cm"
 
+#. js-lingui-id: Exlsu2
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{days, plural, =1 {Last day} other {Last # days}}"
+msgstr "{days, plural, =1 {Last day} other {Last # days}}"
+
 #. js-lingui-id: EepNRE
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "{density} kg/m³"
@@ -39,10 +44,10 @@ msgstr "{elevation} m"
 msgid "{label} forecast"
 msgstr "{label} forecast"
 
-#. js-lingui-id: H6QHGr
+#. js-lingui-id: 3C7znR
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "{label} fresh snow remaining from the last 72 h: up to {snowDepth}"
-msgstr "{label} fresh snow remaining from the last 72 h: up to {snowDepth}"
+msgid "{label} fresh snow remaining from the last 7 days: up to {snowDepth}"
+msgstr "{label} fresh snow remaining from the last 7 days: up to {snowDepth}"
 
 #. js-lingui-id: M5q3wg
 #: src/presentation/weather/WeatherPanel.tsx
@@ -401,15 +406,15 @@ msgstr "Freezing precipitation"
 msgid "Fresh snow"
 msgstr "Fresh snow"
 
-#. js-lingui-id: IwjRTW
+#. js-lingui-id: TwUtYK
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow from the last 72 h; total depth unknown"
-msgstr "Fresh snow from the last 72 h; total depth unknown"
+msgid "Fresh snow from the last 7 days; total depth unknown"
+msgstr "Fresh snow from the last 7 days; total depth unknown"
 
-#. js-lingui-id: jeld2a
+#. js-lingui-id: 6kO1CY
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow left · 72 h"
-msgstr "Fresh snow left · 72 h"
+msgid "Fresh snow left · 7 days"
+msgstr "Fresh snow left · 7 days"
 
 #. js-lingui-id: yQS0oh
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -480,11 +485,6 @@ msgstr "Intermittent fog"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent reduced visibility"
 msgstr "Intermittent reduced visibility"
-
-#. js-lingui-id: GMPf7u
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Last {hours} h"
-msgstr "Last {hours} h"
 
 #. js-lingui-id: eencNL
 #: src/presentation/weather/SnowModelDialog.tsx

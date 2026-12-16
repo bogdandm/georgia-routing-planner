@@ -876,7 +876,7 @@ export interface TrackSnowDepthHistory {
   readonly cover: SnowCover;
   /** Confirmed bare midnight in `series.hours`; null unless seasonal. */
   readonly clearedIndex: number | null;
-  /** Seasonal depth, or only the retained snowfall of the preceding 72 hours. */
+  /** Seasonal depth, or only the retained snowfall of the preceding 7 days. */
   readonly modelledCm: Float64Array;
 }
 
@@ -1004,7 +1004,7 @@ export interface TrackSnowDepthSample {
   readonly cover: SnowCover | null;
   /** Only one quantity can be known. Both are null outside the covered hours. */
   readonly snowDepthCm: number | null;
-  readonly fresh72Cm: number | null;
+  readonly freshWeekCm: number | null;
 }
 
 /**
@@ -1039,7 +1039,7 @@ export function trackSnowDepthAlongRoute(
       distanceMeters: location.distanceMeters,
       cover,
       snowDepthCm: cover === 'seasonal' ? depth : null,
-      fresh72Cm: cover === 'seasonal' ? null : depth,
+      freshWeekCm: cover === 'seasonal' ? null : depth,
     };
   });
 }

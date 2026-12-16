@@ -19,6 +19,11 @@ msgstr ""
 msgid "{centimetres} cm"
 msgstr "{centimetres} см"
 
+#. js-lingui-id: Exlsu2
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{days, plural, =1 {Last day} other {Last # days}}"
+msgstr "{days, plural, =1 {За сутки} one {За # сутки} few {За # суток} many {За # суток} other {За # суток}}"
+
 #. js-lingui-id: EepNRE
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "{density} kg/m³"
@@ -39,10 +44,10 @@ msgstr "{elevation} м"
 msgid "{label} forecast"
 msgstr "Прогноз: {label}"
 
-#. js-lingui-id: H6QHGr
+#. js-lingui-id: 3C7znR
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "{label} fresh snow remaining from the last 72 h: up to {snowDepth}"
-msgstr "{label}: из снега, выпавшего за последние 72 ч, осталось до {snowDepth}"
+msgid "{label} fresh snow remaining from the last 7 days: up to {snowDepth}"
+msgstr "{label}: из снега, выпавшего за последние 7 суток, осталось до {snowDepth}"
 
 #. js-lingui-id: M5q3wg
 #: src/presentation/weather/WeatherPanel.tsx
@@ -401,15 +406,15 @@ msgstr "Ледяные осадки"
 msgid "Fresh snow"
 msgstr "Свежий снег"
 
-#. js-lingui-id: IwjRTW
+#. js-lingui-id: TwUtYK
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow from the last 72 h; total depth unknown"
-msgstr "Свежий снег за 72 ч; общая глубина неизвестна"
+msgid "Fresh snow from the last 7 days; total depth unknown"
+msgstr "Свежий снег за 7 суток; общая глубина неизвестна"
 
-#. js-lingui-id: jeld2a
+#. js-lingui-id: 6kO1CY
 #: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow left · 72 h"
-msgstr "Остаток свежего снега · 72 ч"
+msgid "Fresh snow left · 7 days"
+msgstr "Остаток свежего снега · 7 суток"
 
 #. js-lingui-id: yQS0oh
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -480,11 +485,6 @@ msgstr "Временами туман"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent reduced visibility"
 msgstr "Временами ухудшение видимости"
-
-#. js-lingui-id: GMPf7u
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Last {hours} h"
-msgstr "За {hours} ч"
 
 #. js-lingui-id: eencNL
 #: src/presentation/weather/SnowModelDialog.tsx

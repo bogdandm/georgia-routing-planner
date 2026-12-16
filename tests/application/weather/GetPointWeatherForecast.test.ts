@@ -552,11 +552,15 @@ describe('GetPointWeatherForecast', () => {
         days: [],
         current: null,
       });
-      const recent = result.snowpack?.fresh.find((row) => row.hours === 72);
-      expect(recent?.retainedCm).toBeGreaterThan(0);
+      const week = result.snowpack?.fresh.find((row) => row.hours === 168);
+      expect(week?.retainedCm).toBeGreaterThan(0);
       expect(result.currentThreeHours.snowDepthMaxCm).toBeNull();
-      expect(result.currentThreeHours.freshSnowMaxCm).toBe(recent?.retainedCm);
-      expect(result.days[5]?.day.freshSnowMaxCm).toBe(0);
+      expect(result.currentThreeHours.freshSnowMaxCm).toBe(week?.retainedCm);
+      // The first night's snow still counts six days later; a 72 h window lost it.
+      expect(result.days[5]?.day.freshSnowMaxCm).toBeGreaterThan(0);
+      expect(result.snowpack?.fresh.map((row) => row.hours)).toEqual([
+        24, 72, 168, 720,
+      ]);
     });
 
     it('includes the interval ending at 00:30 in the preceding day', () => {
@@ -687,7 +691,8 @@ describe('GetPointWeatherForecast', () => {
       expect(result.snowpack?.cover).toBe('unknown');
       expect(result.days[1]?.day.snowDepthMaxCm).toBeNull();
       expect(result.days[1]?.day.freshSnowMaxCm).toBeNull();
-      expect(result.days[4]?.day.freshSnowMaxCm).toBe(0);
+      // Six days of history never complete a week window, so no day reports zero.
+      expect(result.days[6]?.day.freshSnowMaxCm).toBeNull();
     });
 
     it('keeps the forecast without snow depth when the season weather fails', async () => {

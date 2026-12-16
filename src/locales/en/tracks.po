@@ -514,10 +514,10 @@ msgstr "Create reversed track"
 msgid "Create round trip"
 msgstr "Create round trip"
 
-#. js-lingui-id: PEABhG
+#. js-lingui-id: Rwr9rS
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Dashed or dotted: fresh snow remaining (72 h)"
-msgstr "Dashed or dotted: fresh snow remaining (72 h)"
+msgid "Dashed or dotted: fresh snow remaining (7 days)"
+msgstr "Dashed or dotted: fresh snow remaining (7 days)"
 
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -874,15 +874,15 @@ msgstr "Forecast by elevation"
 msgid "Forecast date"
 msgstr "Forecast date"
 
-#. js-lingui-id: SSftB8
+#. js-lingui-id: lvi3iT
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Fresh snow remaining (72 h)"
-msgstr "Fresh snow remaining (72 h)"
+msgid "Fresh snow remaining (7 days)"
+msgstr "Fresh snow remaining (7 days)"
 
-#. js-lingui-id: g01Wxf
+#. js-lingui-id: T1YEQk
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Fresh snow remaining from the last 72 h along the route: {minimumLabel} to {maximumLabel}"
-msgstr "Fresh snow remaining from the last 72 h along the route: {minimumLabel} to {maximumLabel}"
+msgid "Fresh snow remaining from the last 7 days along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Fresh snow remaining from the last 7 days along the route: {minimumLabel} to {maximumLabel}"
 
 #. js-lingui-id: 9K7x0L
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
@@ -1661,10 +1661,10 @@ msgstr "Snow depth"
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 
-#. js-lingui-id: jXiO9j
+#. js-lingui-id: ZEp3Vl
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Snow depth and fresh snow remaining from the last 72 h along the route"
-msgstr "Snow depth and fresh snow remaining from the last 72 h along the route"
+msgid "Snow depth and fresh snow remaining from the last 7 days along the route"
+msgstr "Snow depth and fresh snow remaining from the last 7 days along the route"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

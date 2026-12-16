@@ -1336,18 +1336,20 @@ describe('route snow depth', () => {
     );
     const read = (date: string) =>
       trackSnowDepthAlongRoute(date, 9, route, [0, 2 * hour], locations, histories);
-    expect(read(firstDate)[1]?.fresh72Cm).toBeGreaterThan(0);
-    const after = read('2026-07-22');
+    expect(read(firstDate)[1]?.freshWeekCm).toBeGreaterThan(0);
+    // The week window still holds that snow on 22 July and drops it on 25 July.
+    expect(read('2026-07-22')[1]?.freshWeekCm).toBeGreaterThan(0);
+    const after = read('2026-07-25');
     expect(after[0]?.snowDepthCm).toBeGreaterThan(0);
     expect(after[1]).toMatchObject({
       cover: 'glacier',
       snowDepthCm: null,
-      fresh72Cm: 0,
+      freshWeekCm: 0,
     });
     expect(after[2]?.snowDepthCm).toBeGreaterThan(0);
     const readings = locations.map((location) => ({
       history: histories.get(location),
-      time: '2026-07-22T10:00',
+      time: '2026-07-25T10:00',
     }));
     expect(deepestTrackSnowDepth(readings)).toEqual({
       snowDepthMaxCm: null,
@@ -1385,10 +1387,10 @@ describe('route snow depth', () => {
     expect(samples[0]).toMatchObject({
       cover: 'unknown',
       snowDepthCm: null,
-      fresh72Cm: null,
+      freshWeekCm: null,
     });
     const late = trackSnowDepthAlongRoute(
-      '2026-07-21',
+      '2026-07-25',
       9,
       route,
       [],
@@ -1396,7 +1398,7 @@ describe('route snow depth', () => {
       histories,
     );
     expect(late[0]?.snowDepthCm).toBeNull();
-    expect(late[0]?.fresh72Cm).toBeGreaterThan(0);
+    expect(late[0]?.freshWeekCm).toBeGreaterThan(0);
   });
 
   it('reads each location in the hour the hiker passes it, across midnight', () => {

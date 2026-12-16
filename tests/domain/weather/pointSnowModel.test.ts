@@ -34,7 +34,7 @@ function simulate(
   const hours = weatherHours(length, weather, start);
   const run = simulatePointSnowpack(hours, 2000 + rise, 2000);
   expect(simulateSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.depthCm);
-  expect(simulateFreshSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.fresh72Cm);
+  expect(simulateFreshSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.freshWeekCm);
   for (const [i, layers] of run.layersByHour) {
     const thickness = layers.reduce((sum, layer) => sum + layer.thicknessCm, 0);
     const water = layers.reduce(
@@ -180,24 +180,25 @@ describe('fresh snow', () => {
     expect(run.fresh[0]?.retainedCm).toBeCloseTo(day, 8);
     expect(run.fresh[1]?.retainedCm).toBeCloseTo(threeDays, 8);
     expect(run.fresh[2]?.retainedCm).toBe(run.depthCm[168]);
-    expect(run.fresh72Cm[168]).toBeCloseTo(threeDays, 8);
-    expect(run.fresh72Cm[169]).toBeGreaterThan(threeDays);
+    expect(run.freshWeekCm[168]).toBeCloseTo(run.fresh[2]?.retainedCm ?? NaN, 8);
+    expect(run.freshWeekCm[169]).toBeGreaterThan(run.depthCm[168] ?? Infinity);
   });
 
   it('expires deposits within a mixed layer proportionally after refreezing and melt', () => {
-    const run = simulate(74, (i) => ({
+    const run = simulate(170, (i) => ({
       temperatureCelsius: i === 2 || i === 3 ? 3 : -20,
       precipitationMm: i === 0 ? 10 : i === 1 ? 5 : i === 2 ? 30 : 0,
     }));
-    expect(run.fresh72Cm.slice(0, 71).every(Number.isNaN)).toBe(true);
-    expect(run.fresh72Cm[71]).toBe(run.depthCm[71]);
+    expect(run.freshWeekCm.slice(0, 167).every(Number.isNaN)).toBe(true);
+    expect(run.freshWeekCm[167]).toBe(run.depthCm[167]);
     // At hour 1 the older deposit had already settled; 5 mm then added 10 cm.
     const fraction = 10 / ((run.depthCm[0] ?? 0) + 10);
-    expect(run.fresh72Cm[72]).toBeCloseTo((run.depthCm[72] ?? 0) * fraction, 8);
-    expect(run.depthCm[73]).toBeGreaterThan(0);
+    expect(run.freshWeekCm[168]).toBeCloseTo((run.depthCm[168] ?? 0) * fraction, 8);
+    expect(run.depthCm[169]).toBeGreaterThan(0);
     expect(run.fresh).toEqual([
       { hours: 24, fallenCm: 0, retainedCm: 0 },
       { hours: 72, fallenCm: 0, retainedCm: 0 },
+      { hours: 168, fallenCm: 0, retainedCm: 0 },
     ]);
   });
 
@@ -215,16 +216,19 @@ describe('fresh snow', () => {
 
   it('preserves the younger share when the layer limit forces a merge across the cutoff', () => {
     const run = simulate(242, (i) => ({
-      precipitationMm: i % 24 !== 1 ? 0 : i === 169 || i === 193 ? 0.1 : 20,
+      // The week before hour 241 starts at 74, between the two thin deposits.
+      precipitationMm: i % 24 !== 1 ? 0 : i === 73 || i === 97 ? 0.1 : 20,
     }));
     const before = run.layersByHour.get(240);
     const after = run.layersByHour.get(241);
-    const older = before?.[7]?.thicknessCm ?? 0;
-    const younger = before?.[8]?.thicknessCm ?? 0;
-    const merged = after?.[7]?.thicknessCm ?? 0;
-    const top = (after?.[8]?.thicknessCm ?? 0) + (after?.[9]?.thicknessCm ?? 0);
+    const older = before?.[3]?.thicknessCm ?? 0;
+    const younger = before?.[4]?.thicknessCm ?? 0;
+    const merged = after?.[3]?.thicknessCm ?? 0;
+    const top = (after ?? [])
+      .slice(4)
+      .reduce((sum, layer) => sum + layer.thicknessCm, 0);
     expect(merged).toBeGreaterThan(younger);
-    expect(run.fresh72Cm[241]).toBeCloseTo(
+    expect(run.freshWeekCm[241]).toBeCloseTo(
       top + (merged * younger) / (older + younger),
       8,
     );

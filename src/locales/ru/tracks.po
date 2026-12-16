@@ -514,10 +514,10 @@ msgstr "Создать трек в обратную сторону"
 msgid "Create round trip"
 msgstr "Туда-обратно"
 
-#. js-lingui-id: PEABhG
+#. js-lingui-id: Rwr9rS
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Dashed or dotted: fresh snow remaining (72 h)"
-msgstr "Пунктир и точки — остаток свежего снега за 72 ч"
+msgid "Dashed or dotted: fresh snow remaining (7 days)"
+msgstr "Пунктир и точки — остаток свежего снега за 7 суток"
 
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -874,15 +874,15 @@ msgstr "Прогноз по высоте"
 msgid "Forecast date"
 msgstr "Дата прогноза"
 
-#. js-lingui-id: SSftB8
+#. js-lingui-id: lvi3iT
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Fresh snow remaining (72 h)"
-msgstr "Остаток свежего снега за 72 ч"
+msgid "Fresh snow remaining (7 days)"
+msgstr "Остаток свежего снега за 7 суток"
 
-#. js-lingui-id: g01Wxf
+#. js-lingui-id: T1YEQk
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Fresh snow remaining from the last 72 h along the route: {minimumLabel} to {maximumLabel}"
-msgstr "Остаток свежего снега за последние 72 ч на маршруте: от {minimumLabel} до {maximumLabel}"
+msgid "Fresh snow remaining from the last 7 days along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Остаток свежего снега за последние 7 суток на маршруте: от {minimumLabel} до {maximumLabel}"
 
 #. js-lingui-id: 9K7x0L
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
@@ -1661,10 +1661,10 @@ msgstr "Глубина снега"
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Глубина снега по маршруту: от {minimumLabel} до {maximumLabel}"
 
-#. js-lingui-id: jXiO9j
+#. js-lingui-id: ZEp3Vl
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "Snow depth and fresh snow remaining from the last 72 h along the route"
-msgstr "Глубина снега и остаток свежего снега за последние 72 ч на маршруте"
+msgid "Snow depth and fresh snow remaining from the last 7 days along the route"
+msgstr "Глубина снега и остаток свежего снега за последние 7 суток на маршруте"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

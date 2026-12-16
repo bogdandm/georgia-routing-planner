@@ -546,21 +546,21 @@ describe('WeatherPanel', () => {
         requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
       });
       const current = await screen.findByRole('button', {
-        name: 'Now · next 3 h fresh snow remaining from the last 72 h: up to 0 cm. Show the snow model',
+        name: 'Now · next 3 h fresh snow remaining from the last 7 days: up to 0 cm. Show the snow model',
       });
-      expect(current).toHaveTextContent('Fresh snow left · 72 h');
+      expect(current).toHaveTextContent('Fresh snow left · 7 days');
       for (const section of [
         screen.getByRole('region', { name: 'Current, day, and night summary' }),
         screen.getByRole('list', { name: 'Seven-day forecast' }),
       ]) {
         expect(
           within(section).getByLabelText(
-            'Day fresh snow remaining from the last 72 h: up to 4 cm',
+            'Day fresh snow remaining from the last 7 days: up to 4 cm',
           ),
         ).toHaveTextContent('4 cm');
         expect(
           within(section).getByLabelText(
-            'Night fresh snow remaining from the last 72 h: up to 0 cm',
+            'Night fresh snow remaining from the last 7 days: up to 0 cm',
           ),
         ).toHaveTextContent('0 cm');
       }
@@ -568,9 +568,9 @@ describe('WeatherPanel', () => {
       const dialog = within(await screen.findByRole('dialog'));
       expect(dialog.getByText(message)).toBeVisible();
       const table = within(dialog.getByRole('table', { name: 'Fresh snow' }));
-      expect(table.getByRole('row', { name: 'Last 24 h 3 cm 0 cm' })).toBeVisible();
-      expect(table.getByRole('row', { name: 'Last 72 h 8 cm 0 cm' })).toBeVisible();
-      expect(table.getByRole('row', { name: 'Last 168 h 17 cm 6 cm' })).toBeVisible();
+      expect(table.getByRole('row', { name: 'Last day 3 cm 0 cm' })).toBeVisible();
+      expect(table.getByRole('row', { name: 'Last 3 days 8 cm 0 cm' })).toBeVisible();
+      expect(table.getByRole('row', { name: 'Last 7 days 17 cm 6 cm' })).toBeVisible();
       expect(dialog.queryByRole('slider')).not.toBeInTheDocument();
       expect(dialog.queryByText('Snow depth')).not.toBeInTheDocument();
       expect(dialog.queryByText('30 cm')).not.toBeInTheDocument();
@@ -714,7 +714,7 @@ describe('WeatherPanel', () => {
       { coordinate: gridCoordinate, startDate: '2026-07-18', endDate: '2026-07-21' },
     ]);
     expect(
-      within(dialog).getByRole('row', { name: 'Last 72 h 8 cm 0 cm' }),
+      within(dialog).getByRole('row', { name: 'Last 3 days 8 cm 0 cm' }),
     ).toBeVisible();
     expect(
       within(dialog).getByRole('group', {

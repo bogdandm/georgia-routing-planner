@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import CompressOutlinedIcon from '@mui/icons-material/CompressOutlined';
@@ -289,6 +289,20 @@ function LegendItem({ children }: { readonly children: ReactNode }): ReactElemen
   );
 }
 
+/* eslint-disable lingui/no-unlocalized-strings -- CSS tokens. */
+/** Blocks share a row equally and are separated by space alone, without frames. */
+const tileSx = { flex: 1, minWidth: 0 } as const;
+
+/** Secondary values: table depths and elevations, one step below the state tiles. */
+const secondaryValueSx = {
+  typography: 'body2',
+  fontWeight: 600,
+  lineHeight: 1.3,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+} as const;
+/* eslint-enable lingui/no-unlocalized-strings */
+
 function StateTile({
   label,
   value,
@@ -297,17 +311,7 @@ function StateTile({
   readonly value: string;
 }): ReactElement {
   return (
-    <Box
-      sx={{
-        flex: 1,
-        minWidth: 0,
-        px: 1,
-        py: 0.75,
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1.25,
-      }}
-    >
+    <Box sx={tileSx}>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
         {label}
       </Typography>
@@ -479,47 +483,56 @@ function FreshSnowTable({ snowpack }: { readonly snowpack: PointSnowpack }) {
   const { t, i18n } = useLingui();
   if (snowpack.fresh.length === 0) {
     return snowpack.cover === 'seasonal' ? null : (
-      <Typography variant="body2">
+      <Typography variant="body2" sx={tileSx}>
         <Trans>Not enough weather history to estimate fresh snow.</Trans>
       </Typography>
     );
   }
   return (
-    <Box
-      component="table"
-      aria-label={t`Fresh snow`}
-      sx={{
-        typography: 'body2',
-        fontVariantNumeric: 'tabular-nums',
-        '& th': { fontWeight: 600 },
-        '& th, & td': { textAlign: 'right' },
-        '& th:first-of-type': { textAlign: 'left' },
-      }}
-    >
-      <thead>
-        <tr>
-          <th scope="col">
-            <Trans>Fresh snow</Trans>
-          </th>
-          <th scope="col">
-            <Trans>Fallen</Trans>
-          </th>
-          <th scope="col">
-            <Trans>Remaining</Trans>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {snowpack.fresh.map(({ hours, fallenCm, retainedCm }) => (
-          <tr key={hours}>
-            <th scope="row">
-              <Trans>Last {hours} h</Trans>
+    <Box sx={tileSx}>
+      <Box
+        component="table"
+        aria-label={t`Fresh snow`}
+        // Labels are the tiles' captions; depths are secondary values.
+        sx={{
+          width: '100%',
+          typography: 'caption',
+          borderCollapse: 'collapse',
+          '& th': { fontWeight: 400, color: 'text.secondary', whiteSpace: 'nowrap' },
+          '& td': secondaryValueSx,
+          '& th, & td': { p: 0, textAlign: 'right', verticalAlign: 'baseline' },
+          '& :is(th, td) + :is(th, td)': { pl: 1.5 },
+          '& th:first-of-type': { textAlign: 'left' },
+        }}
+      >
+        <thead>
+          <tr>
+            <th scope="col">
+              <Trans>Fresh snow</Trans>
             </th>
-            <td>{formatWeatherSnowDepthCentimetres(fallenCm, i18n)}</td>
-            <td>{formatWeatherSnowDepthCentimetres(retainedCm, i18n)}</td>
+            <th scope="col">
+              <Trans>Fallen</Trans>
+            </th>
+            <th scope="col">
+              <Trans>Remaining</Trans>
+            </th>
           </tr>
-        ))}
-      </tbody>
+        </thead>
+        <tbody>
+          {snowpack.fresh.map(({ hours, fallenCm, retainedCm }) => {
+            const days = hours / 24;
+            return (
+              <tr key={hours}>
+                <th scope="row">
+                  <Plural value={days} _1="Last day" other="Last # days" />
+                </th>
+                <td>{formatWeatherSnowDepthCentimetres(fallenCm, i18n)}</td>
+                <td>{formatWeatherSnowDepthCentimetres(retainedCm, i18n)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Box>
     </Box>
   );
 }
@@ -683,9 +696,18 @@ function OpenSnowModelDialog({
     const gridPaths = linePaths(gridDepths, depthY);
     return (
       <>
+        {/* Each shade rasterizes on its own; under the dialog's zoom, shared edges
+            round apart. A 1 px outline in the fill colour closes those seams. */}
         <g shapeRendering="crispEdges">
           {Array.from(stacks, ([shade, path]) => (
-            <path key={shade} d={path} fill={layerColor(shade)} />
+            <path
+              key={shade}
+              d={path}
+              fill={layerColor(shade)}
+              stroke={layerColor(shade)}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
           ))}
         </g>
         {gridPaths.map((path) => (
@@ -842,8 +864,9 @@ function OpenSnowModelDialog({
       slotProps={{
         paper: {
           sx: {
-            // Keep the compact layout through 800 × 680, then scale text and charts together.
-            zoom: 'clamp(1, min(100vw / 800px, 100dvh / 680px), 1.25)',
+            // Larger screens give the season charts width; text and controls keep
+            // the app's size.
+            '@media (min-width: 1000px)': { maxWidth: 800 },
             '@media (max-width: 599.95px)': {
               m: 1,
               width: 'calc(100% - 16px)',
@@ -922,52 +945,61 @@ function OpenSnowModelDialog({
               )}
             </Typography>
           )}
-          <FreshSnowTable snowpack={snowpack} />
+          {/* Two equal tiles under the state tiles; a phone stacks them. */}
           <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: 'flex-end' }}
-            aria-label={t`The IFS cell at ${cellElevation} moved to this point at ${pointElevation}: ${temperatureShift} °C, precipitation ×${precipitationFactor}`}
-            role="group"
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1}
+            sx={{ alignItems: { sm: 'flex-start' } }}
           >
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block' }}
-              >
-                <Trans>IFS grid cell</Trans>
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {cellElevation}
-              </Typography>
-            </Box>
-            <Stack sx={{ alignItems: 'center', minWidth: 0 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
-              >
-                <Trans>
-                  {visibleShift} °C · precipitation ×{precipitationFactor}
-                </Trans>
-              </Typography>
-              <EastIcon
-                aria-hidden="true"
-                sx={{ color: 'text.secondary', fontSize: 20 }}
-              />
-            </Stack>
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block' }}
-              >
-                <Trans>This point</Trans>
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {pointElevation}
-              </Typography>
+            <FreshSnowTable snowpack={snowpack} />
+            {/* Ends align with the table's label and number columns; the adjustment
+                labels the arrow between them. */}
+            <Box
+              role="group"
+              aria-label={t`The IFS cell at ${cellElevation} moved to this point at ${pointElevation}: ${temperatureShift} °C, precipitation ×${precipitationFactor}`}
+              sx={{
+                ...tileSx,
+                display: 'grid',
+                gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+                alignItems: 'end',
+                columnGap: 1,
+              }}
+            >
+              <Box>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block' }}
+                >
+                  <Trans>IFS grid cell</Trans>
+                </Typography>
+                <Box sx={secondaryValueSx}>{cellElevation}</Box>
+              </Box>
+              <Stack sx={{ alignItems: 'center', minWidth: 0 }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
+                >
+                  <Trans>
+                    {visibleShift} °C · precipitation ×{precipitationFactor}
+                  </Trans>
+                </Typography>
+                <EastIcon
+                  aria-hidden="true"
+                  sx={{ color: 'text.secondary', fontSize: 18 }}
+                />
+              </Stack>
+              <Box sx={{ textAlign: 'right' }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block' }}
+                >
+                  <Trans>This point</Trans>
+                </Typography>
+                <Box sx={secondaryValueSx}>{pointElevation}</Box>
+              </Box>
             </Box>
           </Stack>
           {days.length === 0 ? null : (
@@ -993,8 +1025,6 @@ function OpenSnowModelDialog({
                   position: 'relative',
                   cursor: 'crosshair',
                   touchAction: 'pan-y',
-                  outline: (theme) => `1px solid ${theme.palette.divider}`,
-                  borderRadius: 1.25,
                   overflow: 'hidden',
                   '&:focus-visible': {
                     outline: (theme) => `2px solid ${theme.palette.primary.main}`,
@@ -1226,10 +1256,12 @@ function OpenSnowModelDialog({
                 }}
               >
                 <LegendItem>
-                  <Typography variant="caption">
+                  <Typography variant="caption" color="text.secondary">
                     <Trans>Layer density, kg/m³</Trans>
                   </Typography>
-                  <Typography variant="caption">{formatNumber(50, i18n)}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {formatNumber(50, i18n)}
+                  </Typography>
                   <Box
                     aria-hidden="true"
                     sx={{
@@ -1238,12 +1270,14 @@ function OpenSnowModelDialog({
                       background: `linear-gradient(to right, ${powderColor}, ${settledColor} ${String((powderLimit / 63) * 100)}%, ${appColors.brand.deepSpace})`,
                     }}
                   />
-                  <Typography variant="caption">{formatNumber(550, i18n)}+</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {formatNumber(550, i18n)}+
+                  </Typography>
                 </LegendItem>
                 {hasGrid ? (
                   <LegendItem>
                     <LegendSwatch kind="dashed" color={gridColor} />
-                    <Typography variant="caption">
+                    <Typography variant="caption" color="text.secondary">
                       <Trans>IFS grid</Trans>
                     </Typography>
                   </LegendItem>
@@ -1258,7 +1292,7 @@ function OpenSnowModelDialog({
                 )}
                 <LegendItem>
                   <LegendSwatch kind="area" color={forecastShade} />
-                  <Typography variant="caption">
+                  <Typography variant="caption" color="text.secondary">
                     <Trans>Forecast</Trans>
                   </Typography>
                 </LegendItem>

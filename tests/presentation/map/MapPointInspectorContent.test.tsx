@@ -367,7 +367,7 @@ describe('MapPointInspectorContent', () => {
           name:
             cover === 'seasonal'
               ? /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u
-              : /^Now · next 3 h fresh snow remaining from the last 72 h: up to \d+ cm\. Show the snow model$/u,
+              : /^Now · next 3 h fresh snow remaining from the last 7 days: up to \d+ cm\. Show the snow model$/u,
         }),
       );
 
@@ -376,7 +376,7 @@ describe('MapPointInspectorContent', () => {
       });
       expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
       expect(
-        within(dialog).getByRole('rowheader', { name: 'Last 72 h' }),
+        within(dialog).getByRole('rowheader', { name: 'Last 3 days' }),
       ).toBeVisible();
       if (cover === 'unknown') {
         expect(

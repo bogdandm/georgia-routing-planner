@@ -532,7 +532,7 @@ measured depths or evidence of safe travel. The chart draws one solid line per m
 with the band between them shaded. The IFS grid comparison is only in the detailed
 report. Mapped glacier samples are highlighted. Where ice or an uncertain starting cover
 prevents a total estimate, the depth line breaks and fresh snow remaining from the last
-72 hours is reported separately. ICON-EU forecasts five days, so its line is missing on
+7 days is reported separately. ICON-EU forecasts five days, so its line is missing on
 later dates. The chart samples the route about every 2 km (start and finish included, at
 most 16 locations) and reads each in the hour the hiker passes it under **Route
 timing**, for any route length; a location whose model cell has no weather for that hour
@@ -977,38 +977,38 @@ depth comes from the same snow model as the track snow-depth chart: the Weather 
 runs it at the forecast point's elevation on the season weather of its ECMWF IFS cell,
 and track cards run it at their locations on the chart's IFS season weather. When that
 weather cannot be loaded, no snow depth is shown. For mapped ice or an uncertain
-starting cover, the cards show retained fresh snow from the previous 72 hours instead of
-a total, even when none remains. This zero does not mean bare ground. Fresh snow carries
+starting cover, the cards show retained fresh snow from the previous 7 days instead of a
+total, even when none remains. This zero does not mean bare ground. Fresh snow carries
 its own icon, a snowflake with a clock, whose tooltip says that the total depth is
 unknown. When the model has no snow on the ground, the track cards show a struck-through
 snowflake, never on fresh-only values. Activating the **Now** snow value opens a dialog
 with the place and coordinates of the point, the model's current depth, water and bulk
 density, the range of hourly temperature adjustments and the precipitation multiplier.
 The same report opens at the highest point of a track. The report distinguishes how much
-snow fell over the last 24, 72 and 168 hours from how much of that snow remains after
-settling and melt. These windows overlap and end at the current hour. Only complete
-windows are shown. On ice or where older snow may remain, the report omits total depth
-and the seasonal chart. Otherwise the season chart shows one slice per local day through
-the forecast, with forecast time shaded. Each slice stacks modelled layers from the
-ground up at their physical thickness. Darker means denser, from 50 to 550+ kg/m³, not
-older. These are not observed strata: thin neighbouring layers can merge, and snow-free
-days stay blank. The dashed line is the unadjusted IFS grid depth and breaks where it is
-unavailable. Separate panels show daily snowfall and melt as water and the point's
-temperature range, with the freezing line labelled 0 °C. Thin vertical lines mark
-Mondays between month boundaries. Midnight closes the preceding day; a partial day ends
-at its last covered hour. Pointing at a snow layer shows its density. Elsewhere the
-nearest depth, daily snowfall or melt, or temperature extreme is labelled next to its
-marker. The day's summary floats above or below the pointer. The arrow keys read out
-daily bulk values; Home and End jump to the first and last days. The accessible day
-description also lists each layer's thickness and density. On a phone the dialog keeps
-an 8 px margin. On larger screens the entire report, including text, charts and the day
-readout, scales up to 125% as space permits in both dimensions. Temperatures and metric
-values in these cards stay on one line; a temperature too wide for its column is drawn
-in a smaller font instead of wrapping. A row narrower than 252 px moves precipitation
-and wind below the condition. Condition text wraps only between words and hyphenates a
-word too long for its column in the interface language. Activating a row opens a
-non-modal floating 24-hour table for that period that closes on Escape, outside click,
-or panel scroll.
+snow fell over the last day, 3 days and 7 days from how much of that snow remains after
+settling and melt; where only fresh snow is shown, a 30-day window follows. These
+windows overlap and end at the current hour. Only complete windows are shown. On ice or
+where older snow may remain, the report omits total depth and the seasonal chart.
+Otherwise the season chart shows one slice per local day through the forecast, with
+forecast time shaded. Each slice stacks modelled layers from the ground up at their
+physical thickness. Darker means denser, from 50 to 550+ kg/m³, not older. These are not
+observed strata: thin neighbouring layers can merge, and snow-free days stay blank. The
+dashed line is the unadjusted IFS grid depth and breaks where it is unavailable.
+Separate panels show daily snowfall and melt as water and the point's temperature range,
+with the freezing line labelled 0 °C. Thin vertical lines mark Mondays between month
+boundaries. Midnight closes the preceding day; a partial day ends at its last covered
+hour. Pointing at a snow layer shows its density. Elsewhere the nearest depth, daily
+snowfall or melt, or temperature extreme is labelled next to its marker. The day's
+summary floats above or below the pointer. The arrow keys read out daily bulk values;
+Home and End jump to the first and last days. The accessible day description also lists
+each layer's thickness and density. On a phone the dialog keeps an 8 px margin. On
+screens at least 1000 px wide the report widens to 800 px, giving its season charts more
+room, while text and controls keep their size. Temperatures and metric values in these
+cards stay on one line; a temperature too wide for its column is drawn in a smaller font
+instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
+condition. Condition text wraps only between words and hyphenates a word too long for
+its column in the interface language. Activating a row opens a non-modal floating
+24-hour table for that period that closes on Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the
@@ -1036,14 +1036,14 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   an anchored popup with the weather for the next three hours, then coordinates and
   terrain elevation as one label-and-value grid, and the nearest map feature with its
   distance. The weather shows the condition, temperature range, wind, precipitation, and
-  the modelled snow depth when it rounds to at least 1 cm (or the remaining 72-hour
-  fresh snow when total depth is unknown); it is requested once the terrain elevation
-  settles, so the snow model runs at the elevation shown, and a failed request retries
-  when the app becomes visible again. Activating the snow depth opens the same snow
-  model dialog as the Weather panel. For a search, the nearest feature is looked up once
-  the camera arrives and the destination's basemap tiles load; other layers do not delay
-  it. When the provider's original name differs from the displayed name, it appears as a
-  second line in the same **Nearby map feature** group, without its own label. **Google
+  the modelled snow depth when it rounds to at least 1 cm (or the remaining 7-day fresh
+  snow when total depth is unknown); it is requested once the terrain elevation settles,
+  so the snow model runs at the elevation shown, and a failed request retries when the
+  app becomes visible again. Activating the snow depth opens the same snow model dialog
+  as the Weather panel. For a search, the nearest feature is looked up once the camera
+  arrives and the destination's basemap tiles load; other layers do not delay it. When
+  the provider's original name differs from the displayed name, it appears as a second
+  line in the same **Nearby map feature** group, without its own label. **Google
   Search** searches the original name; **Google Search (En)** searches the preferred
   English/display name. If a variant is missing, its search uses the available name
   instead. Neither search adds a country. Coordinate links to external maps belong to

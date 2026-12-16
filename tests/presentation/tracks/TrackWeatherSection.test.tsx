@@ -379,7 +379,7 @@ describe('TrackWeatherSection', () => {
       const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
       expect(
         within(highest).getByLabelText(
-          /fresh snow remaining from the last 72 h: up to 0\scm/u,
+          /fresh snow remaining from the last 7 days: up to 0\scm/u,
         ),
       ).toBeVisible();
       expect(
@@ -387,19 +387,19 @@ describe('TrackWeatherSection', () => {
       ).not.toBeInTheDocument();
       expect(
         within(highest).getByLabelText(
-          'Fresh snow from the last 72 h; total depth unknown',
+          'Fresh snow from the last 7 days; total depth unknown',
         ),
       ).toBeVisible();
       const lowest = screen.getByRole('group', { name: 'Lowest, 2,000\u00a0m' });
       expect(within(lowest).getByLabelText(/snow depth up to/u)).toBeVisible();
       const checkpoint = screen.getByRole('group', { name: /12:00, At .*2,900/u });
       expect(
-        within(checkpoint).getByLabelText(/fresh snow remaining from the last 72 h/u),
+        within(checkpoint).getByLabelText(/fresh snow remaining from the last 7 days/u),
       ).toBeVisible();
       chart.focus();
       await user.keyboard('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
       expect(chart.getAttribute('aria-valuetext')).toMatch(
-        /^6\.0\skm · Glacier · Fresh snow remaining \(72 h\) · IFS 0\scm · ICON-EU 0\scm$/u,
+        /^6\.0\skm · Glacier · Fresh snow remaining \(7 days\) · IFS 0\scm · ICON-EU 0\scm$/u,
       );
       await user.click(screen.getByRole('button', { name: 'Highest point report' }));
       const dialog = await screen.findByRole('dialog', {
@@ -424,7 +424,7 @@ describe('TrackWeatherSection', () => {
       renderSection(expandedPreferences);
 
       const chart = await screen.findByRole('slider', {
-        name: /^Fresh snow remaining from the last 72 h along the route: 0\scm to 0\scm$/u,
+        name: /^Fresh snow remaining from the last 7 days along the route: 0\scm to 0\scm$/u,
       });
       expect(
         screen.getByRole('button', { name: 'Highest point report' }),
@@ -435,7 +435,7 @@ describe('TrackWeatherSection', () => {
       chart.focus();
       await userEvent.setup().keyboard('{End}');
       expect(chart.getAttribute('aria-valuetext')).toMatch(
-        /Glacier · Fresh snow remaining \(72 h\) · IFS 0\scm/u,
+        /Glacier · Fresh snow remaining \(7 days\) · IFS 0\scm/u,
       );
     });
 
@@ -455,7 +455,7 @@ describe('TrackWeatherSection', () => {
       renderSection(expandedPreferences);
 
       const start = screen.getByRole('group', { name: /09:00, Start,/u });
-      await within(start).findByLabelText(/fresh snow remaining from the last 72 h/u);
+      await within(start).findByLabelText(/fresh snow remaining from the last 7 days/u);
       const loaded = snowForcing.fetchSnowForcing.mock.calls.length;
       screen.getByRole('slider', { name: 'Route start' }).focus();
       await user.keyboard('{ArrowRight}');
@@ -482,7 +482,7 @@ describe('TrackWeatherSection', () => {
       renderSection(expandedPreferences);
 
       const start = screen.getByRole('group', { name: /09:00, Start,/u });
-      await within(start).findByLabelText(/fresh snow remaining from the last 72 h/u);
+      await within(start).findByLabelText(/fresh snow remaining from the last 7 days/u);
       const loaded = snowForcing.fetchSnowForcing.mock.calls.length;
       snowForcing.fetchSnowForcing.mockRejectedValue(
         new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
@@ -491,7 +491,9 @@ describe('TrackWeatherSection', () => {
       await user.keyboard('{ArrowRight}');
       const moved = screen.getByRole('group', { name: /09:30, Start,/u });
       expect(
-        await within(moved).findByLabelText(/fresh snow remaining from the last 72 h/u),
+        await within(moved).findByLabelText(
+          /fresh snow remaining from the last 7 days/u,
+        ),
       ).toBeVisible();
       expect(screen.getByText('IFS')).toBeInTheDocument();
       expect(screen.getByText('ICON-EU')).toBeInTheDocument();

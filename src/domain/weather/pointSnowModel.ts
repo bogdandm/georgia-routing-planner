@@ -17,8 +17,12 @@ export interface SnowLayer {
 
 export type SnowCover = 'seasonal' | 'glacier' | 'unknown';
 
+/** Fresh-only points show this window instead of an unknown total depth. */
+const freshWeekHours = 168;
+
 export interface FreshSnow {
-  readonly hours: 24 | 72 | 168;
+  /** The month window serves points whose older snow is unknown. */
+  readonly hours: 24 | 72 | 168 | 720;
   /** Depth at deposition, before any settling or melt. */
   readonly fallenCm: number;
   /** Thickness still attributable to this window in the current column. */
@@ -31,8 +35,8 @@ export interface PointSnowpackRun {
   readonly temperatureCelsius: Float64Array;
   readonly precipitationFactor: number;
   readonly depthCm: Float64Array;
-  /** Retained thickness from the last 72 hours; NaN until fully covered. */
-  readonly fresh72Cm: Float64Array;
+  /** Retained thickness from the last 7 days; NaN until fully covered. */
+  readonly freshWeekCm: Float64Array;
   /** Complete windows ending at the requested current hour, shortest first. */
   readonly fresh: readonly FreshSnow[];
   /** Snow water equivalent in mm, which is also kg per m². */
@@ -81,7 +85,7 @@ export function simulatePointSnowpack(
   const details: SnowRunDetails = {
     precipitationFactor: precipitationFactor(riseKm),
     depthCm: new Float64Array(hours.length),
-    fresh72Cm: new Float64Array(hours.length),
+    freshWeekCm: new Float64Array(hours.length),
     fresh: [],
     temperatureCelsius: new Float64Array(hours.length),
     waterMm: new Float64Array(hours.length),
@@ -110,9 +114,9 @@ export function simulateFreshSnowDepth(
   elevationMeters: number,
   cellElevationMeters: number,
 ): Float64Array {
-  const fresh72Cm = new Float64Array(hours.length);
-  runSnowColumn(hours, (elevationMeters - cellElevationMeters) / 1000, { fresh72Cm });
-  return fresh72Cm;
+  const freshWeekCm = new Float64Array(hours.length);
+  runSnowColumn(hours, (elevationMeters - cellElevationMeters) / 1000, { freshWeekCm });
+  return freshWeekCm;
 }
 
 const layerLimit = 10;
@@ -414,7 +418,7 @@ function summarizeFresh(
 ) {
   let fallenCm = 0;
   let i = index;
-  for (const hours of [24, 72, 168] as const) {
+  for (const hours of [24, 72, freshWeekHours, 720] as const) {
     const start = index - hours + 1;
     if (start < 0) break;
     for (; i >= start; i--) {
@@ -433,16 +437,17 @@ function summarizeFresh(
 function runSnowColumn(
   hours: readonly PointSnowWeatherHour[],
   riseKm: number,
-  output: SnowRunDetails | { depthCm: Float64Array } | { fresh72Cm: Float64Array },
+  output: SnowRunDetails | { depthCm: Float64Array } | { freshWeekCm: Float64Array },
   currentIndex?: number,
 ) {
   const details = 'fresh' in output ? output : undefined;
   const depthCm = 'depthCm' in output ? output.depthCm : null;
-  const fresh72Cm = 'fresh72Cm' in output ? output.fresh72Cm : null;
-  const shares = fresh72Cm ? new Float64Array(details ? 168 : 72) : null;
+  const freshWeekCm = 'freshWeekCm' in output ? output.freshWeekCm : null;
+  // The point report also summarizes the month window.
+  const shares = freshWeekCm ? new Float64Array(details ? 720 : freshWeekHours) : null;
   const column = createColumn(shares);
   const factor = details?.precipitationFactor ?? precipitationFactor(riseKm);
-  fresh72Cm?.fill(NaN, 0, 71);
+  freshWeekCm?.fill(NaN, 0, freshWeekHours - 1);
   let index = 0;
   for (const hour of hours) {
     const air = adjustedTemperature(hour, riseKm);
@@ -476,8 +481,9 @@ function runSnowColumn(
       snapshot,
     );
     if (depthCm) depthCm[index] = 100 * height;
-    if (shares && fresh72Cm) {
-      if (index >= 71) fresh72Cm[index] = retainedCm(column, shares, index - 71);
+    if (shares && freshWeekCm) {
+      if (index >= freshWeekHours - 1)
+        freshWeekCm[index] = retainedCm(column, shares, index - freshWeekHours + 1);
       if (details && index === currentIndex)
         summarizeFresh(details, column, shares, index);
     }

@@ -63,7 +63,7 @@ marker's weather on the map. Do not mix both kinds in one group.
   directly with the signed percentage; omit redundant `Grade` and `Average` labels in
   compact metric rows.
 - Snow has three icons: a snowflake for modelled total depth, a smaller snowflake with a
-  clock for fresh snow of the last 72 hours where the total is unknown, and a
+  clock for fresh snow of the last 7 days where the total is unknown, and a
   struck-through snowflake for no snow on the ground. Each carries a tooltip with its
   meaning, so values need no text prefix.
 - Keep the same metric-to-icon mapping across panels. A compact row may wrap as complete

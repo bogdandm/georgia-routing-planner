@@ -59,7 +59,7 @@ interface KnownSample {
 /** Runs of consecutive samples with a depth, which lines and shading never bridge. */
 function knownRuns(
   samples: readonly TrackSnowDepthSample[],
-  quantity: 'snowDepthCm' | 'fresh72Cm',
+  quantity: 'snowDepthCm' | 'freshWeekCm',
 ): readonly KnownSample[][] {
   const runs: KnownSample[][] = [];
   let run: KnownSample[] = [];
@@ -85,12 +85,12 @@ function snowDepthAt(samples: readonly TrackSnowDepthSample[], distanceMeters: n
   const after = samples[afterIndex];
   if (after === undefined) return null;
   const before = samples[afterIndex - 1];
-  const afterDepth = after.snowDepthCm ?? after.fresh72Cm;
+  const afterDepth = after.snowDepthCm ?? after.freshWeekCm;
   if (after.distanceMeters === distanceMeters) {
     return { cover: after.cover, depth: afterDepth };
   }
   if (before === undefined) return null;
-  const beforeDepth = before.snowDepthCm ?? before.fresh72Cm;
+  const beforeDepth = before.snowDepthCm ?? before.freshWeekCm;
   const fraction =
     (distanceMeters - before.distanceMeters) /
     (after.distanceMeters - before.distanceMeters);
@@ -143,7 +143,7 @@ function SnowDepthChart({
   );
   const runs = lines.flatMap((line) =>
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Numeric sample field names.
-    (['snowDepthCm', 'fresh72Cm'] as const).flatMap((quantity) =>
+    (['snowDepthCm', 'freshWeekCm'] as const).flatMap((quantity) =>
       knownRuns(line.samples, quantity).map((run) => ({ line, quantity, run })),
     ),
   );
@@ -280,8 +280,8 @@ function SnowDepthChart({
   const label = !hasFresh
     ? t`Snow depth along the route: ${minimumLabel} to ${maximumLabel}`
     : hasSeasonal
-      ? t`Snow depth and fresh snow remaining from the last 72 h along the route`
-      : t`Fresh snow remaining from the last 72 h along the route: ${minimumLabel} to ${maximumLabel}`;
+      ? t`Snow depth and fresh snow remaining from the last 7 days along the route`
+      : t`Fresh snow remaining from the last 7 days along the route: ${minimumLabel} to ${maximumLabel}`;
   const hoverParts: string[] = [];
   if (hoverDistance !== null) {
     hoverParts.push(formatTrackDistance(hoverDistance, i18n));
@@ -301,7 +301,7 @@ function SnowDepthChart({
     hoverParts.push(...totals);
     if (fresh.length > 0) {
       hoverParts.push(glacier ? t`Glacier` : t`Old snow cover unknown`);
-      hoverParts.push(t`Fresh snow remaining (72 h)`, ...fresh);
+      hoverParts.push(t`Fresh snow remaining (7 days)`, ...fresh);
     }
   }
   const readout = hoverParts.join(' · ');
@@ -426,7 +426,7 @@ function SnowDepthChart({
                 stroke={line.color}
                 strokeWidth={single ? 4 : 1.5}
                 strokeDasharray={
-                  hasSeasonal && quantity === 'fresh72Cm' ? '4 3' : undefined
+                  hasSeasonal && quantity === 'freshWeekCm' ? '4 3' : undefined
                 }
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -497,7 +497,7 @@ function SnowDepthChart({
             </Typography>
           ))}
           {hasFresh && hasSeasonal ? (
-            // Dashed runs carry only the fresh snow of the last 72 hours.
+            // Dashed runs carry only the fresh snow of the last 7 days.
             <Typography
               variant="caption"
               color="text.secondary"
@@ -601,7 +601,7 @@ function SnowDepthChart({
           ) : null}
           {hasSeasonal && hasFresh ? (
             <Typography variant="caption" color="text.secondary">
-              <Trans>Dashed or dotted: fresh snow remaining (72 h)</Trans>
+              <Trans>Dashed or dotted: fresh snow remaining (7 days)</Trans>
             </Typography>
           ) : null}
         </Stack>
@@ -771,11 +771,11 @@ export function TrackSnowDepthForecast({
     },
   ].filter((line) =>
     line.samples.some(
-      (sample) => sample.snowDepthCm !== null || sample.fresh72Cm !== null,
+      (sample) => sample.snowDepthCm !== null || sample.freshWeekCm !== null,
     ),
   );
   const hasFresh = lines.some((line) =>
-    line.samples.some((sample) => sample.fresh72Cm !== null),
+    line.samples.some((sample) => sample.freshWeekCm !== null),
   );
   const hasSeasonal = lines.some((line) =>
     line.samples.some((sample) => sample.snowDepthCm !== null),
@@ -791,7 +791,11 @@ export function TrackSnowDepthForecast({
   }
 
   return titled(
-    !hasFresh ? t`Snow depth` : hasSeasonal ? t`Snow` : t`Fresh snow remaining (72 h)`,
+    !hasFresh
+      ? t`Snow depth`
+      : hasSeasonal
+        ? t`Snow`
+        : t`Fresh snow remaining (7 days)`,
     <SnowDepthChart
       lines={lines}
       hasFresh={hasFresh}

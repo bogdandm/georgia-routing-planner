@@ -621,7 +621,7 @@ function periodDisplayValues(
   if (fresh != null) {
     snowDepth = formatWeatherSnowDepthCentimetres(fresh, i18n);
     snowDepthLabel = i18n._(
-      msg`${label} fresh snow remaining from the last 72 h: up to ${snowDepth}`,
+      msg`${label} fresh snow remaining from the last 7 days: up to ${snowDepth}`,
     );
   } else if (
     snowDepthCm !== null &&
@@ -974,7 +974,7 @@ function CurrentSummary({
               kind={values.snowKind}
               label={
                 values.snowKind === 'freshSnow'
-                  ? t`Fresh snow left · 72 h`
+                  ? t`Fresh snow left · 7 days`
                   : t`Snow depth`
               }
               value={values.snowDepth}
@@ -1199,7 +1199,7 @@ export function MapPointWeather({
                   kind={values.snowKind}
                   label={
                     values.snowKind === 'freshSnow'
-                      ? t`Fresh snow from the last 72 h; total depth unknown`
+                      ? t`Fresh snow from the last 7 days; total depth unknown`
                       : t`Snow depth`
                   }
                   value={values.snowDepth}
@@ -1452,7 +1452,7 @@ function SummaryPeriod({
                   kind={values.snowKind}
                   label={
                     values.snowKind === 'freshSnow'
-                      ? t`Fresh snow from the last 72 h; total depth unknown`
+                      ? t`Fresh snow from the last 7 days; total depth unknown`
                       : t`${label} snow depth`
                   }
                   value={values.snowDepth}
@@ -1574,7 +1574,7 @@ export function DailyPeriodRow({
             kind={values.snowKind}
             label={
               values.snowKind === 'freshSnow'
-                ? t`Fresh snow from the last 72 h; total depth unknown`
+                ? t`Fresh snow from the last 7 days; total depth unknown`
                 : t`${label} snow depth`
             }
             value={values.snowDepth}

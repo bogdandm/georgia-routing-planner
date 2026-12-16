@@ -19,11 +19,6 @@ msgstr ""
 msgid "{centimetres} cm"
 msgstr "{centimetres} см"
 
-#. js-lingui-id: Exlsu2
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "{days, plural, =1 {Last day} other {Last # days}}"
-msgstr "{days, plural, =1 {За сутки} one {За # сутки} few {За # суток} many {За # суток} other {За # суток}}"
-
 #. js-lingui-id: EepNRE
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "{density} kg/m³"
@@ -171,6 +166,11 @@ msgstr "{periodKind, select, current {Плохая видимость больш
 msgid "{periodKind, select, current {Reduced visibility for most of the interval} day {Reduced visibility for most of the day} other {Reduced visibility for most of the night}}"
 msgstr "{periodKind, select, current {Ухудшение видимости большую часть интервала} day {Ухудшение видимости большую часть дня} other {Ухудшение видимости большую часть ночи}}"
 
+#. js-lingui-id: PJnBo7
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{retained} left"
+msgstr "осталось {retained}"
+
 #. js-lingui-id: kHCM7U
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{sky, select, clear {Clear with isolated showers} mostly_clear {Mostly clear with isolated showers} partly_cloudy {Partly cloudy with isolated showers} mostly_cloudy {Mostly cloudy with isolated showers} other {Overcast with isolated showers}}"
@@ -256,10 +256,10 @@ msgstr "{time}: ветер {speed} м/с, опасный"
 msgid "{time} wind {speed} metres per second, strong"
 msgstr "{time}: ветер {speed} м/с, сильный"
 
-#. js-lingui-id: dc9wZI
+#. js-lingui-id: iAV_ty
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "{visibleShift} °C · precipitation ×{precipitationFactor}"
-msgstr "{visibleShift} °C · осадки ×{precipitationFactor}"
+msgid "{windowDays, plural, =1 {Fresh snow, last day} other {Fresh snow, last # days}}"
+msgstr "{windowDays, plural, =1 {Свежий снег за сутки} one {Свежий снег за # сутки} few {Свежий снег за # суток} many {Свежий снег за # суток} other {Свежий снег за # суток}}"
 
 #. js-lingui-id: USukLP
 #: src/presentation/weather/WeatherPanel.tsx
@@ -366,11 +366,6 @@ msgstr "Вечерний туман"
 msgid "Expand hourly forecast"
 msgstr "Развернуть почасовой прогноз"
 
-#. js-lingui-id: pSAaUo
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Fallen"
-msgstr "Выпало"
-
 #. js-lingui-id: 8v4JhY
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Fog"
@@ -466,10 +461,10 @@ msgstr "Сетка IFS"
 msgid "IFS grid {grid}"
 msgstr "Сетка IFS {grid}"
 
-#. js-lingui-id: 284pye
+#. js-lingui-id: NPi3-x
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "IFS grid cell"
-msgstr "Ячейка сетки IFS"
+msgid "IFS grid cell at {cellElevation}, adjusted to this point: {temperatureShift} °C, precipitation ×{precipitationFactor}"
+msgstr "Ячейка сетки IFS на высоте {cellElevation}, поправка для этой точки: {temperatureShift} °C, осадки ×{precipitationFactor}"
 
 #. js-lingui-id: v_j_wB
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -671,11 +666,6 @@ msgstr "Дождь со снегом"
 msgid "Rain with sunny intervals"
 msgstr "Дождь с прояснениями"
 
-#. js-lingui-id: ZNo5k1
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Remaining"
-msgstr "Осталось"
-
 #. js-lingui-id: 6gRgw8
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Retry"
@@ -766,16 +756,6 @@ msgstr "t (°C)"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Temperature, °C"
 msgstr "Температура, °C"
-
-#. js-lingui-id: IXA31I
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "The IFS cell at {cellElevation} moved to this point at {pointElevation}: {temperatureShift} °C, precipitation ×{precipitationFactor}"
-msgstr "Ячейка IFS на высоте {cellElevation} перенесена в эту точку на высоте {pointElevation}: {temperatureShift} °C, осадки ×{precipitationFactor}"
-
-#. js-lingui-id: jjotHJ
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "This point"
-msgstr "Эта точка"
 
 #. js-lingui-id: OyW0XY
 #: src/presentation/weather/weatherConditionLabels.ts

@@ -542,9 +542,9 @@ describe('TrackWeatherSection', () => {
         /^Highest point of the track · -?\d+\.\d{5}, -?\d+\.\d{5}$/u,
       );
       expect(
-        within(dialog).getByRole('group', {
-          name: /^The IFS cell at 2,000 m moved to this point at 2,900 m: -4\.5…-2\.7 °C/u,
-        }),
+        within(dialog).getByText(
+          /^IFS grid cell at 2,000 m, adjusted to this point: -4\.5…\u200b-2\.7 °C/u,
+        ),
       ).toBeVisible();
       expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
       expect(

@@ -376,7 +376,9 @@ describe('MapPointInspectorContent', () => {
       });
       expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
       expect(
-        within(dialog).getByRole('rowheader', { name: 'Last 3 days' }),
+        within(within(dialog).getByRole('group', { name: 'Fresh snow' })).getByText(
+          'Fresh snow, last 3 days',
+        ),
       ).toBeVisible();
       if (cover === 'glacier') {
         expect(

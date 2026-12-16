@@ -476,9 +476,7 @@ describe('WeatherPanel', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('slider')).not.toBeInTheDocument();
     expect(within(dialog).queryByText('Layer density, kg/m³')).not.toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('group', { name: /: 0 °C, precipitation/u }),
-    ).toBeVisible();
+    expect(within(dialog).getByText(/: 0 °C, precipitation/u)).toBeVisible();
   });
 
   const layeredDay: PointSnowpackDay = {
@@ -569,10 +567,17 @@ describe('WeatherPanel', () => {
       await user.click(current);
       const dialog = within(await screen.findByRole('dialog'));
       expect(dialog.getByText(message)).toBeVisible();
-      const table = within(dialog.getByRole('table', { name: 'Fresh snow' }));
-      expect(table.getByRole('row', { name: 'Last day 3 cm 0 cm' })).toBeVisible();
-      expect(table.getByRole('row', { name: 'Last 3 days 8 cm 0 cm' })).toBeVisible();
-      expect(table.getByRole('row', { name: 'Last 7 days 17 cm 6 cm' })).toBeVisible();
+      const fresh = within(dialog.getByRole('group', { name: 'Fresh snow' }));
+      const tile = (label: string) => fresh.getByText(label).parentElement;
+      expect(tile('Fresh snow, last day')).toHaveTextContent(
+        'Fresh snow, last day3 cm0 cm left',
+      );
+      expect(tile('Fresh snow, last 3 days')).toHaveTextContent(
+        'Fresh snow, last 3 days8 cm0 cm left',
+      );
+      expect(tile('Fresh snow, last 7 days')).toHaveTextContent(
+        'Fresh snow, last 7 days17 cm6 cm left',
+      );
       expect(dialog.queryByRole('slider')).not.toBeInTheDocument();
       expect(dialog.queryByText('Snow depth')).not.toBeInTheDocument();
       expect(dialog.queryByText('30 cm')).not.toBeInTheDocument();
@@ -716,12 +721,12 @@ describe('WeatherPanel', () => {
       { coordinate: gridCoordinate, startDate: '2026-07-18', endDate: '2026-07-21' },
     ]);
     expect(
-      within(dialog).getByRole('row', { name: 'Last 3 days 8 cm 0 cm' }),
-    ).toBeVisible();
+      within(dialog).getByText('Fresh snow, last 3 days').parentElement,
+    ).toHaveTextContent('Fresh snow, last 3 days8 cm0 cm left');
     expect(
-      within(dialog).getByRole('group', {
-        name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.2…-0.7 °C, precipitation ×1.12',
-      }),
+      within(dialog).getByText(
+        'IFS grid cell at 1,000 m, adjusted to this point: -1.2…\u200b-0.7 °C, precipitation ×1.12',
+      ),
     ).toBeVisible();
     const season = within(dialog).getByRole('slider', {
       name: 'Day of the snow season',
@@ -737,24 +742,24 @@ describe('WeatherPanel', () => {
     const depth = season.querySelector('svg');
     const fills = depth?.querySelectorAll('g[shape-rendering="crispEdges"] path');
     expect(fills).toHaveLength(2);
-    // 60 cm spans 120 units. The denser ten centimetres swap from bottom to top.
+    // 60 cm spans 140 units. The denser ten centimetres swap from bottom to top.
     const dark = fills?.[0];
     const light = fills?.[1];
     expect(dark?.getAttribute('d')).toBe(
-      'M 0 134 H 1 V 114 H 0 ZM 1 94 H 2 V 74 H 1 ZM 3 134 H 4 V 114 H 3 Z',
+      'M 0 158 H 1 V 134.66666666666666 H 0 ZM 1 111.33333333333334 H 2 V 88 H 1 ZM 3 158 H 4 V 134.66666666666666 H 3 Z',
     );
     expect(light?.getAttribute('d')).toBe(
-      'M 0 114 H 1 V 74 H 0 ZM 1 134 H 2 V 94 H 1 ZM 3 114 H 4 V 74 H 3 Z',
+      'M 0 134.66666666666666 H 1 V 88 H 0 ZM 1 158 H 2 V 111.33333333333334 H 1 ZM 3 134.66666666666666 H 4 V 88 H 3 Z',
     );
     expect(dark?.getAttribute('fill')).toContain(`${appColors.brand.deepSpace} 69.`);
     expect(dark?.getAttribute('fill')).not.toContain(appColors.surface.panel);
     expect(light?.getAttribute('fill')).toContain(appColors.surface.panel);
     const strokes = depth?.querySelectorAll('g[stroke-dasharray="4 3"] path');
     expect(Array.from(strokes ?? [], (path) => path.getAttribute('d'))).toEqual([
-      'M 0.5 14 L 1.5 74',
-      'M 0.5 14 L 1.5 74',
-      'M 3.48 104 L 3.52 104',
-      'M 3.48 104 L 3.52 104',
+      'M 0.5 18 L 1.5 88',
+      'M 0.5 18 L 1.5 88',
+      'M 3.48 123 L 3.52 123',
+      'M 3.48 123 L 3.52 123',
     ]);
     expect(strokes?.[0]).toHaveAttribute('stroke', appColors.surface.panel);
     expect(strokes?.[1]).toHaveAttribute('stroke', appColors.text.primary);
@@ -776,9 +781,9 @@ describe('WeatherPanel', () => {
     expect(season.getAttribute('aria-valuetext')).not.toMatch(/Layers|IFS grid/u);
     await user.keyboard('{Home}');
     expect(season).toHaveAttribute('aria-valuenow', '0');
-    // At 125% zoom a 264-unit plot including the month axis is 330 px tall.
+    // Drawn 1.25 px per unit, the 316-unit plot including the month axis is 395 px tall.
     vi.spyOn(season, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(20, 40, 500, 330),
+      new DOMRect(20, 40, 500, 395),
     );
     const hover = (index: number, y: number) => {
       fireEvent.pointerMove(season, {
@@ -787,32 +792,37 @@ describe('WeatherPanel', () => {
       });
       return season.querySelector('output');
     };
-    expect(hover(0, 14)).toHaveTextContent('IFS grid 60 cm');
-    expect(hover(0, 71)).toHaveTextContent('30 cm');
-    expect(hover(0, 96)).toHaveTextContent('100 kg/m³');
-    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
-      bottom: '4px',
-    });
-    expect(hover(0, 127)).toHaveTextContent('400 kg/m³');
-    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
-      top: '4px',
-    });
-    expect(hover(1, 127)).toHaveTextContent('100 kg/m³');
-    expect(hover(3, 104)).toHaveTextContent('100 kg/m³');
-    expect(hover(2, 96)).toHaveTextContent('0 cm');
+    const readout = () => {
+      const box = within(season).getByText('Sat, Jul 18').parentElement;
+      if (box === null) throw new Error('The day readout has no box');
+      return getComputedStyle(box);
+    };
+    expect(hover(0, 17)).toHaveTextContent('IFS grid 60 cm');
+    expect(hover(0, 85)).toHaveTextContent('30 cm');
+    expect(hover(0, 115)).toHaveTextContent('100 kg/m³');
+    // The readout hangs below a marker in the upper half and above one in the lower half.
+    expect(readout().bottom).toBe('auto');
+    expect(readout().top).toMatch(/^calc\(\d+(\.\d+)?% \+ 14px\)$/u);
+    expect(hover(0, 152)).toHaveTextContent('400 kg/m³');
+    expect(readout().top).toBe('auto');
+    expect(readout().bottom).toMatch(/^calc\(\d+(\.\d+)?% \+ 14px\)$/u);
+    expect(hover(1, 152)).toHaveTextContent('100 kg/m³');
+    expect(hover(3, 124)).toHaveTextContent('100 kg/m³');
+    expect(hover(2, 115)).toHaveTextContent('0 cm');
     expect(season).toHaveAttribute('aria-valuenow', '2');
-    expect(hover(0, 152)).toHaveTextContent('+20 mm');
-    expect(hover(2, 187)).toHaveTextContent('−60 mm');
+    expect(hover(0, 182)).toHaveTextContent('+20 mm');
+    expect(hover(2, 224)).toHaveTextContent('−60 mm');
     // Just above zero, the short melt bar is closer than the tall snowfall bar.
-    expect(hover(3, 160)).toHaveTextContent('−1.0 mm');
-    expect(hover(3, 152)).toHaveTextContent('+20 mm');
-    expect(hover(0, 224)).toHaveTextContent('-2 °C');
-    expect(hover(0, 246)).toHaveTextContent('-8 °C');
-    expect(hover(0, 255)).toBeNull();
+    expect(hover(3, 192)).toHaveTextContent('−1.0 mm');
+    expect(hover(3, 182)).toHaveTextContent('+20 mm');
+    expect(hover(0, 268)).toHaveTextContent('-2 °C');
+    expect(hover(0, 294)).toHaveTextContent('-8 °C');
+    expect(hover(0, 305)).toBeNull();
     fireEvent.pointerLeave(season);
     const zero = within(season).getByText('0 °C');
     const freezingLine = season.querySelector('line[stroke-dasharray="4 3"]');
-    expect(parseFloat(getComputedStyle(zero).top) + 7).toBeCloseTo(
+    // The label's top is a percent of its 68-unit panel; its 18-unit line centres on 0 °C.
+    expect((parseFloat(getComputedStyle(zero).top) / 100) * 68 + 9).toBeCloseTo(
       Number(freezingLine?.getAttribute('y1')),
       2,
     );
@@ -861,7 +871,7 @@ describe('WeatherPanel', () => {
       if (length !== 1) expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
       const slider = screen.getByRole('slider');
       const depth = slider.querySelector('svg');
-      expect(depth).toHaveAttribute('viewBox', `0 0 ${String(length)} 136`);
+      expect(depth).toHaveAttribute('viewBox', `0 0 ${String(length)} 160`);
       expect(depth).toHaveStyle({ width: '100%' });
       const fills = depth?.querySelectorAll('g[shape-rendering] path');
       expect(fills).toHaveLength(Math.min(64, length));
@@ -889,7 +899,7 @@ describe('WeatherPanel', () => {
         }
       }
       const grid = depth?.querySelector('path[stroke-width="1.5"]');
-      if (length === 1) expect(grid).toHaveAttribute('d', 'M 0.495 134 L 0.505 134');
+      if (length === 1) expect(grid).toHaveAttribute('d', 'M 0.495 158 L 0.505 158');
       else expect(grid).toBeNull();
       expect(slider.getAttribute('aria-valuetext')).toContain('30 cm · 40 kg/m³');
     },

@@ -4,7 +4,7 @@ import {
   simulateFreshSnowDepth,
   simulatePointSnowpack,
   simulateSnowDepth,
-  snowCleared,
+  snowClearedIndex,
   type PointSnowWeatherHour,
 } from '@/domain/weather/pointSnowModel';
 
@@ -231,7 +231,7 @@ describe('fresh snow', () => {
   });
 });
 
-describe('snowCleared', () => {
+describe('snowClearedIndex', () => {
   const start = '2026-07-01T01:00';
 
   it('requires a full rolling month at +6 °C after elevation adjustment', () => {
@@ -243,14 +243,16 @@ describe('snowCleared', () => {
       }),
       start,
     );
-    expect(snowCleared(hours, 2000, 1000, '2026-07-31')).toBe(false);
-    expect(snowCleared(hours, 2000, 1000, '2026-08-01')).toBe(true);
-    expect(snowCleared(hours, 2001, 1000, '2026-08-01')).toBe(false);
+    expect(snowClearedIndex(hours, 2000, 1000, '2026-07-31')).toBeNull();
+    expect(hours[snowClearedIndex(hours, 2000, 1000, '2026-08-01') ?? -1]?.time).toBe(
+      '2026-08-01T00:00',
+    );
+    expect(snowClearedIndex(hours, 2001, 1000, '2026-08-01')).toBeNull();
   });
 
   it('does not accept a bare surface while the metre of old snow survives', () => {
     const hours = weatherHours(720, () => ({ temperatureCelsius: 12 }), start);
-    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
+    expect(snowClearedIndex(hours, 0, 0, '2026-07-31')).toBeNull();
   });
 
   it('requires a common zero at midnight and never borrows the forecast thaw', () => {
@@ -262,9 +264,11 @@ describe('snowCleared', () => {
       }),
       start,
     );
-    expect(snowCleared(hours.slice(0, 719), 0, 0, '2026-07-31')).toBe(false);
-    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
-    expect(snowCleared(hours, 0, 0, '2026-08-01')).toBe(true);
+    expect(snowClearedIndex(hours.slice(0, 719), 0, 0, '2026-07-31')).toBeNull();
+    expect(snowClearedIndex(hours, 0, 0, '2026-07-31')).toBeNull();
+    expect(hours[snowClearedIndex(hours, 0, 0, '2026-08-01') ?? -1]?.time).toBe(
+      '2026-08-01T00:00',
+    );
   });
 
   it('does not treat the end of a partial day as midnight', () => {
@@ -273,6 +277,6 @@ describe('snowCleared', () => {
       () => ({ temperatureCelsius: 15 }),
       '2026-07-01T00:00',
     );
-    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
+    expect(snowClearedIndex(hours, 0, 0, '2026-07-31')).toBeNull();
   });
 });

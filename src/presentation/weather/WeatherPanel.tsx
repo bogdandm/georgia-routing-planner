@@ -35,6 +35,7 @@ import {
   type PointWeatherForecast,
   type PointWeatherForecastDay,
   type PointWeatherForecastPeriod,
+  type PointSnowpack,
 } from '@/application/weather/GetPointWeatherForecast';
 import {
   PointWeatherForecastError,
@@ -575,11 +576,21 @@ interface PeriodDisplayValues {
   readonly condition: string;
 }
 
+/** A seasonal 0 cm still leads to the report when snow fell and melted recently. */
+function hasRecentSeasonalSnowfall(snowpack: PointSnowpack | null): boolean {
+  return (
+    snowpack !== null &&
+    snowpack.cover === 'seasonal' &&
+    snowpack.fresh.some((row) => row.fallenCm > 0)
+  );
+}
+
 /** Visible period values and their spoken labels, prefixed with the period `label`. */
 function periodDisplayValues(
   period: PointWeatherForecastPeriod,
   label: string,
   i18n: I18n,
+  recentSnowfall = false,
 ): PeriodDisplayValues {
   const minimumTemperature = Math.round(period.temperatureMinCelsius).toString();
   const maximumTemperature = Math.round(period.temperatureMaxCelsius).toString();
@@ -609,7 +620,10 @@ function periodDisplayValues(
     snowDepthLabel = i18n._(
       msg`${label} fresh snow remaining from the last 72 h: up to ${snowDepth}`,
     );
-  } else if (snowDepthCm !== null && hasVisibleWeatherSnowDepth(snowDepthCm)) {
+  } else if (
+    snowDepthCm !== null &&
+    (recentSnowfall || hasVisibleWeatherSnowDepth(snowDepthCm))
+  ) {
     snowDepth = formatWeatherSnowDepthCentimetres(snowDepthCm, i18n);
     const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
       snowDepthCm,
@@ -839,7 +853,12 @@ function CurrentSummary({
   const { i18n, t } = useLingui();
   const label = t`Now · next 3 h`;
   const period = forecast.currentThreeHours;
-  const values = periodDisplayValues(period, label, i18n);
+  const values = periodDisplayValues(
+    period,
+    label,
+    i18n,
+    hasRecentSeasonalSnowfall(forecast.snowpack),
+  );
   const [snowModelOpen, setSnowModelOpen] = useState(false);
   const snowDepthLabel = values.snowDepthLabel;
   const currentDate = dateLabels.longWeekdayDayMonth.format(
@@ -1076,8 +1095,13 @@ export function MapPointWeather({
   } else {
     const { forecast } = current;
     const period = forecast.currentThreeHours;
-    const values = periodDisplayValues(period, label, i18n);
     const snowpack = forecast.snowpack;
+    const values = periodDisplayValues(
+      period,
+      label,
+      i18n,
+      hasRecentSeasonalSnowfall(snowpack),
+    );
     const snowDepthLabel = values.snowDepthLabel;
     content = (
       <Box sx={layoutSx}>

@@ -391,4 +391,63 @@ describe('MapPointInspectorContent', () => {
       ).toContain('Layers from ground up:');
     },
   );
+
+  it.each([
+    [5, true],
+    [0, false],
+  ])(
+    'keeps the snow model behind 0 cm only after recent snow melted (%s mm)',
+    async (precipitationMm, reachable) => {
+      // A warm history with one cold hour of snow that melts before the forecast.
+      const snowForcing: SnowForcingGateway = {
+        fetchSnowForcing: ({ coordinates, startDate, endDate }) => {
+          const start = Date.parse(startDate);
+          const length = (Date.parse(endDate) - start) / 3_600_000 + 24;
+          const hours = Array.from({ length }, (_, index) => {
+            const time = new Date(start + index * 3_600_000).toISOString().slice(0, 16);
+            const snowing = time === '2026-07-17T08:00';
+            return {
+              time,
+              temperatureCelsius: snowing ? -5 : 25,
+              precipitationMm: snowing ? precipitationMm : 0,
+              relativeHumidityPercent: 90,
+              shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
+            };
+          });
+          return Promise.resolve(
+            coordinates.map(() => ({ cellElevationMeters: 1_000, hours })),
+          );
+        },
+      };
+      const services = createTestServices({ snowForcing });
+      renderContent(
+        <MapPointInspectorContent
+          inspection={{
+            status: 'open',
+            coordinate,
+            elevation: { status: 'available', meters: 1_000 },
+            nearbyPoi: { status: 'none' },
+          }}
+          actions={null}
+          onClose={() => undefined}
+        />,
+        services,
+      );
+
+      const weather = screen.getByRole('group', { name: 'Weather forecast' });
+      await within(weather).findByLabelText(/^Now · next 3 h wind /u);
+      if (!reachable) {
+        expect(
+          within(weather).queryByRole('button', { name: /Show the snow model/u }),
+        ).not.toBeInTheDocument();
+        return;
+      }
+      const open = within(weather).getByRole('button', {
+        name: 'Now · next 3 h snow depth up to 0 centimetres. Show the snow model',
+      });
+      expect(open).toHaveTextContent('0 cm');
+      await userEvent.setup().click(open);
+      expect(await screen.findByRole('dialog')).toBeVisible();
+    },
+  );
 });

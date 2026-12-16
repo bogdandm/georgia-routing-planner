@@ -4,16 +4,21 @@ import type {
   SnowForcingModel,
   SnowForcingSeries,
 } from '@/application/ports/WeatherForecastGateway';
-import { snowCleared, type SnowCover } from '@/domain/weather/pointSnowModel';
+import { snowClearedIndex, type SnowCover } from '@/domain/weather/pointSnowModel';
 
 const dayMs = 86_400_000;
 const shortestHistory = 30;
 const longestHistory = 365;
 
-/** Coverage at the highest non-glacier sample sharing this weather cell. */
-export interface SnowHistory extends SnowForcingSeries {
-  readonly checkedElevation: number | null;
+export interface SnowClearance {
   readonly cover: SnowCover;
+  /** Confirmed bare midnight in `hours`; null unless seasonal. */
+  readonly clearedIndex: number | null;
+}
+
+/** Coverage at the highest non-glacier sample sharing this weather cell. */
+export interface SnowHistory extends SnowForcingSeries, SnowClearance {
+  readonly checkedElevation: number | null;
 }
 
 /** A request-size estimate only. Neither the solstice nor elevation resets snow. */
@@ -38,22 +43,24 @@ function initialDays(date: number, latitude: number, meters: number): number {
 }
 
 /** Route samples can share a cell while lying on different surfaces or elevations. */
-export function snowCover(
+export function snowClearance(
   series: SnowHistory,
   elevationMeters: number,
   firstDate: string,
   glacier: boolean,
-): SnowCover {
-  if (glacier) return 'glacier';
-  if (series.checkedElevation === elevationMeters) return series.cover;
-  return snowCleared(
+): SnowClearance {
+  if (glacier) return { cover: 'glacier', clearedIndex: null };
+  if (series.checkedElevation === elevationMeters)
+    return { cover: series.cover, clearedIndex: series.clearedIndex };
+  const clearedIndex = snowClearedIndex(
     series.hours,
     elevationMeters,
     series.cellElevationMeters,
     firstDate,
-  )
-    ? 'seasonal'
-    : 'unknown';
+  );
+  return clearedIndex === null
+    ? { cover: 'unknown', clearedIndex: null }
+    : { cover: 'seasonal', clearedIndex };
 }
 
 interface SnowRequest {
@@ -95,10 +102,17 @@ export async function loadSnowHistory(
       signal.throwIfAborted();
       const startDate = daysBack(lookback);
       const batch = coordinates.filter((_, index) => indices.includes(index));
-      const rows = await gateway.fetchSnowForcing(
-        { coordinates: batch, model, startDate, endDate },
-        signal,
-      );
+      let rows: readonly SnowForcingSeries[];
+      try {
+        rows = await gateway.fetchSnowForcing(
+          { coordinates: batch, model, startDate, endDate },
+          signal,
+        );
+      } catch (error) {
+        // Older weather only resolves old cover; keep the recent window as fresh-only.
+        if (signal.aborted || endDate === input.endDate) throw error;
+        return;
+      }
       signal.throwIfAborted();
       const pending: number[] = [];
       for (const [row, index] of indices.entries()) {
@@ -116,7 +130,7 @@ export async function loadSnowHistory(
             continue;
         }
         const hours = newer ? older.hours.concat(newer.hours) : older.hours;
-        const cover =
+        const clearedIndex =
           elevation === null
             ? 'glacier'
             : snowCleared(hours, elevation, older.cellElevationMeters, firstDate)
@@ -127,6 +141,7 @@ export async function loadSnowHistory(
           hours,
           checkedElevation: elevation,
           cover,
+          clearedIndex,
         };
         if (
           cover === 'unknown' &&

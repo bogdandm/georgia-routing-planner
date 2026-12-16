@@ -1213,6 +1213,7 @@ describe('route snow depth', () => {
       cellElevationMeters,
       checkedElevation: cellElevationMeters,
       cover: 'seasonal',
+      clearedIndex: 0,
       hours: Array.from({ length: warmHours + 8 * 24 }, (_, offset) => {
         const index = offset - warmHours;
         return {
@@ -1417,6 +1418,7 @@ describe('route snow depth', () => {
       forcingCoordinate: [44, 42] as const,
       elevationMeters: 1_000,
       cover: 'seasonal' as const,
+      clearedIndex: null,
       hourIndex,
       modelledCm: Float64Array.from(hours, (_, index) => index),
     };

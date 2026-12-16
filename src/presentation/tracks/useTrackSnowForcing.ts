@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SnowForcingModel } from '@/application/ports/WeatherForecastGateway';
 import {
   loadSnowHistory,
-  snowCover,
+  snowClearance,
   type SnowHistory,
 } from '@/application/weather/snowHistory';
 import {
@@ -159,7 +159,7 @@ export function useTrackSnowForcing(
           return (
             elevation > cell.checkedElevation &&
             cell.cover === 'seasonal' &&
-            snowCover(cell, elevation, firstDate, false) === 'unknown'
+            snowClearance(cell, elevation, firstDate, false).cover === 'unknown'
           );
         });
         if (changed.length > 0) result[model] = changed;
@@ -217,7 +217,24 @@ export function useTrackSnowForcing(
           settle({ status: 'ready', series: updated });
         },
         () => {
-          settle({ status: 'error' });
+          if (loaded?.status !== 'ready') {
+            settle({ status: 'error' });
+            return;
+          }
+          // A failed refinement keeps the week's cells; the raised samples show fresh
+          // snow only.
+          const updated = loaded.series.slice();
+          for (const cell of cells) {
+            const old = updated[cell.index];
+            if (cell.elevation === null || old === undefined) continue;
+            updated[cell.index] = {
+              ...old,
+              checkedElevation: cell.elevation,
+              cover: 'unknown',
+              clearedIndex: null,
+            };
+          }
+          settle({ status: 'ready', series: updated });
         },
       );
     }

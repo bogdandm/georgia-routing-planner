@@ -569,7 +569,7 @@ describe('GetPointWeatherForecast', () => {
         { ...series, hours },
         1000,
         '2026-07-19T01:30',
-        'seasonal',
+        { cover: 'seasonal', clearedIndex: null },
         selectedCoordinate,
       );
       expect(snowpack.days).toMatchObject([
@@ -591,7 +591,7 @@ describe('GetPointWeatherForecast', () => {
         { ...series, hours },
         1000,
         '2026-07-18T22:47',
-        'seasonal',
+        { cover: 'seasonal', clearedIndex: null },
         selectedCoordinate,
       );
       expect(snowpack.current).toMatchObject({ depthCm: 0, densityKgPerM3: null });
@@ -614,7 +614,7 @@ describe('GetPointWeatherForecast', () => {
           { ...series, hours: [] },
           2000,
           '2026-07-18T22:47',
-          'seasonal',
+          { cover: 'seasonal', clearedIndex: null },
           selectedCoordinate,
         ).snowpack,
       ).toMatchObject({
@@ -623,6 +623,21 @@ describe('GetPointWeatherForecast', () => {
         temperatureShiftMinCelsius: 0,
         temperatureShiftMaxCelsius: 0,
       });
+    });
+
+    it('omits seasonal days before the confirmed bare midnight', () => {
+      const series = seasonForcing(18, -5, 10, 1);
+      expect(series.hours[48]?.time).toBe('2026-07-20T00:00');
+      const { snowpack, depthCm } = modelPointSnowpack(
+        series,
+        1000,
+        '2026-07-21T10:00',
+        { cover: 'seasonal', clearedIndex: 48 },
+        selectedCoordinate,
+      );
+      expect(snowpack.days[0]?.date).toBe('2026-07-20');
+      expect(depthCm.has('2026-07-19T12:00')).toBe(false);
+      expect(depthCm.has('2026-07-20T01:00')).toBe(true);
     });
 
     it('counts snowfall in the hour to midnight on the day it fell', async () => {

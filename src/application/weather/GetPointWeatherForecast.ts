@@ -27,7 +27,11 @@ import {
   type SnowCover,
   type SnowLayer,
 } from '@/domain/weather/pointSnowModel';
-import { loadSnowHistory, type SnowHistory } from '@/application/weather/snowHistory';
+import {
+  loadSnowHistory,
+  type SnowClearance,
+  type SnowHistory,
+} from '@/application/weather/snowHistory';
 
 export const DEFAULT_WEATHER_MODEL: WeatherModel = 'ecmwf_ifs';
 
@@ -264,13 +268,14 @@ export function modelPointSnowpack(
   series: SnowForcingSeries,
   elevationMeters: number,
   currentTime: string,
-  cover: SnowCover,
+  clearance: SnowClearance,
   gridCoordinate: ElevationCoordinate,
 ): {
   readonly depthCm: ReadonlyMap<string, number>;
   readonly freshSnowCm: ReadonlyMap<string, number>;
   readonly snowpack: PointSnowpack;
 } {
+  const { cover, clearedIndex } = clearance;
   const currentHour = `${currentTime.slice(0, 13)}:00`;
   const currentIndex = series.hours.findIndex((hour) => hour.time === currentHour);
   const run = simulatePointSnowpack(
@@ -312,6 +317,8 @@ export function modelPointSnowpack(
         freshSnowCm.set(hour.time, fresh);
       continue;
     }
+    // Before the confirmed bare midnight, the bare-start run may miss old snow.
+    if (clearedIndex !== null && index <= clearedIndex) continue;
     depthCm.set(hour.time, run.depthCm[index] ?? 0);
     // The first midnight closes the day before the history starts.
     if (index === 0 && intervalDate(hour.time) < firstDate) continue;
@@ -368,7 +375,7 @@ function toResult(
           snowForcing,
           pointElevationMeters,
           data.current.time,
-          snowForcing.cover,
+          snowForcing,
           selectedCoordinate,
         );
   const hourly = data.hourly.map((hour): PointWeatherHour => ({

@@ -486,17 +486,18 @@ function runSnowColumn(
 }
 
 /**
- * Confirm a snow-free day before the requested date, never using its forecast.
- * The interval ending at that date's midnight closes the preceding local day.
+ * Index of the first confirmed snow-free midnight before `beforeDate`, or null.
+ * Never uses that date's forecast: the interval ending at its midnight closes the
+ * preceding local day.
  */
-export function snowCleared(
+export function snowClearedIndex(
   hours: readonly PointSnowWeatherHour[],
   elevationMeters: number,
   cellElevationMeters: number,
   beforeDate: string,
-): boolean {
+): number | null {
   const month = 30 * 24;
-  if (hours.length < month) return false;
+  if (hours.length < month) return null;
   const cutoff = `${beforeDate}T00:00`;
   const riseKm = (elevationMeters - cellElevationMeters) / 1000;
   const factor = precipitationFactor(riseKm);
@@ -524,14 +525,14 @@ export function snowCleared(
     // through the next candidate midnight and stop at the first common zero.
     for (; simulated <= index; simulated++) {
       const sample = hours[simulated];
-      if (!sample) return false;
+      if (!sample) return null;
       const air = adjustedTemperature(sample, riseKm);
       const precipitation = sample.precipitationMm * factor;
       const snowfall = snowfallMm(sample, air, precipitation);
       advance(seeded, simulated, sample, air, precipitation, snowfall);
       advance(bare, simulated, sample, air, precipitation, snowfall);
     }
-    if (seeded.count === 0 && bare.count === 0) return true;
+    if (seeded.count === 0 && bare.count === 0) return index;
   }
-  return false;
+  return null;
 }

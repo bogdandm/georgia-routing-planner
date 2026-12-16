@@ -385,6 +385,11 @@ describe('TrackWeatherSection', () => {
       expect(
         within(highest).queryByLabelText(/snow depth up to/u),
       ).not.toBeInTheDocument();
+      expect(
+        within(highest).getByLabelText(
+          'Fresh snow from the last 72 h; total depth unknown',
+        ),
+      ).toBeVisible();
       const lowest = screen.getByRole('group', { name: 'Lowest, 2,000\u00a0m' });
       expect(within(lowest).getByLabelText(/snow depth up to/u)).toBeVisible();
       const checkpoint = screen.getByRole('group', { name: /12:00, At .*2,900/u });
@@ -425,6 +430,8 @@ describe('TrackWeatherSection', () => {
         screen.getByRole('button', { name: 'Highest point report' }),
       ).toBeVisible();
       expect(screen.queryByLabelText(/snow depth up to/u)).not.toBeInTheDocument();
+      // No fresh snow on ice is not bare ground.
+      expect(screen.queryByLabelText(/no snow on the ground/u)).not.toBeInTheDocument();
       chart.focus();
       await userEvent.setup().keyboard('{End}');
       expect(chart.getAttribute('aria-valuetext')).toMatch(
@@ -639,6 +646,9 @@ describe('TrackWeatherSection', () => {
         const highest = screen.getByRole('group', { name: 'Highest, 2,900\u00a0m' });
         await within(highest).findByRole('article', { name: 'Day forecast' });
         expect(screen.queryByText(/^Loading season weather/u)).not.toBeInTheDocument();
+        expect(
+          within(highest).getByLabelText('Day: no snow on the ground'),
+        ).toBeVisible();
       });
     });
   });

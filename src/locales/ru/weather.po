@@ -94,6 +94,11 @@ msgstr "{label}: ветер от {minimumWind} до {maximumWind} м/с"
 msgid "{label}: {condition}"
 msgstr "{label}: {condition}"
 
+#. js-lingui-id: pT3RpU
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label}: no snow on the ground"
+msgstr "{label}: снега нет"
+
 #. js-lingui-id: eG3c17
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{level, select, poor {Brief poor visibility} other {Brief reduced visibility}}"
@@ -396,15 +401,15 @@ msgstr "Ледяные осадки"
 msgid "Fresh snow"
 msgstr "Свежий снег"
 
+#. js-lingui-id: IwjRTW
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow from the last 72 h; total depth unknown"
+msgstr "Свежий снег за 72 ч; общая глубина неизвестна"
+
 #. js-lingui-id: jeld2a
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Fresh snow left · 72 h"
 msgstr "Остаток свежего снега · 72 ч"
-
-#. js-lingui-id: Dmz8uz
-#: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow left · 72 h: {value}"
-msgstr "Остаток свежего снега · 72 ч: {value}"
 
 #. js-lingui-id: yQS0oh
 #: src/presentation/weather/SnowModelDialog.tsx

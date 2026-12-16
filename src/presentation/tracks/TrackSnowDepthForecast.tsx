@@ -19,6 +19,7 @@ import {
 } from '@/application/weather/TrackWeatherForecast';
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import { requestMapNavigation } from '@/presentation/map/mapInteractionStore';
+import { FreshSnowIcon } from '@/presentation/weather/SnowIcons';
 import { appColors } from '@/presentation/theme/appColors';
 import { formatTrackDistance } from '@/presentation/tracks/trackFormatters';
 import {
@@ -450,7 +451,11 @@ function SnowDepthChart({
             pointerEvents: 'none',
           }}
         >
-          <AcUnitOutlinedIcon sx={{ fontSize: 10 }} />
+          {hasSeasonal ? (
+            <AcUnitOutlinedIcon sx={{ fontSize: 10 }} />
+          ) : (
+            <FreshSnowIcon sx={{ fontSize: 10 }} />
+          )}
           {maximumLabel}
         </Typography>
         <Box
@@ -491,6 +496,33 @@ function SnowDepthChart({
               {line.label}
             </Typography>
           ))}
+          {hasFresh && hasSeasonal ? (
+            // Dashed runs carry only the fresh snow of the last 72 hours.
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.25,
+                fontSize: 10,
+                lineHeight: `${String(labelHeight)}px`,
+              }}
+            >
+              <Box component="svg" sx={{ width: 12, height: 4 }} viewBox="0 0 12 4">
+                <line
+                  x1={0}
+                  x2={12}
+                  y1={2}
+                  y2={2}
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 3"
+                />
+              </Box>
+              <FreshSnowIcon sx={{ fontSize: 10 }} />
+            </Typography>
+          ) : null}
         </Box>
         {showMinimum ? (
           <Typography

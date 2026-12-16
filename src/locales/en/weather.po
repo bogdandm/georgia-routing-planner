@@ -94,6 +94,11 @@ msgstr "{label} wind {minimumWind} to {maximumWind} metres per second"
 msgid "{label}: {condition}"
 msgstr "{label}: {condition}"
 
+#. js-lingui-id: pT3RpU
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label}: no snow on the ground"
+msgstr "{label}: no snow on the ground"
+
 #. js-lingui-id: eG3c17
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "{level, select, poor {Brief poor visibility} other {Brief reduced visibility}}"
@@ -396,15 +401,15 @@ msgstr "Freezing precipitation"
 msgid "Fresh snow"
 msgstr "Fresh snow"
 
+#. js-lingui-id: IwjRTW
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow from the last 72 h; total depth unknown"
+msgstr "Fresh snow from the last 72 h; total depth unknown"
+
 #. js-lingui-id: jeld2a
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Fresh snow left · 72 h"
 msgstr "Fresh snow left · 72 h"
-
-#. js-lingui-id: Dmz8uz
-#: src/presentation/weather/WeatherPanel.tsx
-msgid "Fresh snow left · 72 h: {value}"
-msgstr "Fresh snow left · 72 h: {value}"
 
 #. js-lingui-id: yQS0oh
 #: src/presentation/weather/SnowModelDialog.tsx

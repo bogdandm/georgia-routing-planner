@@ -514,6 +514,11 @@ msgstr "Create reversed track"
 msgid "Create round trip"
 msgstr "Create round trip"
 
+#. js-lingui-id: PEABhG
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Dashed or dotted: fresh snow remaining (72 h)"
+msgstr "Dashed or dotted: fresh snow remaining (72 h)"
+
 #. js-lingui-id: H7OUPr
 #: src/presentation/tracks/TrackWeatherSection.tsx
 msgid "Day"
@@ -869,6 +874,21 @@ msgstr "Forecast by elevation"
 msgid "Forecast date"
 msgstr "Forecast date"
 
+#. js-lingui-id: SSftB8
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Fresh snow remaining (72 h)"
+msgstr "Fresh snow remaining (72 h)"
+
+#. js-lingui-id: g01Wxf
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Fresh snow remaining from the last 72 h along the route: {minimumLabel} to {maximumLabel}"
+msgstr "Fresh snow remaining from the last 72 h along the route: {minimumLabel} to {maximumLabel}"
+
+#. js-lingui-id: 9K7x0L
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Glacier"
+msgstr "Glacier"
+
 #. js-lingui-id: ZtKYrn
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Grade"
@@ -914,11 +934,6 @@ msgstr "Hiking time report"
 #: src/presentation/tracks/HikingTimeMatch.tsx
 msgid "Idle before start and after finish"
 msgstr "Idle before start and after finish"
-
-#. js-lingui-id: 9AwNYV
-#: src/presentation/tracks/TrackSnowDepthForecast.tsx
-msgid "IFS grid"
-msgstr "IFS grid"
 
 #. js-lingui-id: nyzDhI
 #: src/presentation/tracks/TrackWeatherSection.tsx
@@ -1239,6 +1254,11 @@ msgstr "No saved track matches this name."
 #: src/presentation/tracks/ClimbsDescentsSection.tsx
 msgid "No significant climbs or descents."
 msgstr "No significant climbs or descents."
+
+#. js-lingui-id: 4hWsfk
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Old snow cover unknown"
+msgstr "Old snow cover unknown"
 
 #. js-lingui-id: zsJUbn
 #: src/presentation/tracks/TracksWorkspace.tsx
@@ -1626,6 +1646,11 @@ msgstr "Sign in to share tracks publicly."
 msgid "Slower"
 msgstr "Slower"
 
+#. js-lingui-id: JiA8JY
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow"
+msgstr "Snow"
+
 #. js-lingui-id: 2P_EGe
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth"
@@ -1635,6 +1660,11 @@ msgstr "Snow depth"
 #: src/presentation/tracks/TrackSnowDepthForecast.tsx
 msgid "Snow depth along the route: {minimumLabel} to {maximumLabel}"
 msgstr "Snow depth along the route: {minimumLabel} to {maximumLabel}"
+
+#. js-lingui-id: jXiO9j
+#: src/presentation/tracks/TrackSnowDepthForecast.tsx
+msgid "Snow depth and fresh snow remaining from the last 72 h along the route"
+msgstr "Snow depth and fresh snow remaining from the last 72 h along the route"
 
 #. js-lingui-id: oLk0R8
 #: src/presentation/tracks/TracksWorkspace.tsx

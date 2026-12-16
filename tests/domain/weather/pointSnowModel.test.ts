@@ -1,31 +1,40 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  simulateFreshSnowDepth,
   simulatePointSnowpack,
   simulateSnowDepth,
-  snowSeasonStartDate,
+  snowCleared,
   type PointSnowWeatherHour,
 } from '@/domain/weather/pointSnowModel';
 
-/** Synthetic hourly inputs; both consumers must get identical depths at every hour. */
-function simulate(
+function weatherHours(
   length: number,
   weather: (index: number) => Partial<PointSnowWeatherHour>,
-  rise = 0,
   start = '2026-12-01T00:00',
 ) {
-  const hours = Array.from({ length }, (_, i) => ({
-    time: new Date(Date.parse(`${start}:00Z`) + i * 3_600_000)
-      .toISOString()
-      .slice(0, 16),
+  const first = Date.parse(`${start}:00Z`);
+  return Array.from({ length }, (_, i) => ({
+    time: new Date(first + i * 3_600_000).toISOString().slice(0, 16),
     temperatureCelsius: -5,
     precipitationMm: 0,
     relativeHumidityPercent: 90,
     shortwaveRadiationWattsPerSquareMeter: 0,
     ...weather(i),
   }));
+}
+
+/** Route and point consumers must get identical depths at every covered hour. */
+function simulate(
+  length: number,
+  weather: (index: number) => Partial<PointSnowWeatherHour>,
+  rise = 0,
+  start?: string,
+) {
+  const hours = weatherHours(length, weather, start);
   const run = simulatePointSnowpack(hours, 2000 + rise, 2000);
   expect(simulateSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.depthCm);
+  expect(simulateFreshSnowDepth(hours, 2000 + rise, 2000)).toEqual(run.fresh72Cm);
   for (const [i, layers] of run.layersByHour) {
     const thickness = layers.reduce((sum, layer) => sum + layer.thicknessCm, 0);
     const water = layers.reduce(
@@ -141,23 +150,129 @@ describe('simulatePointSnowpack', () => {
     expect((deep.depthCm.at(-1) ?? 0) / (shallow.depthCm.at(-1) ?? 1)).toBeLessThan(20);
   });
 
-  it('resets before processing midnight snowfall on local 1 September', () => {
+  it('keeps the August pack beneath new September snow', () => {
     const run = simulate(
       4,
       (i) => ({ precipitationMm: i === 0 ? 10 : i === 2 ? 3 : 0 }),
       0,
       '2026-08-31T22:00',
     );
-    expect([...run.waterMm]).toEqual([10, 10, 3, 3]);
-    expect(run.layersByHour.get(2)).toHaveLength(1);
-    expect(run.depthCm[2]).toBe(simulate(1, () => ({ precipitationMm: 3 })).depthCm[0]);
+    expect([...run.waterMm]).toEqual([10, 10, 13, 13]);
+    expect(run.layersByHour.get(2)).toHaveLength(2);
   });
 });
 
-describe('snowSeasonStartDate', () => {
-  it('starts the snow season on the 1 September before a date', () => {
-    expect(snowSeasonStartDate('2026-12-05')).toBe('2026-09-01');
-    expect(snowSeasonStartDate('2026-09-01')).toBe('2026-09-01');
-    expect(snowSeasonStartDate('2027-03-10')).toBe('2026-09-01');
+describe('fresh snow', () => {
+  it('uses fresh density and the surviving layers at the current hour, not the forecast', () => {
+    const hours = weatherHours(170, (i) => ({
+      temperatureCelsius: -15,
+      precipitationMm: i === 1 ? 1 : i === 97 ? 2 : i === 145 ? 3 : i === 169 ? 8 : 0,
+    }));
+    const run = simulatePointSnowpack(hours, 2000, 2000, 168);
+    const layers = run.layersByHour.get(168);
+    const day = layers?.[2]?.thicknessCm ?? 0;
+    const threeDays = day + (layers?.[1]?.thicknessCm ?? 0);
+    expect(run.fresh.map(({ hours, fallenCm }) => [hours, fallenCm])).toEqual([
+      [24, 6],
+      [72, 10],
+      [168, 12],
+    ]);
+    expect(run.fresh[0]?.retainedCm).toBeCloseTo(day, 8);
+    expect(run.fresh[1]?.retainedCm).toBeCloseTo(threeDays, 8);
+    expect(run.fresh[2]?.retainedCm).toBe(run.depthCm[168]);
+    expect(run.fresh72Cm[168]).toBeCloseTo(threeDays, 8);
+    expect(run.fresh72Cm[169]).toBeGreaterThan(threeDays);
+  });
+
+  it('expires deposits within a mixed layer proportionally after refreezing and melt', () => {
+    const run = simulate(74, (i) => ({
+      temperatureCelsius: i === 2 || i === 3 ? 3 : -20,
+      precipitationMm: i === 0 ? 10 : i === 1 ? 5 : i === 2 ? 30 : 0,
+    }));
+    expect(run.fresh72Cm.slice(0, 71).every(Number.isNaN)).toBe(true);
+    expect(run.fresh72Cm[71]).toBe(run.depthCm[71]);
+    // At hour 1 the older deposit had already settled; 5 mm then added 10 cm.
+    const fraction = 10 / ((run.depthCm[0] ?? 0) + 10);
+    expect(run.fresh72Cm[72]).toBeCloseTo((run.depthCm[72] ?? 0) * fraction, 8);
+    expect(run.depthCm[73]).toBeGreaterThan(0);
+    expect(run.fresh).toEqual([
+      { hours: 24, fallenCm: 0, retainedCm: 0 },
+      { hours: 72, fallenCm: 0, retainedCm: 0 },
+    ]);
+  });
+
+  it('keeps fallen snow after a complete thaw and omits uncovered windows', () => {
+    const hours = weatherHours(25, (i) => ({
+      temperatureCelsius: i === 24 ? 15 : -15,
+      precipitationMm: i === 23 ? 0.1 : 0,
+    }));
+    expect(simulatePointSnowpack(hours, 0, 0, 22).fresh).toEqual([]);
+    expect(simulatePointSnowpack(hours, 0, 0).fresh).toEqual([
+      { hours: 24, fallenCm: 0.2, retainedCm: 0 },
+    ]);
+    expect(simulateFreshSnowDepth(hours, 0, 0).every(Number.isNaN)).toBe(true);
+  });
+
+  it('preserves the younger share when the layer limit forces a merge across the cutoff', () => {
+    const run = simulate(242, (i) => ({
+      precipitationMm: i % 24 !== 1 ? 0 : i === 169 || i === 193 ? 0.1 : 20,
+    }));
+    const before = run.layersByHour.get(240);
+    const after = run.layersByHour.get(241);
+    const older = before?.[7]?.thicknessCm ?? 0;
+    const younger = before?.[8]?.thicknessCm ?? 0;
+    const merged = after?.[7]?.thicknessCm ?? 0;
+    const top = (after?.[8]?.thicknessCm ?? 0) + (after?.[9]?.thicknessCm ?? 0);
+    expect(merged).toBeGreaterThan(younger);
+    expect(run.fresh72Cm[241]).toBeCloseTo(
+      top + (merged * younger) / (older + younger),
+      8,
+    );
+  });
+});
+
+describe('snowCleared', () => {
+  const start = '2026-07-01T01:00';
+
+  it('requires a full rolling month at +6 °C after elevation adjustment', () => {
+    const hours = weatherHours(
+      744,
+      (i) => ({
+        temperatureCelsius: i < 24 ? 5 : 11,
+        shortwaveRadiationWattsPerSquareMeter: 300,
+      }),
+      start,
+    );
+    expect(snowCleared(hours, 2000, 1000, '2026-07-31')).toBe(false);
+    expect(snowCleared(hours, 2000, 1000, '2026-08-01')).toBe(true);
+    expect(snowCleared(hours, 2001, 1000, '2026-08-01')).toBe(false);
+  });
+
+  it('does not accept a bare surface while the metre of old snow survives', () => {
+    const hours = weatherHours(720, () => ({ temperatureCelsius: 12 }), start);
+    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
+  });
+
+  it('requires a common zero at midnight and never borrows the forecast thaw', () => {
+    const hours = weatherHours(
+      744,
+      (i) => ({
+        temperatureCelsius: i === 719 ? -5 : 15,
+        precipitationMm: i === 719 ? 2 : 0,
+      }),
+      start,
+    );
+    expect(snowCleared(hours.slice(0, 719), 0, 0, '2026-07-31')).toBe(false);
+    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
+    expect(snowCleared(hours, 0, 0, '2026-08-01')).toBe(true);
+  });
+
+  it('does not treat the end of a partial day as midnight', () => {
+    const hours = weatherHours(
+      720,
+      () => ({ temperatureCelsius: 15 }),
+      '2026-07-01T00:00',
+    );
+    expect(snowCleared(hours, 0, 0, '2026-07-31')).toBe(false);
   });
 });

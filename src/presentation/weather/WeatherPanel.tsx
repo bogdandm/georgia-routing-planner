@@ -557,7 +557,7 @@ function LoadingForecast() {
   );
 }
 
-type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation' | 'snowDepth';
+type WeatherMetricKind = 'wind' | 'gusts' | 'precipitation' | 'snowDepth' | 'freshSnow';
 
 interface PeriodDisplayValues {
   readonly temperature: string;
@@ -568,7 +568,8 @@ interface PeriodDisplayValues {
   readonly gustsLabel: string;
   readonly precipitation: string;
   readonly precipitationLabel: string;
-  /** Null when the period has no snow cover of at least one whole centimetre. */
+  readonly snowKind: 'snowDepth' | 'freshSnow';
+  /** Fresh snow is reported even when none remains. */
   readonly snowDepth: string | null;
   readonly snowDepthLabel: string;
   readonly condition: string;
@@ -599,11 +600,25 @@ function periodDisplayValues(
     i18n,
   );
   const millimetres = new Intl.NumberFormat(i18n.locale).format(period.precipitationMm);
+  const fresh = period.freshSnowMaxCm;
   const snowDepthCm = period.snowDepthMaxCm;
-  const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
-    snowDepthCm ?? 0,
-    i18n,
-  );
+  let snowDepth: string | null = null;
+  let snowDepthLabel = '';
+  if (fresh != null) {
+    snowDepth = formatWeatherSnowDepthCentimetres(fresh, i18n);
+    snowDepthLabel = i18n._(
+      msg`${label} fresh snow remaining from the last 72 h: up to ${snowDepth}`,
+    );
+  } else if (snowDepthCm !== null && hasVisibleWeatherSnowDepth(snowDepthCm)) {
+    snowDepth = formatWeatherSnowDepthCentimetres(snowDepthCm, i18n);
+    const snowDepthCentimetres = formatWeatherSnowDepthCentimetresValue(
+      snowDepthCm,
+      i18n,
+    );
+    snowDepthLabel = i18n._(
+      msg`${label} snow depth up to ${snowDepthCentimetres} centimetres`,
+    );
+  }
   return {
     temperature: formatWeatherTemperatureRange(
       period.temperatureMinCelsius,
@@ -631,13 +646,9 @@ function periodDisplayValues(
     ),
     precipitation: formatWeatherMillimetres(period.precipitationMm, i18n),
     precipitationLabel: i18n._(msg`${label} precipitation ${millimetres} millimetres`),
-    snowDepth:
-      snowDepthCm !== null && hasVisibleWeatherSnowDepth(snowDepthCm)
-        ? formatWeatherSnowDepthCentimetres(snowDepthCm, i18n)
-        : null,
-    snowDepthLabel: i18n._(
-      msg`${label} snow depth up to ${snowDepthCentimetres} centimetres`,
-    ),
+    snowKind: fresh == null ? 'snowDepth' : 'freshSnow',
+    snowDepth,
+    snowDepthLabel,
     condition: i18n._(describeWeatherPeriodCondition(period.status.primary)),
   };
 }
@@ -657,7 +668,7 @@ function WeatherMetricIcon({
       <AirOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : kind === 'gusts' ? (
       <SpeedOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
-    ) : kind === 'snowDepth' ? (
+    ) : kind === 'snowDepth' || kind === 'freshSnow' ? (
       <AcUnitOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
     ) : (
       <WaterDropOutlinedIcon aria-hidden="true" sx={{ fontSize: size, color }} />
@@ -694,9 +705,11 @@ function CompactMetricValue({
           fontSize: compact ? '0.6rem' : undefined,
           lineHeight: compact ? 1.3 : 1.25,
           fontVariantNumeric: 'tabular-nums',
+          whiteSpace: kind === 'freshSnow' ? 'normal' : undefined,
+          overflowWrap: 'anywhere',
         }}
       >
-        {value}
+        {kind === 'freshSnow' ? <Trans>Fresh snow left · 72 h: {value}</Trans> : value}
       </Typography>
     </Stack>
   );
@@ -926,8 +939,12 @@ function CurrentSummary({
         {values.snowDepth === null || forecast.snowpack === null ? null : (
           <>
             <CurrentMetricRow
-              kind="snowDepth"
-              label={t`Snow depth`}
+              kind={values.snowKind}
+              label={
+                values.snowKind === 'freshSnow'
+                  ? t`Fresh snow left · 72 h`
+                  : t`Snow depth`
+              }
               value={values.snowDepth}
               ariaLabel={values.snowDepthLabel}
               openLabel={t`${snowDepthLabel}. Show the snow model`}
@@ -963,7 +980,7 @@ type MapPointWeatherState =
 
 /**
  * The next three hours at a map point for its popup: condition, temperature, wind,
- * precipitation, and the modelled snow depth, which opens the snow model. The forecast
+ * precipitation, and the snow estimate, which opens the snow model. The forecast
  * waits for the popup's terrain elevation so the model runs at the height it shows.
  */
 export function MapPointWeather({
@@ -1142,8 +1159,12 @@ export function MapPointWeather({
                 }}
               >
                 <CompactMetricValue
-                  kind="snowDepth"
-                  label={t`Snow depth`}
+                  kind={values.snowKind}
+                  label={
+                    values.snowKind === 'freshSnow'
+                      ? t`Fresh snow left · 72 h`
+                      : t`Snow depth`
+                  }
                   value={values.snowDepth}
                   ariaLabel={values.snowDepthLabel}
                 />
@@ -1391,8 +1412,12 @@ function SummaryPeriod({
               />
               {values.snowDepth === null ? null : (
                 <CompactMetricValue
-                  kind="snowDepth"
-                  label={t`${label} snow depth`}
+                  kind={values.snowKind}
+                  label={
+                    values.snowKind === 'freshSnow'
+                      ? t`Fresh snow left · 72 h`
+                      : t`${label} snow depth`
+                  }
                   value={values.snowDepth}
                   ariaLabel={values.snowDepthLabel}
                 />
@@ -1410,7 +1435,7 @@ function SummaryPeriod({
  * and defaults to opening the 24-hour table. `stacked` always places the condition under
  * the temperature, the layout narrow viewports use, for rows in narrow containers. Rows
  * narrower than the stacked layout needs move precipitation and wind below the condition.
- * `showSnowDepth` adds the period's snow depth; only Day and Night rows opt in.
+ * `showSnowDepth` adds the period's total or retained fresh snow estimate.
  */
 export function DailyPeriodRow({
   dateLabel,
@@ -1505,8 +1530,12 @@ export function DailyPeriodRow({
         />
         {!showSnowDepth || values.snowDepth === null ? null : (
           <CompactMetricValue
-            kind="snowDepth"
-            label={t`${label} snow depth`}
+            kind={values.snowKind}
+            label={
+              values.snowKind === 'freshSnow'
+                ? t`Fresh snow left · 72 h`
+                : t`${label} snow depth`
+            }
             value={values.snowDepth}
             ariaLabel={values.snowDepthLabel}
             compact

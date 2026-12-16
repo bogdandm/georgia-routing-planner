@@ -403,6 +403,9 @@ describe('WeatherPanel', () => {
       ...baseline,
       snowpack: {
         cellElevationMeters: 1_000,
+        gridCoordinate: baseline.forecastCoordinate,
+        cover: 'seasonal',
+        fresh: [],
         temperatureShiftMinCelsius: -0.04,
         temperatureShiftMaxCelsius: 0,
         precipitationFactor: 1,
@@ -488,10 +491,130 @@ describe('WeatherPanel', () => {
     ],
     temperatureMinCelsius: -8,
     temperatureMaxCelsius: -2,
-    gridDepthCm: 60,
+    endTime: '2026-07-18T23:00',
     snowfallMm: 20,
     meltMm: 0,
   };
+
+  const gridCoordinate = { longitude: 44, latitude: 42 };
+  const snowpack = {
+    cellElevationMeters: 1000,
+    gridCoordinate,
+    cover: 'seasonal',
+    fresh: [
+      { hours: 24, fallenCm: 3, retainedCm: 0 },
+      { hours: 72, fallenCm: 8, retainedCm: 0 },
+      { hours: 168, fallenCm: 17, retainedCm: 6 },
+    ],
+    temperatureShiftMinCelsius: -1.17,
+    temperatureShiftMaxCelsius: -0.702,
+    precipitationFactor: 1.117,
+    current: layeredDay,
+    days: [layeredDay],
+  } as const;
+
+  it.each([
+    ['glacier', 'Glacier: only fresh snow is shown.'],
+    ['unknown', 'Older snow may remain. Only fresh snow is shown.'],
+  ] as const)(
+    'shows only fresh snow for %s cover, including zero',
+    async (cover, message) => {
+      const forecast = await testForecast();
+      const services = createTestServices();
+      const grid = vi.spyOn(services.snowGrid, 'fetchSnowGrid');
+      vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue({
+        ...forecast,
+        snowpack: { ...snowpack, cover },
+        currentThreeHours: {
+          ...forecast.currentThreeHours,
+          snowDepthMaxCm: null,
+          freshSnowMaxCm: 0,
+        },
+        days: forecast.days.map((day, index) =>
+          index === 0
+            ? {
+                ...day,
+                day: { ...day.day, snowDepthMaxCm: null, freshSnowMaxCm: 4 },
+                night: { ...day.night, snowDepthMaxCm: null, freshSnowMaxCm: 0 },
+              }
+            : day,
+        ),
+      });
+      const user = userEvent.setup();
+      renderPanel(services);
+      act(() => {
+        requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+      });
+      const current = await screen.findByRole('button', {
+        name: 'Now · next 3 h fresh snow remaining from the last 72 h: up to 0 cm. Show the snow model',
+      });
+      expect(current).toHaveTextContent('Fresh snow left · 72 h');
+      for (const section of [
+        screen.getByRole('region', { name: 'Current, day, and night summary' }),
+        screen.getByRole('list', { name: 'Seven-day forecast' }),
+      ]) {
+        expect(
+          within(section).getByLabelText(
+            'Day fresh snow remaining from the last 72 h: up to 4 cm',
+          ),
+        ).toHaveTextContent('4 cm');
+        expect(
+          within(section).getByLabelText(
+            'Night fresh snow remaining from the last 72 h: up to 0 cm',
+          ),
+        ).toHaveTextContent('0 cm');
+      }
+      await user.click(current);
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(dialog.getByText(message)).toBeVisible();
+      const table = within(dialog.getByRole('table', { name: 'Fresh snow' }));
+      expect(table.getByRole('row', { name: 'Last 24 h 3 cm 0 cm' })).toBeVisible();
+      expect(table.getByRole('row', { name: 'Last 72 h 8 cm 0 cm' })).toBeVisible();
+      expect(table.getByRole('row', { name: 'Last 168 h 17 cm 6 cm' })).toBeVisible();
+      expect(dialog.queryByRole('slider')).not.toBeInTheDocument();
+      expect(dialog.queryByText('Snow depth')).not.toBeInTheDocument();
+      expect(dialog.queryByText('30 cm')).not.toBeInTheDocument();
+      expect(grid).not.toHaveBeenCalled();
+    },
+  );
+
+  it('cancels the grid comparison on close and keeps the point model after grid failure', async () => {
+    const forecast = await testForecast();
+    const services = createTestServices();
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue({
+      ...forecast,
+      snowpack,
+      currentThreeHours: { ...forecast.currentThreeHours, snowDepthMaxCm: 30 },
+    });
+    const first = deferred<ReadonlyMap<string, number>>();
+    const grid = vi
+      .spyOn(services.snowGrid, 'fetchSnowGrid')
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce(new Error('offline'));
+    const user = userEvent.setup();
+    renderPanel(services);
+    act(() => {
+      requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+    });
+    const open = await screen.findByRole('button', { name: /Show the snow model/u });
+    await user.click(open);
+    expect(await screen.findByText('Loading IFS snow depth…')).toBeVisible();
+    expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+    expect(grid.mock.calls[0]?.[1].aborted).toBe(true);
+    await user.click(open);
+    expect(await screen.findByText('IFS snow depth unavailable.')).toBeVisible();
+    await act(async () => {
+      first.resolve(new Map([[layeredDay.endTime, 77]]));
+      await first.promise;
+    });
+    expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toContain(
+      '30 cm, 60 mm of water',
+    );
+  });
 
   it('opens one physical depth and density section behind the current snow depth', async () => {
     const forecast = await testForecast();
@@ -501,17 +624,13 @@ describe('WeatherPanel', () => {
       elevationMeters: 1234,
       currentThreeHours: { ...forecast.currentThreeHours, snowDepthMaxCm: 30 },
       snowpack: {
-        cellElevationMeters: 1000,
-        temperatureShiftMinCelsius: -1.17,
-        temperatureShiftMaxCelsius: -0.702,
-        precipitationFactor: 1.117,
-        current: layeredDay,
+        ...snowpack,
         days: [
           layeredDay,
           {
             ...layeredDay,
             date: '2026-07-19',
-            gridDepthCm: 30,
+            endTime: '2026-07-19T23:00',
             layers: [...layeredDay.layers].reverse(),
           },
           {
@@ -523,18 +642,28 @@ describe('WeatherPanel', () => {
             densityKgPerM3: null,
             snowfallMm: 0,
             meltMm: 60,
-            gridDepthCm: null,
+            endTime: '2026-07-20T23:00',
           },
-          { ...layeredDay, date: '2026-07-21', gridDepthCm: 15, meltMm: 1 },
+          { ...layeredDay, date: '2026-07-21', endTime: '2026-07-21T00:00', meltMm: 1 },
         ],
       },
     });
+    const fetchGrid = vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue(
+      new Map([
+        [layeredDay.endTime, 60],
+        ['2026-07-19T23:00', 30],
+        ['2026-07-21T00:00', 15],
+        ['2026-07-21T23:00', 95],
+      ]),
+    );
     const user = userEvent.setup();
     renderPanel(services);
 
     act(() => {
       requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 }, 'Fixture hut');
     });
+    await screen.findByRole('button', { name: /Show the snow model/u });
+    expect(fetchGrid).not.toHaveBeenCalled();
     await user.click(
       await screen.findByRole('button', {
         name: /^Now · next 3 h snow depth up to \d+ centimetres\. Show the snow model$/u,
@@ -543,6 +672,13 @@ describe('WeatherPanel', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
     expect(dialog).toHaveAccessibleDescription('Fixture hut · 41.71510, 44.82710');
+    expect(await within(dialog).findByText('IFS grid')).toBeVisible();
+    expect(fetchGrid.mock.calls.map(([input]) => input)).toEqual([
+      { coordinate: gridCoordinate, startDate: '2026-07-18', endDate: '2026-07-21' },
+    ]);
+    expect(
+      within(dialog).getByRole('row', { name: 'Last 72 h 8 cm 0 cm' }),
+    ).toBeVisible();
     expect(
       within(dialog).getByRole('group', {
         name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.2…-0.7 °C, precipitation ×1.12',
@@ -650,36 +786,40 @@ describe('WeatherPanel', () => {
 
   it.each([1, 365])(
     'scales %i days into the available width with at most 64 fill paths',
-    (length) => {
+    async (length) => {
       const days = Array.from({ length }, (_, i) => {
         const densityKgPerM3 = 40 + i * 2;
+        const date = new Date(Date.UTC(2025, 8, 1 + i)).toISOString().slice(0, 10);
         return {
           ...layeredDay,
-          date: new Date(Date.UTC(2025, 8, 1 + i)).toISOString().slice(0, 10),
+          date,
+          endTime: `${date}T23:00`,
           densityKgPerM3,
           waterMm: 0.3 * densityKgPerM3,
           layers: [{ thicknessCm: 30, densityKgPerM3 }],
-          gridDepthCm: length === 1 ? 0 : null,
         };
       });
-      renderWithI18n(
-        <SnowModelDialog
-          open
-          onClose={vi.fn()}
-          snowpack={{
-            cellElevationMeters: 1000,
-            current: null,
-            temperatureShiftMinCelsius: 0,
-            temperatureShiftMaxCelsius: 0,
-            precipitationFactor: 1,
-            days,
-          }}
-          coordinate={{ longitude: 44, latitude: 42 }}
-          placeName={null}
-          currentTime="2025-09-01T13:00"
-          elevationMeters={1000}
-        />,
+      const services = createTestServices();
+      vi.spyOn(services.snowGrid, 'fetchSnowGrid').mockResolvedValue(
+        new Map([[length === 1 ? '2025-09-01T23:00' : '2025-09-01T09:00', 0]]),
       );
+      renderWithI18n(
+        <RuntimeServicesProvider services={services}>
+          <SnowModelDialog
+            open
+            onClose={vi.fn()}
+            snowpack={{ ...snowpack, current: null, days }}
+            coordinate={gridCoordinate}
+            placeName={null}
+            currentTime="2025-09-01T13:00"
+            elevationMeters={1000}
+          />
+        </RuntimeServicesProvider>,
+      );
+      await screen.findByText(
+        length === 1 ? 'IFS grid' : 'IFS snow depth unavailable.',
+      );
+      if (length !== 1) expect(screen.queryByText('IFS grid')).not.toBeInTheDocument();
       const slider = screen.getByRole('slider');
       const depth = slider.querySelector('svg');
       expect(depth).toHaveAttribute('viewBox', `0 0 ${String(length)} 136`);

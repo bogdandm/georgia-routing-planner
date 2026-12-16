@@ -469,7 +469,6 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           relative_humidity_2m: '%',
           direct_radiation: 'W/m²',
           diffuse_radiation: 'W/m²',
-          snow_depth: 'm',
         },
         hourly: {
           time,
@@ -478,9 +477,6 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           relative_humidity_2m: temperatures.map((): number | null => 90),
           direct_radiation: temperatures.map((_, i): number | null => (i ? 180 : 0)),
           diffuse_radiation: temperatures.map((_, i): number | null => (i ? 40 : 0)),
-          snow_depth: temperatures.map((value, index) =>
-            value === null || index === 2 ? null : 0.25,
-          ),
         },
       };
     }
@@ -532,7 +528,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           temperature_unit: 'celsius',
           precipitation_unit: 'mm',
           hourly:
-            'temperature_2m,precipitation,relative_humidity_2m,direct_radiation,diffuse_radiation,snow_depth',
+            'temperature_2m,precipitation,relative_humidity_2m,direct_radiation,diffuse_radiation',
         });
         expect(result.map((series) => series.cellElevationMeters)).toEqual([
           1_260, 1_576,
@@ -544,12 +540,8 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           precipitationMm: 1.5,
           relativeHumidityPercent: 90,
           shortwaveRadiationWattsPerSquareMeter: 0,
-          snowDepthCm: 25,
         });
-        expect(result[0]?.hours[2]).toMatchObject({
-          snowDepthCm: null,
-          shortwaveRadiationWattsPerSquareMeter: 220,
-        });
+        expect(result[0]?.hours[2]?.shortwaveRadiationWattsPerSquareMeter).toBe(220);
         expect(result[1]?.hours.map((hour) => hour.time)).toEqual([
           '2026-12-01T01:00',
           '2026-12-01T02:00',
@@ -564,6 +556,95 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       startDate: '2026-09-01',
       endDate: '2026-12-17',
     } as const;
+
+    const gridInput = {
+      coordinate: singleCell.coordinates[0],
+      startDate: '2026-12-01',
+      endDate: '2026-12-02',
+    };
+
+    it('fetches only raw IFS depth and keeps zero and later readings across gaps', async () => {
+      const requestUrl = vi.fn<(url: URL) => void>();
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, ({ request }) => {
+          requestUrl(new URL(request.url));
+          return HttpResponse.json({
+            hourly_units: { time: 'iso8601', snow_depth: 'm' },
+            hourly: {
+              time: ['2026-12-01T23:00', '2026-12-02T00:00', '2026-12-02T01:00'],
+              snow_depth: [0, null, 0.125],
+            },
+          });
+        }),
+      );
+      const { services, gateway } = createGateway();
+
+      const depths = await gateway.fetchSnowGrid(
+        gridInput,
+        new AbortController().signal,
+      );
+
+      expect(
+        Object.fromEntries(requestUrl.mock.calls[0]?.[0].searchParams ?? []),
+      ).toEqual({
+        latitude: '41.80000',
+        longitude: '43.30000',
+        elevation: 'nan',
+        cell_selection: 'nearest',
+        models: 'ecmwf_ifs',
+        start_date: '2026-12-01',
+        end_date: '2026-12-02',
+        timezone: 'auto',
+        timeformat: 'iso8601',
+        hourly: 'snow_depth',
+      });
+      expect([...depths]).toEqual([
+        ['2026-12-01T23:00', 0],
+        ['2026-12-02T01:00', 12.5],
+      ]);
+      services.dispose();
+    });
+
+    it.each([
+      { unit: 'cm', time: '2026-12-01T00:00', depths: [10] },
+      { unit: 'm', time: '2026-12-01T00:00', depths: [] },
+      { unit: 'm', time: '2026-12-01T00:00', depths: [-1] },
+      { unit: 'm', time: '2026-12-01T99:00', depths: [1] },
+    ])(
+      'rejects invalid grid data: $depths $unit at $time',
+      async ({ unit, time, depths }) => {
+        mswServer.use(
+          http.get(weatherProviderConfiguration.historicalForecastUrl, () =>
+            HttpResponse.json({
+              hourly_units: { time: 'iso8601', snow_depth: unit },
+              hourly: { time: [time], snow_depth: depths },
+            }),
+          ),
+        );
+        const { services, gateway } = createGateway();
+        await expect(
+          gateway.fetchSnowGrid(gridInput, new AbortController().signal),
+        ).rejects.toMatchObject({ code: 'invalid-response' });
+        services.dispose();
+      },
+    );
+
+    it('preserves cancellation of the optional IFS comparison', async () => {
+      const controller = new AbortController();
+      mswServer.use(
+        http.get(weatherProviderConfiguration.historicalForecastUrl, () => {
+          controller.abort();
+          return HttpResponse.json({});
+        }),
+      );
+      const { services, gateway } = createGateway();
+      await expect(
+        gateway.fetchSnowGrid(gridInput, controller.signal),
+      ).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      services.dispose();
+    });
 
     it.each(['relative_humidity_2m', 'direct_radiation', 'diffuse_radiation'] as const)(
       'requires contiguous %s coverage and validates its unit and length',
@@ -605,15 +686,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       const { services, gateway } = createGateway();
 
       await expect(
-        gateway.fetchSnowForcing(
-          {
-            coordinates: [{ longitude: 43.3, latitude: 41.8 }],
-            model: 'ecmwf_ifs',
-            startDate: '2026-09-01',
-            endDate: '2026-12-17',
-          },
-          new AbortController().signal,
-        ),
+        gateway.fetchSnowForcing(singleCell, new AbortController().signal),
       ).rejects.toMatchObject({ code: 'provider-unavailable' });
       expect(handler).toHaveBeenCalledOnce();
       services.dispose();
@@ -628,15 +701,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       const { services, gateway } = createGateway();
 
       await expect(
-        gateway.fetchSnowForcing(
-          {
-            coordinates: [{ longitude: 43.3, latitude: 41.8 }],
-            model: 'ecmwf_ifs',
-            startDate: '2026-09-01',
-            endDate: '2026-12-17',
-          },
-          new AbortController().signal,
-        ),
+        gateway.fetchSnowForcing(singleCell, new AbortController().signal),
       ).resolves.toMatchObject([{ cellElevationMeters: 1_456 }]);
       services.dispose();
     });

@@ -1,4 +1,4 @@
-import type { SnowForcingSeries } from '@/application/ports/WeatherForecastGateway';
+import { snowCover, type SnowHistory } from '@/application/weather/snowHistory';
 import {
   modelPointSnowpack,
   summarizeWeatherPeriod,
@@ -25,7 +25,11 @@ import {
   type HikingTimeEstimate,
   type HikingTimeParameters,
 } from '@/domain/tracks/hikingTime';
-import { simulateSnowDepth } from '@/domain/weather/pointSnowModel';
+import {
+  simulateFreshSnowDepth,
+  simulateSnowDepth,
+  type SnowCover,
+} from '@/domain/weather/pointSnowModel';
 import {
   geodesicDistanceMeters,
   type TrackMetrics,
@@ -863,15 +867,21 @@ export function selectTrackSnowForcingLocations(
   );
 }
 
-/** Hourly snow at one chart location under one model. */
+/** Hourly snow at a chart or card location, with its forcing cell for the report. */
 export interface TrackSnowDepthHistory {
-  /** Local hour of each entry; shared by locations on the same model cell. */
+  readonly series: SnowHistory;
+  readonly forcingCoordinate: TrackCoordinate;
+  readonly elevationMeters: number;
   readonly hourIndex: ReadonlyMap<string, number>;
-  /** The point snow model at the location's elevation. */
-  readonly modelledCm: ArrayLike<number>;
-  /** The model's own snow depth in its cell. */
-  readonly gridCm: readonly (number | null)[];
+  readonly cover: SnowCover;
+  /** Seasonal depth, or only the retained snowfall of the preceding 72 hours. */
+  readonly modelledCm: Float64Array;
 }
+
+export type TrackSnowHistories = ReadonlyMap<
+  TrackWeatherLocation,
+  TrackSnowDepthHistory
+>;
 
 /** Index of the forcing location nearest `location` along the route. */
 function nearestForcingIndex(
@@ -891,69 +901,109 @@ function nearestForcingIndex(
   return nearest;
 }
 
+/** Size each cell's history for the highest non-glacier point it supplies. */
+export function trackSnowElevations(
+  locations: readonly TrackWeatherLocation[],
+  forcingLocations: readonly TrackWeatherLocation[],
+  glacierMask: readonly boolean[],
+): readonly (number | null)[] {
+  const elevations = forcingLocations.map((): number | null => null);
+  for (const [index, location] of locations.entries()) {
+    if (glacierMask[index]) continue;
+    const nearest = nearestForcingIndex(location, forcingLocations);
+    elevations[nearest] = Math.max(
+      elevations[nearest] ?? -Infinity,
+      location.elevationMeters ?? 0,
+    );
+  }
+  return elevations;
+}
+
 /**
- * Runs the point snow model at each chart location on the season weather of the
- * forcing location nearest along the route; `forcing[index]` belongs to
- * `forcingLocations[index]`. A location without elevation keeps its cell's height.
+ * A cell can serve both seasonal and glacier points. Classify the actual sampled
+ * location, then share the run for identical heights and surfaces in that cell.
  */
 export function simulateTrackSnowDepth(
   locations: readonly TrackWeatherLocation[],
   forcingLocations: readonly TrackWeatherLocation[],
-  forcing: readonly SnowForcingSeries[],
-): readonly TrackSnowDepthHistory[] {
-  const hourIndexes = forcing.map(
-    (series) => new Map(series.hours.map((hour, index) => [hour.time, index])),
-  );
-  return locations.map((location) => {
-    const nearest = nearestForcingIndex(location, forcingLocations);
-    const series = forcing[nearest];
-    const hourIndex = hourIndexes[nearest];
-    if (series === undefined || hourIndex === undefined) {
-      return { hourIndex: new Map(), modelledCm: [], gridCm: [] };
+  forcing: readonly SnowHistory[],
+  firstDate: string,
+  glacierMask: readonly boolean[],
+): TrackSnowHistories {
+  const cells = forcing.map((series) => {
+    const hourIndex = new Map<string, number>();
+    for (let index = series.hours.length - 1; index >= 0; index -= 1) {
+      const hour = series.hours[index];
+      if (hour === undefined || hour.time < firstDate) break;
+      hourIndex.set(hour.time, index);
     }
-    return {
-      hourIndex,
-      modelledCm: simulateSnowDepth(
-        series.hours,
-        location.elevationMeters ?? series.cellElevationMeters,
-        series.cellElevationMeters,
-      ),
-      gridCm: series.hours.map((hour) => hour.snowDepthCm),
-    };
+    return { series, hourIndex, runs: new Map<string, TrackSnowDepthHistory>() };
   });
+  const histories = new Map<TrackWeatherLocation, TrackSnowDepthHistory>();
+  for (const [index, location] of locations.entries()) {
+    const nearest = nearestForcingIndex(location, forcingLocations);
+    const cell = cells[nearest];
+    const point = forcingLocations[nearest];
+    if (cell === undefined || point === undefined) continue;
+    const { series, hourIndex, runs } = cell;
+    const elevationMeters = location.elevationMeters ?? series.cellElevationMeters;
+    const glacier = glacierMask[index] ?? false;
+    const key = `${elevationMeters.toString()}:${String(glacier)}`;
+    let history = runs.get(key);
+    if (history === undefined) {
+      const cover = snowCover(series, elevationMeters, firstDate, glacier);
+      const simulate =
+        cover === 'seasonal' ? simulateSnowDepth : simulateFreshSnowDepth;
+      history = {
+        series,
+        forcingCoordinate: point.coordinate,
+        elevationMeters,
+        hourIndex,
+        cover,
+        modelledCm: simulate(series.hours, elevationMeters, series.cellElevationMeters),
+      };
+      runs.set(key, history);
+    }
+    histories.set(location, history);
+  }
+  return histories;
 }
 
-/**
- * The point snow model's season at one route location, on the season weather of the
- * forcing location nearest along the route, as the chart and cards model it there.
- * `currentTime` is the local `YYYY-MM-DDTHH:mm` that splits history and forecast. Null
- * without that forcing location's weather.
- */
+/** The report must compare against the same cell that supplied this location. */
 export function trackLocationSnowpack(
-  location: TrackWeatherLocation,
-  forcingLocations: readonly TrackWeatherLocation[],
-  forcing: readonly SnowForcingSeries[],
-  elevationMeters: number,
+  history: TrackSnowDepthHistory,
   currentTime: string,
-): PointSnowpack | null {
-  const series = forcing[nearestForcingIndex(location, forcingLocations)];
-  return series === undefined
-    ? null
-    : modelPointSnowpack(series, elevationMeters, currentTime).snowpack;
+): PointSnowpack {
+  const { series, elevationMeters, cover, forcingCoordinate } = history;
+  const [longitude, latitude] = forcingCoordinate;
+  return modelPointSnowpack(series, elevationMeters, currentTime, cover, {
+    longitude,
+    latitude,
+  }).snowpack;
+}
+
+function snowAt(
+  history: TrackSnowDepthHistory | undefined,
+  time: string,
+): number | null {
+  const index = history?.hourIndex.get(time);
+  const depth = index === undefined ? undefined : history?.modelledCm[index];
+  return depth !== undefined && Number.isFinite(depth) ? depth : null;
 }
 
 export interface TrackSnowDepthSample {
   readonly distanceMeters: number;
-  /** Null where the location's history does not cover the hour. */
+  readonly cover: SnowCover | null;
+  /** Only one quantity can be known. Both are null outside the covered hours. */
   readonly snowDepthCm: number | null;
+  readonly fresh72Cm: number | null;
 }
 
 /**
  * One snow depth per chart location in the hour the hiker passes it on the chosen
  * date, starting at the fractional local `startHour`; `elapsed` holds the route's
- * elapsed seconds per point and `histories[index]` belongs to `locations[index]`. As
- * for route cards, hours are read on the route start's clock. Each location reads its
- * own forcing cell's history, so one location's gap leaves the others' depths.
+ * elapsed seconds per point. Like route cards, each location reads its own forcing
+ * cell on the route start's clock, so a gap here leaves the other depths intact.
  */
 export function trackSnowDepthAlongRoute(
   date: string,
@@ -961,10 +1011,9 @@ export function trackSnowDepthAlongRoute(
   route: TrackTimingRoute,
   elapsed: readonly number[],
   locations: readonly TrackWeatherLocation[],
-  histories: readonly TrackSnowDepthHistory[],
-  depth: 'modelledCm' | 'gridCm',
+  histories: TrackSnowHistories,
 ): readonly TrackSnowDepthSample[] {
-  return locations.map((location, index) => {
+  return locations.map((location) => {
     const { beforeIndex, afterIndex, fraction } = spanAtDistance(
       route.points,
       location.distanceMeters,
@@ -975,13 +1024,14 @@ export function trackSnowDepthAlongRoute(
       fraction,
     );
     const hour = `${trackWeatherLocalTime(date, startHour, passedSeconds).slice(0, 13)}:00`;
-    const history = histories[index];
-    const hourIndex = history?.hourIndex.get(hour);
-    const snowDepthCm =
-      hourIndex === undefined ? undefined : history?.[depth][hourIndex];
+    const history = histories.get(location);
+    const depth = snowAt(history, hour);
+    const cover = history?.cover ?? null;
     return {
       distanceMeters: location.distanceMeters,
-      snowDepthCm: typeof snowDepthCm === 'number' ? snowDepthCm : null,
+      cover,
+      snowDepthCm: cover === 'seasonal' ? depth : null,
+      fresh72Cm: cover === 'seasonal' ? null : depth,
     };
   });
 }
@@ -992,15 +1042,32 @@ export interface TrackSnowReading {
   readonly time: string;
 }
 
-/** The deepest modelled snow among `readings`; null when no history covers them. */
+export type TrackPeriodSnow = Pick<
+  PointWeatherForecastPeriod,
+  'snowDepthMaxCm' | 'freshSnowMaxCm'
+>;
+
+/**
+ * Never describe a mixed checkpoint by a total that excludes its glacier or
+ * unresolved hours. Report only the retained fresh snow at those points instead.
+ */
 export function deepestTrackSnowDepth(
   readings: readonly TrackSnowReading[],
-): number | null {
-  let deepest: number | null = null;
+): TrackPeriodSnow {
+  let seasonal: number | null = null;
+  let fresh: number | null = null;
+  let freshOnly = false;
   for (const { history, time } of readings) {
-    const index = history?.hourIndex.get(time);
-    const depth = index === undefined ? undefined : history?.modelledCm[index];
-    if (depth !== undefined) deepest = Math.max(deepest ?? 0, depth);
+    if (history === undefined) continue;
+    const depth = snowAt(history, time);
+    if (history.cover === 'seasonal') {
+      if (depth !== null) seasonal = Math.max(seasonal ?? 0, depth);
+    } else {
+      freshOnly = true;
+      if (depth !== null) fresh = Math.max(fresh ?? 0, depth);
+    }
   }
-  return deepest;
+  return freshOnly
+    ? { snowDepthMaxCm: null, freshSnowMaxCm: fresh }
+    : { snowDepthMaxCm: seasonal };
 }

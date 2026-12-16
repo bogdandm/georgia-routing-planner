@@ -1,10 +1,9 @@
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
-import { useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Box, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import {
   useEffect,
   useEffectEvent,
-  useMemo,
   useState,
   type KeyboardEvent,
   type ReactElement,
@@ -13,11 +12,8 @@ import {
 
 import type { SnowForcingModel } from '@/application/ports/WeatherForecastGateway';
 import {
-  selectTrackSnowDepthLocations,
-  simulateTrackSnowDepth,
   trackRouteLocationAt,
   trackSnowDepthAlongRoute,
-  type TrackSnowDepthHistory,
   type TrackSnowDepthSample,
   type TrackTimingRoute,
 } from '@/application/weather/TrackWeatherForecast';
@@ -50,8 +46,6 @@ interface SnowDepthLine {
   readonly key: string;
   readonly label: string;
   readonly color: string;
-  /** A dashed reference is drawn over the chart but outside the models' spread. */
-  readonly dashed: boolean;
   /** One sample per chart location, ordered by distance; gaps are null. */
   readonly samples: readonly TrackSnowDepthSample[];
 }
@@ -62,10 +56,15 @@ interface KnownSample {
 }
 
 /** Runs of consecutive samples with a depth, which lines and shading never bridge. */
-function knownRuns(samples: readonly TrackSnowDepthSample[]): readonly KnownSample[][] {
+function knownRuns(
+  samples: readonly TrackSnowDepthSample[],
+  quantity: 'snowDepthCm' | 'fresh72Cm',
+): readonly KnownSample[][] {
   const runs: KnownSample[][] = [];
   let run: KnownSample[] = [];
-  for (const { distanceMeters, snowDepthCm } of samples) {
+  for (const sample of samples) {
+    const { distanceMeters } = sample;
+    const snowDepthCm = sample[quantity];
     if (snowDepthCm === null) {
       if (run.length > 0) runs.push(run);
       run = [];
@@ -77,40 +76,53 @@ function knownRuns(samples: readonly TrackSnowDepthSample[]): readonly KnownSamp
   return runs;
 }
 
-/** Linear between samples, which are ordered by distance; null in a gap or outside. */
-function snowDepthAt(
-  samples: readonly TrackSnowDepthSample[],
-  distanceMeters: number,
-): number | null {
+/** Never interpolate total depth into fresh snow. The surface changes halfway. */
+function snowDepthAt(samples: readonly TrackSnowDepthSample[], distanceMeters: number) {
   const afterIndex = samples.findIndex(
     (sample) => sample.distanceMeters >= distanceMeters,
   );
   const after = samples[afterIndex];
-  const afterDepth = after?.snowDepthCm ?? null;
-  if (after === undefined || afterDepth === null) return null;
-  if (after.distanceMeters === distanceMeters) return afterDepth;
+  if (after === undefined) return null;
   const before = samples[afterIndex - 1];
-  const beforeDepth = before?.snowDepthCm ?? null;
-  if (before === undefined || beforeDepth === null) return null;
-  const span = after.distanceMeters - before.distanceMeters;
-  const fraction = span <= 0 ? 1 : (distanceMeters - before.distanceMeters) / span;
-  return beforeDepth + (afterDepth - beforeDepth) * fraction;
+  const afterDepth = after.snowDepthCm ?? after.fresh72Cm;
+  if (after.distanceMeters === distanceMeters) {
+    return { cover: after.cover, depth: afterDepth };
+  }
+  if (before === undefined) return null;
+  const beforeDepth = before.snowDepthCm ?? before.fresh72Cm;
+  const fraction =
+    (distanceMeters - before.distanceMeters) /
+    (after.distanceMeters - before.distanceMeters);
+  if (before.cover !== after.cover) {
+    return fraction < 0.5
+      ? { cover: before.cover, depth: beforeDepth }
+      : { cover: after.cover, depth: afterDepth };
+  }
+  if (beforeDepth === null || afterDepth === null) return null;
+  return {
+    cover: before.cover,
+    depth: beforeDepth + (afterDepth - beforeDepth) * fraction,
+  };
 }
 
 /**
  * Snow depth along the route by distance, edge to edge inside a forecast-card frame:
- * one solid line per model with their spread shaded, a dashed reference, whole-
+ * solid seasonal depth, separate fresh snow runs, glacier shading, whole-
  * kilometre grid lines, the deepest and shallowest snow labelled, a legend, and a
  * readout. Pointing at it or moving along it with the arrow keys traces the route
  * distance on the map; a click or Enter goes to it.
  */
 function SnowDepthChart({
   lines,
+  hasFresh,
+  hasSeasonal,
   routeDistanceMeters,
   onHoverDistance,
   onSelectDistance,
 }: {
   readonly lines: readonly SnowDepthLine[];
+  readonly hasFresh: boolean;
+  readonly hasSeasonal: boolean;
   readonly routeDistanceMeters: number;
   readonly onHoverDistance: (distanceMeters: number | null) => void;
   readonly onSelectDistance: (distanceMeters: number) => void;
@@ -128,7 +140,13 @@ function SnowDepthChart({
     },
     [],
   );
-  const known = lines.flatMap((line) => knownRuns(line.samples).flat());
+  const runs = lines.flatMap((line) =>
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- Numeric sample field names.
+    (['snowDepthCm', 'fresh72Cm'] as const).flatMap((quantity) =>
+      knownRuns(line.samples, quantity).map((run) => ({ line, quantity, run })),
+    ),
+  );
+  const known = runs.flatMap(({ run }) => run);
   const depths = known.map((sample) => sample.snowDepthCm);
   const maximumCm = Math.max(...depths);
   const minimumCm = Math.min(...depths);
@@ -138,19 +156,21 @@ function SnowDepthChart({
   );
   const first = stops[0] ?? 0;
   const last = stops.at(-1) ?? 0;
-  /** The deepest snow sits `topGap` below the top; zero is the bottom edge. */
+  /** Leave the baseline visible even when all the fresh readings are zero. */
+  const baseline = plotHeight - 2;
   const depthY = (snowDepthCm: number) =>
-    plotHeight - (snowDepthCm / maximumCm) * (plotHeight - topGap);
+    baseline - (snowDepthCm / (maximumCm || 1)) * (baseline - topGap);
   const point = (distanceMeters: number, snowDepthCm: number) =>
     `${String(distanceMeters)} ${String(depthY(snowDepthCm))}`;
   const path = (points: readonly string[], close: boolean) =>
     // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path commands.
     `M ${points.join(' L ')}${close ? ' Z' : ''}`;
-  const solid = lines.filter((line) => !line.dashed);
   // Two models shade the band between them, one model the area under it, wherever
   // both have a depth. The outline runs forward along one model and back along the
   // other, so where the lines cross the outline crosses too and the shading pinches.
-  const [primary, secondary] = solid;
+  const [primary, secondary] = lines;
+  const samples = primary?.samples ?? [];
+  const hasGlacier = samples.some((sample) => sample.cover === 'glacier');
   const bands: string[] = [];
   let bandRun: { distanceMeters: number; top: number; bottom: number }[] = [];
   const closeBand = () => {
@@ -170,7 +190,7 @@ function SnowDepthChart({
     bandRun = [];
   };
   // Both model lines hold one sample per chart location, so indexes pair them.
-  for (const [index, sample] of (primary?.samples ?? []).entries()) {
+  for (const [index, sample] of samples.entries()) {
     const bottom =
       secondary === undefined ? 0 : (secondary.samples[index]?.snowDepthCm ?? null);
     if (sample.snowDepthCm === null || bottom === null) {
@@ -256,20 +276,35 @@ function SnowDepthChart({
     const next = stops[Math.min(stops.length - 1, Math.max(0, nextIndex))];
     if (next !== undefined) hover(next);
   };
+  const label = !hasFresh
+    ? t`Snow depth along the route: ${minimumLabel} to ${maximumLabel}`
+    : hasSeasonal
+      ? t`Snow depth and fresh snow remaining from the last 72 h along the route`
+      : t`Fresh snow remaining from the last 72 h along the route: ${minimumLabel} to ${maximumLabel}`;
   const hoverParts: string[] = [];
   if (hoverDistance !== null) {
     hoverParts.push(formatTrackDistance(hoverDistance, i18n));
+    const totals: string[] = [];
+    const fresh: string[] = [];
+    let glacier = false;
     for (const line of lines) {
-      const depth = snowDepthAt(line.samples, hoverDistance);
-      if (depth !== null) {
-        hoverParts.push(
-          `${line.label} ${formatWeatherSnowDepthCentimetres(depth, i18n)}`,
-        );
-      }
+      const reading = snowDepthAt(line.samples, hoverDistance);
+      if (reading?.depth == null) continue;
+      const group = reading.cover === 'seasonal' ? totals : fresh;
+      group.push(
+        `${line.label} ${formatWeatherSnowDepthCentimetres(reading.depth, i18n)}`,
+      );
+      if (reading.cover === 'glacier') glacier = true;
+    }
+    if (totals.length > 0 && fresh.length > 0) hoverParts.push(t`Snow depth`);
+    hoverParts.push(...totals);
+    if (fresh.length > 0) {
+      hoverParts.push(glacier ? t`Glacier` : t`Old snow cover unknown`);
+      hoverParts.push(t`Fresh snow remaining (72 h)`, ...fresh);
     }
   }
   const readout = hoverParts.join(' · ');
-  // Dotted guides at the deepest and shallowest snow, unlike the dashed reference line.
+  // Dotted guides at the deepest and shallowest snow.
   const guideDash = '1 3';
 
   return (
@@ -278,7 +313,7 @@ function SnowDepthChart({
         variant="outlined"
         role="slider"
         tabIndex={0}
-        aria-label={t`Snow depth along the route: ${minimumLabel} to ${maximumLabel}`}
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={routeDistanceMeters}
         aria-valuenow={hoverDistance ?? first}
@@ -322,6 +357,22 @@ function SnowDepthChart({
           preserveAspectRatio="none"
           viewBox={`0 0 ${String(routeDistanceMeters)} ${String(plotHeight)}`}
         >
+          {hasGlacier &&
+            samples.map(({ cover, distanceMeters }, index) => {
+              if (cover !== 'glacier') return null;
+              const previous = samples[index - 1]?.distanceMeters ?? distanceMeters;
+              const next = samples[index + 1]?.distanceMeters ?? distanceMeters;
+              return (
+                <rect
+                  key={distanceMeters}
+                  x={(previous + distanceMeters) / 2}
+                  width={(next - previous) / 2}
+                  height={plotHeight}
+                  fill={appColors.brand.sky}
+                  fillOpacity={0.35}
+                />
+              );
+            })}
           {ticks.map(({ meters }) => (
             <line
               key={meters}
@@ -340,8 +391,8 @@ function SnowDepthChart({
           <line
             x1={0}
             x2={routeDistanceMeters}
-            y1={topGap}
-            y2={topGap}
+            y1={depthY(maximumCm)}
+            y2={depthY(maximumCm)}
             stroke={appColors.border.strong}
             strokeWidth={1}
             strokeDasharray={guideDash}
@@ -359,27 +410,29 @@ function SnowDepthChart({
               vectorEffect="non-scaling-stroke"
             />
           ) : null}
-          {lines.flatMap((line) =>
-            knownRuns(line.samples)
-              .filter((run) => run.length >= 2)
-              .map((run) => (
-                <path
-                  key={`${line.key}-${String(run[0]?.distanceMeters)}`}
-                  d={path(
-                    run.map((sample) =>
-                      point(sample.distanceMeters, sample.snowDepthCm),
-                    ),
-                    false,
-                  )}
-                  fill="none"
-                  stroke={line.color}
-                  strokeWidth={1.5}
-                  strokeDasharray={line.dashed ? '4 3' : undefined}
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              )),
-          )}
+          {runs.map(({ line, quantity, run }) => {
+            const points = run.map((sample) =>
+              point(sample.distanceMeters, sample.snowDepthCm),
+            );
+            // A lone sample (e.g. the summit glacier) is a round dot, not a bridge.
+            const single = points.length === 1;
+            if (single) points.push(points[0] ?? '');
+            return (
+              <path
+                key={`${line.key}-${String(run[0]?.distanceMeters)}`}
+                d={path(points, false)}
+                fill="none"
+                stroke={line.color}
+                strokeWidth={single ? 4 : 1.5}
+                strokeDasharray={
+                  hasSeasonal && quantity === 'fresh72Cm' ? '4 3' : undefined
+                }
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            );
+          })}
         </Box>
         <Typography
           aria-hidden
@@ -433,7 +486,6 @@ function SnowDepthChart({
                   y2={2}
                   stroke={line.color}
                   strokeWidth={1.5}
-                  strokeDasharray={line.dashed ? '3 2' : undefined}
                 />
               </Box>
               {line.label}
@@ -494,6 +546,34 @@ function SnowDepthChart({
           />
         )}
       </Paper>
+      {hasGlacier || (hasSeasonal && hasFresh) ? (
+        <Stack
+          direction="row"
+          useFlexGap
+          sx={{ flexWrap: 'wrap', columnGap: 1.5, mt: 0.5 }}
+        >
+          {hasGlacier ? (
+            <Typography variant="caption" color="text.secondary">
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-block',
+                  width: 10,
+                  height: 10,
+                  bgcolor: appColors.brand.sky,
+                  mr: 0.5,
+                }}
+              />
+              <Trans>Glacier</Trans>
+            </Typography>
+          ) : null}
+          {hasSeasonal && hasFresh ? (
+            <Typography variant="caption" color="text.secondary">
+              <Trans>Dashed or dotted: fresh snow remaining (72 h)</Trans>
+            </Typography>
+          ) : null}
+        </Stack>
+      ) : null}
       {hoverDistance === null ? null : (
         <Typography
           aria-hidden
@@ -507,7 +587,8 @@ function SnowDepthChart({
             borderRadius: 1,
             bgcolor: 'background.paper',
             boxShadow: 2,
-            whiteSpace: 'nowrap',
+            width: 'max-content',
+            maxWidth: '100%',
             pointerEvents: 'none',
             zIndex: 1,
           }}
@@ -572,12 +653,9 @@ function SnowDepthSkeleton({ settled }: { readonly settled: number }): ReactElem
 }
 
 /**
- * Runs the point snow model at every chart location on the route's season weather and
- * charts the depth in the hour the hiker passes it on the chosen date, with the IFS
- * grid's own depth as a reference. While the models load, a skeleton keeps the chart's
- * room only when `snowExpected`; otherwise nothing renders until both settle. Without
- * snow on a model line it renders nothing; a failed model drops its line. The chart's
- * heading carries `reportLink` on its right.
+ * Read both models in the hour the hiker passes each location. Keep the chart's
+ * room while loading when the cards already show snow. A failed model drops its
+ * line; an entirely snow-free seasonal route needs no chart.
  */
 export function TrackSnowDepthForecast({
   forcing,
@@ -587,6 +665,7 @@ export function TrackSnowDepthForecast({
   startHour,
   snowExpected,
   reportLink,
+  highestFreshOnly,
 }: {
   readonly forcing: TrackSnowForcing;
   readonly timingRoute: TrackTimingRoute;
@@ -597,30 +676,12 @@ export function TrackSnowDepthForecast({
   /** Forecast cards already show snow, so the chart's room is kept while it loads. */
   readonly snowExpected: boolean;
   readonly reportLink: ReactNode;
+  readonly highestFreshOnly: boolean;
 }): ReactElement | null {
   const { t } = useLingui();
   const { mapLayers } = useRuntimeServices();
-  const locations = useMemo(
-    () => selectTrackSnowDepthLocations(timingRoute),
-    [timingRoute],
-  );
-  const histories = useMemo(() => {
-    const result: Partial<Record<SnowForcingModel, readonly TrackSnowDepthHistory[]>> =
-      {};
-    for (const model of trackSnowForcingModels) {
-      const state = forcing.models[model];
-      if (state?.status === 'ready') {
-        result[model] = simulateTrackSnowDepth(
-          locations,
-          forcing.locations,
-          state.series,
-        );
-      }
-    }
-    return result;
-  }, [forcing, locations]);
-
-  const titled = (body: ReactElement) => (
+  const locations = forcing.chartLocations;
+  const titled = (title: string, body: ReactNode) => (
     <Stack spacing={1}>
       <Box
         sx={{
@@ -632,23 +693,25 @@ export function TrackSnowDepthForecast({
         }}
       >
         <Typography component="h4" variant="subtitle2">
-          {t`Snow depth`}
+          {title}
         </Typography>
         {reportLink}
       </Box>
       {body}
     </Stack>
   );
-  if (forcing.locations.length === 0) return null;
+  if (locations.length === 0) return null;
   const settledModels = trackSnowForcingModels.filter(
     (model) => forcing.models[model] !== undefined,
   ).length;
   if (settledModels < trackSnowForcingModels.length) {
-    return snowExpected ? titled(<SnowDepthSkeleton settled={settledModels} />) : null;
+    return snowExpected
+      ? titled(t`Snow`, <SnowDepthSkeleton settled={settledModels} />)
+      : null;
   }
-  const read = (model: SnowForcingModel, depth: 'modelledCm' | 'gridCm') => {
-    const modelHistories = histories[model];
-    return modelHistories === undefined
+  const read = (model: SnowForcingModel) => {
+    const histories = forcing.models[model];
+    return histories == null
       ? []
       : trackSnowDepthAlongRoute(
           date,
@@ -656,8 +719,7 @@ export function TrackSnowDepthForecast({
           timingRoute,
           elapsed,
           locations,
-          modelHistories,
-          depth,
+          histories,
         );
   };
   const lines = [
@@ -666,39 +728,42 @@ export function TrackSnowDepthForecast({
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Model name.
       label: 'IFS',
       color: appColors.brand.blueGreen,
-      dashed: false,
-      samples: read('ecmwf_ifs', 'modelledCm'),
+      samples: read('ecmwf_ifs'),
     },
     {
       key: 'icon_eu',
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Model name.
       label: 'ICON-EU',
       color: appColors.marker.purple,
-      dashed: false,
-      samples: read('icon_eu', 'modelledCm'),
+      samples: read('icon_eu'),
     },
-    {
-      key: 'ecmwf_ifs_grid',
-      label: t`IFS grid`,
-      color: appColors.text.secondary,
-      dashed: true,
-      samples: read('ecmwf_ifs', 'gridCm'),
-    },
-  ].filter((line) => knownRuns(line.samples).some((run) => run.length >= 2));
-  // Only the point models decide; the grid's own depth is a reference to them.
+  ].filter((line) =>
+    line.samples.some(
+      (sample) => sample.snowDepthCm !== null || sample.fresh72Cm !== null,
+    ),
+  );
+  const hasFresh = lines.some((line) =>
+    line.samples.some((sample) => sample.fresh72Cm !== null),
+  );
+  const hasSeasonal = lines.some((line) =>
+    line.samples.some((sample) => sample.snowDepthCm !== null),
+  );
   if (
-    !lines.some(
-      (line) =>
-        !line.dashed &&
-        line.samples.some((sample) => hasVisibleWeatherSnowDepth(sample.snowDepthCm)),
+    !hasFresh &&
+    !lines.some((line) =>
+      line.samples.some((sample) => hasVisibleWeatherSnowDepth(sample.snowDepthCm)),
     )
   ) {
-    return null;
+    // The highest point need not coincide with a chart sample.
+    return highestFreshOnly && reportLink != null ? titled(t`Snow`, null) : null;
   }
 
   return titled(
+    !hasFresh ? t`Snow depth` : hasSeasonal ? t`Snow` : t`Fresh snow remaining (72 h)`,
     <SnowDepthChart
       lines={lines}
+      hasFresh={hasFresh}
+      hasSeasonal={hasSeasonal}
       routeDistanceMeters={timingRoute.points.at(-1)?.distanceMeters ?? 0}
       // Chart distances are along the full route, as its samples are.
       onHoverDistance={(distanceMeters) => {

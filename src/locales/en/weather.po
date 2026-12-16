@@ -39,6 +39,11 @@ msgstr "{elevation} m"
 msgid "{label} forecast"
 msgstr "{label} forecast"
 
+#. js-lingui-id: H6QHGr
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "{label} fresh snow remaining from the last 72 h: up to {snowDepth}"
+msgstr "{label} fresh snow remaining from the last 72 h: up to {snowDepth}"
+
 #. js-lingui-id: M5q3wg
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "{label} gusts"
@@ -351,6 +356,11 @@ msgstr "Evening fog"
 msgid "Expand hourly forecast"
 msgstr "Expand hourly forecast"
 
+#. js-lingui-id: pSAaUo
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Fallen"
+msgstr "Fallen"
+
 #. js-lingui-id: 8v4JhY
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Fog"
@@ -380,6 +390,26 @@ msgstr "Forecast time"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Freezing precipitation"
 msgstr "Freezing precipitation"
+
+#. js-lingui-id: bZ55Vd
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Fresh snow"
+msgstr "Fresh snow"
+
+#. js-lingui-id: jeld2a
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow left · 72 h"
+msgstr "Fresh snow left · 72 h"
+
+#. js-lingui-id: Dmz8uz
+#: src/presentation/weather/WeatherPanel.tsx
+msgid "Fresh snow left · 72 h: {value}"
+msgstr "Fresh snow left · 72 h: {value}"
+
+#. js-lingui-id: yQS0oh
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Glacier: only fresh snow is shown."
+msgstr "Glacier: only fresh snow is shown."
 
 #. js-lingui-id: tQu0TY
 #: src/presentation/weather/WeatherPanel.tsx
@@ -431,6 +461,11 @@ msgstr "IFS grid {grid}"
 msgid "IFS grid cell"
 msgstr "IFS grid cell"
 
+#. js-lingui-id: v_j_wB
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "IFS snow depth unavailable."
+msgstr "IFS snow depth unavailable."
+
 #. js-lingui-id: saHs6K
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent fog"
@@ -440,6 +475,11 @@ msgstr "Intermittent fog"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Intermittent reduced visibility"
 msgstr "Intermittent reduced visibility"
+
+#. js-lingui-id: GMPf7u
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Last {hours} h"
+msgstr "Last {hours} h"
 
 #. js-lingui-id: eencNL
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -475,6 +515,11 @@ msgstr "Loading current, day, and night summary"
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Loading hourly forecast"
 msgstr "Loading hourly forecast"
+
+#. js-lingui-id: VEbMCX
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Loading IFS snow depth…"
+msgstr "Loading IFS snow depth…"
 
 #. js-lingui-id: VhOOOR
 #: src/presentation/weather/WeatherPanel.tsx
@@ -546,6 +591,11 @@ msgstr "Night"
 msgid "no snow"
 msgstr "no snow"
 
+#. js-lingui-id: 08Nk9q
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Not enough weather history to estimate fresh snow."
+msgstr "Not enough weather history to estimate fresh snow."
+
 #. js-lingui-id: V5eHC4
 #: src/presentation/weather/WeatherPanel.tsx
 msgid "Now · next 3 h"
@@ -555,6 +605,11 @@ msgstr "Now · next 3 h"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Occasional snow"
 msgstr "Occasional snow"
+
+#. js-lingui-id: wDxejd
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Older snow may remain. Only fresh snow is shown."
+msgstr "Older snow may remain. Only fresh snow is shown."
 
 #. js-lingui-id: 27TKdk
 #: src/presentation/weather/WeatherPanel.tsx
@@ -605,6 +660,11 @@ msgstr "Rain and snow"
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Rain with sunny intervals"
 msgstr "Rain with sunny intervals"
+
+#. js-lingui-id: ZNo5k1
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Remaining"
+msgstr "Remaining"
 
 #. js-lingui-id: 6gRgw8
 #: src/presentation/weather/WeatherPanel.tsx

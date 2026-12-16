@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type {
-  SnowForcingModel,
-  SnowForcingSeries,
-} from '@/application/ports/WeatherForecastGateway';
+import type { SnowForcingModel } from '@/application/ports/WeatherForecastGateway';
 import {
+  loadSnowHistory,
+  snowCover,
+  type SnowHistory,
+} from '@/application/weather/snowHistory';
+import {
+  selectTrackSnowDepthLocations,
   selectTrackSnowForcingLocations,
+  simulateTrackSnowDepth,
+  trackSnowElevations,
   trackWeatherDates,
+  type TrackSnowHistories,
   type TrackTimingRoute,
   type TrackWeatherLocation,
 } from '@/application/weather/TrackWeatherForecast';
 import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
-import { snowSeasonStartDate } from '@/domain/weather/pointSnowModel';
 import { useWeatherRetryOnResume } from '@/presentation/weather/useWeatherRetryOnResume';
 
 /** The snow models whose season weather the track's chart and cards read. */
@@ -21,18 +26,41 @@ export const trackSnowForcingModels = [
 ] as const satisfies readonly SnowForcingModel[];
 
 type ForcingState =
-  | { readonly status: 'ready'; readonly series: readonly SnowForcingSeries[] }
+  | { readonly status: 'ready'; readonly series: readonly SnowHistory[] }
   | { readonly status: 'error' };
 type ForcingStates = Partial<Record<SnowForcingModel, ForcingState>>;
 
 const noForcing: ForcingStates = {};
 
-/** The route's season weather per snow model. */
+const noGlaciers: readonly boolean[] = [];
+
 export interface TrackSnowForcing {
-  /** Route locations whose model cells supply it; `series[index]` belongs to each. */
-  readonly locations: readonly TrackWeatherLocation[];
-  /** Undefined while a model loads. */
-  readonly models: ForcingStates;
+  readonly chartLocations: readonly TrackWeatherLocation[];
+  /** Undefined while loading, null on failure. IFS also covers the forecast cards. */
+  readonly models: Readonly<
+    Record<SnowForcingModel, TrackSnowHistories | null | undefined>
+  >;
+}
+
+function useSnowHistories(
+  model: ForcingState | undefined,
+  locations: readonly TrackWeatherLocation[],
+  forcingLocations: readonly TrackWeatherLocation[],
+  firstDate: string,
+  mask: readonly boolean[] | undefined,
+) {
+  return useMemo(() => {
+    if (model === undefined || mask === undefined) return undefined;
+    return model.status === 'error'
+      ? null
+      : simulateTrackSnowDepth(
+          locations,
+          forcingLocations,
+          model.series,
+          firstDate,
+          mask,
+        );
+  }, [firstDate, forcingLocations, locations, mask, model]);
 }
 
 /**
@@ -43,21 +71,63 @@ export interface TrackSnowForcing {
  */
 export function useTrackSnowForcing(
   timingRoute: TrackTimingRoute,
+  cardLocations: readonly TrackWeatherLocation[],
   dates: readonly string[],
   active: boolean,
 ): TrackSnowForcing {
-  const { snowForcing } = useRuntimeServices();
+  const { glaciers, snowForcing } = useRuntimeServices();
   const locations = useMemo(
     () => selectTrackSnowForcingLocations(timingRoute),
     [timingRoute],
   );
+  const chartLocations = useMemo(
+    () => selectTrackSnowDepthLocations(timingRoute),
+    [timingRoute],
+  );
+  // Chart locations lead so the same mask also applies to ICON's chart-only runs.
+  const samples = useMemo(
+    () => [...chartLocations, ...cardLocations],
+    [cardLocations, chartLocations],
+  );
+  const maskKey = samples.map(({ coordinate }) => coordinate.join(',')).join(';');
+  const [surface, setSurface] = useState<{
+    readonly key: string;
+    readonly mask: readonly boolean[];
+  }>();
+  const mask =
+    glaciers === null
+      ? noGlaciers
+      : surface?.key === maskKey
+        ? surface.mask
+        : undefined;
+  useEffect(() => {
+    if (!active || locations.length === 0 || glaciers === null || mask !== undefined)
+      return;
+    const controller = new AbortController();
+    const coordinates = samples.map(({ coordinate: [longitude, latitude] }) => ({
+      longitude,
+      latitude,
+    }));
+    glaciers.glacierMask(coordinates, controller.signal).then(
+      (values) => {
+        if (!controller.signal.aborted) setSurface({ key: maskKey, mask: values });
+      },
+      () => {
+        if (!controller.signal.aborted) setSurface({ key: maskKey, mask: noGlaciers });
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [active, glaciers, locations.length, mask, maskKey, samples]);
+
   const firstDate = dates[0] ?? '';
   const lastDate = dates.at(-1) ?? firstDate;
-  const startDate = snowSeasonStartDate(firstDate);
   // The day after the last date, which a late passage may reach.
   const endDate = trackWeatherDates(lastDate)[1] ?? lastDate;
+  // Replanning may move the card samples, not the cells or their forecast week.
   const requestKey = [
-    startDate,
+    firstDate,
     endDate,
     ...locations.map(({ coordinate }) => coordinate.join(',')),
   ].join(';');
@@ -66,6 +136,37 @@ export function useTrackSnowForcing(
     readonly models: ForcingStates;
   }>({ key: '', models: noForcing });
   const current = forcing.key === requestKey ? forcing.models : noForcing;
+  // A new pace can move a checkpoint hour off ice or higher up its cell. Keep the
+  // week's observations unless that cell now needs a longer history. An unresolved
+  // land cell already exhausted the available archive.
+  const pending = useMemo(() => {
+    const result: Partial<Record<SnowForcingModel, typeof cells>> = {};
+    if (mask === undefined || locations.length === 0) return result;
+    const elevations = trackSnowElevations(samples, locations, mask);
+    const cells = locations.map(({ coordinate: [longitude, latitude] }, index) => ({
+      index,
+      coordinate: { longitude, latitude },
+      elevation: elevations[index] ?? null,
+    }));
+    for (const model of trackSnowForcingModels) {
+      const loaded = current[model];
+      if (loaded === undefined) result[model] = cells;
+      else if (loaded.status === 'ready') {
+        const changed = cells.filter(({ index, elevation }) => {
+          if (elevation === null) return false;
+          const cell = loaded.series[index];
+          if (cell?.checkedElevation == null) return true;
+          return (
+            elevation > cell.checkedElevation &&
+            cell.cover === 'seasonal' &&
+            snowCover(cell, elevation, firstDate, false) === 'unknown'
+          );
+        });
+        if (changed.length > 0) result[model] = changed;
+      }
+    }
+    return result;
+  }, [current, firstDate, locations, mask, samples]);
   const inFlight = useRef(new Map<SnowForcingModel, AbortController>());
 
   useEffect(() => {
@@ -77,13 +178,13 @@ export function useTrackSnowForcing(
   }, [active, requestKey]);
 
   useEffect(() => {
-    if (!active || locations.length === 0) return;
-    const coordinates = locations.map(({ coordinate: [longitude, latitude] }) => ({
-      longitude,
-      latitude,
-    }));
+    if (!active) return;
     for (const model of trackSnowForcingModels) {
-      if (current[model] !== undefined || inFlight.current.has(model)) continue;
+      const cells = pending[model];
+      if (cells === undefined || inFlight.current.has(model)) continue;
+      const coordinates = cells.map((cell) => cell.coordinate);
+      const elevations = cells.map((cell) => cell.elevation);
+      const loaded = current[model];
       const controller = new AbortController();
       inFlight.current.set(model, controller);
       const settle = (state: ForcingState) => {
@@ -97,18 +198,30 @@ export function useTrackSnowForcing(
           },
         }));
       };
-      snowForcing
-        .fetchSnowForcing({ coordinates, model, startDate, endDate }, controller.signal)
-        .then(
-          (series) => {
+      loadSnowHistory(
+        snowForcing,
+        { coordinates, model, firstDate, endDate, elevations },
+        controller.signal,
+      ).then(
+        (series) => {
+          if (controller.signal.aborted) return;
+          if (loaded?.status !== 'ready') {
             settle({ status: 'ready', series });
-          },
-          () => {
-            settle({ status: 'error' });
-          },
-        );
+            return;
+          }
+          const updated = loaded.series.slice();
+          for (const [row, value] of series.entries()) {
+            const cell = cells[row];
+            if (cell !== undefined) updated[cell.index] = value;
+          }
+          settle({ status: 'ready', series: updated });
+        },
+        () => {
+          settle({ status: 'error' });
+        },
+      );
     }
-  }, [active, current, endDate, locations, requestKey, snowForcing, startDate]);
+  }, [active, current, endDate, firstDate, pending, requestKey, snowForcing]);
 
   useWeatherRetryOnResume(
     active &&
@@ -127,5 +240,19 @@ export function useTrackSnowForcing(
     },
   );
 
-  return { locations, models: current };
+  const ifs = useSnowHistories(
+    pending.ecmwf_ifs ? undefined : current.ecmwf_ifs,
+    samples,
+    locations,
+    firstDate,
+    mask,
+  );
+  const icon = useSnowHistories(
+    pending.icon_eu ? undefined : current.icon_eu,
+    chartLocations,
+    locations,
+    firstDate,
+    mask,
+  );
+  return { chartLocations, models: { ecmwf_ifs: ifs, icon_eu: icon } };
 }

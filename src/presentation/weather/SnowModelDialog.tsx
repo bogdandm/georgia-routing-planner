@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -32,6 +33,7 @@ import type {
   PointSnowpack,
   PointSnowpackDay,
 } from '@/application/weather/GetPointWeatherForecast';
+import { useRuntimeServices } from '@/bootstrap/RuntimeServicesProvider';
 import type { MapCoordinate } from '@/presentation/map/mapTypes';
 import { appColors } from '@/presentation/theme/appColors';
 import {
@@ -319,8 +321,12 @@ function StateTile({
   );
 }
 
+interface ChartDay extends PointSnowpackDay {
+  readonly gridDepthCm: number | null;
+}
+
 /** One season day's end-of-day snowpack and what changed it. */
-function describeDay(day: PointSnowpackDay, i18n: I18n): string {
+function describeDay(day: ChartDay, i18n: I18n): string {
   const depth = formatWeatherSnowDepthCentimetres(day.depthCm, i18n);
   const water = formatMillimetres(day.waterMm, i18n);
   const snowfall = formatMillimetres(day.snowfallMm, i18n);
@@ -390,7 +396,7 @@ function DayReadout({
   day,
   date,
 }: {
-  readonly day: PointSnowpackDay;
+  readonly day: ChartDay;
   readonly date: string;
 }): ReactElement {
   const { i18n } = useLingui();
@@ -469,13 +475,96 @@ interface SnowModelDialogProps {
   readonly currentTime: string;
 }
 
-/**
- * What the point snow model computed: the current snowpack, how the grid cell's weather
- * was moved to the point, and the season day by day. Pointing at or arrowing through
- * the chart reads out one day.
- */
-export function SnowModelDialog({
-  open,
+function FreshSnowTable({ snowpack }: { readonly snowpack: PointSnowpack }) {
+  const { t, i18n } = useLingui();
+  if (snowpack.fresh.length === 0) {
+    return snowpack.cover === 'seasonal' ? null : (
+      <Typography variant="body2">
+        <Trans>Not enough weather history to estimate fresh snow.</Trans>
+      </Typography>
+    );
+  }
+  return (
+    <Box
+      component="table"
+      aria-label={t`Fresh snow`}
+      sx={{
+        typography: 'body2',
+        fontVariantNumeric: 'tabular-nums',
+        '& th': { fontWeight: 600 },
+        '& th, & td': { textAlign: 'right' },
+        '& th:first-of-type': { textAlign: 'left' },
+      }}
+    >
+      <thead>
+        <tr>
+          <th scope="col">
+            <Trans>Fresh snow</Trans>
+          </th>
+          <th scope="col">
+            <Trans>Fallen</Trans>
+          </th>
+          <th scope="col">
+            <Trans>Remaining</Trans>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {snowpack.fresh.map(({ hours, fallenCm, retainedCm }) => (
+          <tr key={hours}>
+            <th scope="row">
+              <Trans>Last {hours} h</Trans>
+            </th>
+            <td>{formatWeatherSnowDepthCentimetres(fallenCm, i18n)}</td>
+            <td>{formatWeatherSnowDepthCentimetres(retainedCm, i18n)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </Box>
+  );
+}
+
+const noDays: readonly PointSnowpackDay[] = [];
+
+/** The optional IFS comparison is independent of the point estimate. */
+function useSnowGrid(snowpack: PointSnowpack) {
+  const { snowGrid } = useRuntimeServices();
+  const [result, setResult] = useState<{
+    readonly source: PointSnowpack;
+    readonly depths: ReadonlyMap<string, number> | null;
+  }>();
+  useEffect(() => {
+    if (snowpack.cover !== 'seasonal') return;
+    const startDate = snowpack.days[0]?.endTime.slice(0, 10);
+    const endDate = snowpack.days.at(-1)?.endTime.slice(0, 10);
+    if (!startDate || !endDate) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = async () => {
+      let depths: ReadonlyMap<string, number> | null;
+      try {
+        depths = await snowGrid.fetchSnowGrid(
+          { coordinate: snowpack.gridCoordinate, startDate, endDate },
+          signal,
+        );
+      } catch {
+        depths = null;
+      }
+      if (!signal.aborted) setResult({ source: snowpack, depths });
+    };
+    void load();
+    return () => {
+      controller.abort();
+    };
+  }, [snowGrid, snowpack]);
+  return result?.source === snowpack ? result.depths : undefined;
+}
+
+export function SnowModelDialog(props: SnowModelDialogProps): ReactElement | null {
+  return props.open ? <OpenSnowModelDialog {...props} /> : null;
+}
+
+function OpenSnowModelDialog({
   onClose,
   snowpack,
   elevationMeters,
@@ -488,7 +577,15 @@ export function SnowModelDialog({
     index: number;
     y: number | null;
   } | null>(null);
-  const { days, current } = snowpack;
+  const seasonal = snowpack.cover === 'seasonal';
+  const days = seasonal ? snowpack.days : noDays;
+  const current = seasonal ? snowpack.current : null;
+  const grid = useSnowGrid(snowpack);
+  const gridDepths = useMemo(
+    () => (grid ? days.map((day) => grid.get(day.endTime) ?? null) : []),
+    [days, grid],
+  );
+  const hasGrid = gridDepths.some((value) => value !== null);
   // A fragment reference; React's IDs carry characters `url(#…)` would need escaped.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG element ID.
   const temperatureGradientId = `snow-temperature-${useId().replace(/[^\w-]/gu, '')}`;
@@ -497,7 +594,11 @@ export function SnowModelDialog({
   const nowX =
     todayIndex < 0 ? dayCount : todayIndex + Number(currentTime.slice(11, 13)) / 24;
   const shownIndex = selection?.index ?? (todayIndex < 0 ? dayCount - 1 : todayIndex);
-  const shownDay = days[shownIndex];
+  const dayAtCursor = days[shownIndex];
+  const shownDay = dayAtCursor && {
+    ...dayAtCursor,
+    gridDepthCm: gridDepths[shownIndex] ?? null,
+  };
   const dayFormat = new Intl.DateTimeFormat(i18n.locale, {
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Intl option tokens.
     weekday: 'short',
@@ -551,10 +652,10 @@ export function SnowModelDialog({
   const depthMaximumCm = useMemo(
     () =>
       days.reduce(
-        (maximum, day) => Math.max(maximum, day.depthCm, day.gridDepthCm ?? 0),
+        (maximum, day, index) => Math.max(maximum, day.depthCm, gridDepths[index] ?? 0),
         1,
       ),
-    [days],
+    [days, gridDepths],
   );
   const depthY = useCallback(
     (centimetres: number) =>
@@ -562,7 +663,7 @@ export function SnowModelDialog({
     [depthMaximumCm],
   );
   const depthChart = useMemo(() => {
-    if (!open || days.length === 0) return null;
+    if (days.length === 0) return null;
     // Each shade is one compound path; retain actual thickness even for thin layers.
     const stacks = new Map<number, string>();
     for (const [index, day] of days.entries()) {
@@ -579,10 +680,7 @@ export function SnowModelDialog({
         bottom = top;
       }
     }
-    const grid = linePaths(
-      days.map((day) => day.gridDepthCm),
-      depthY,
-    );
+    const gridPaths = linePaths(gridDepths, depthY);
     return (
       <>
         <g shapeRendering="crispEdges">
@@ -590,7 +688,7 @@ export function SnowModelDialog({
             <path key={shade} d={path} fill={layerColor(shade)} />
           ))}
         </g>
-        {grid.map((path) => (
+        {gridPaths.map((path) => (
           <g key={path} fill="none" strokeDasharray={dash}>
             <path
               d={path}
@@ -608,7 +706,7 @@ export function SnowModelDialog({
         ))}
       </>
     );
-  }, [open, days, depthY]);
+  }, [days, depthY, gridDepths]);
 
   const snowfallMaximum = Math.max(0, ...days.map((day) => day.snowfallMm));
   const meltMaximum = Math.max(0, ...days.map((day) => day.meltMm));
@@ -651,7 +749,7 @@ export function SnowModelDialog({
       ((event.clientY - bounds.top) / bounds.height) * (chartHeight + monthAxisHeight);
     setSelection({ index, y });
   };
-  function nearestValue(day: PointSnowpackDay, y: number) {
+  function nearestValue(day: ChartDay, y: number) {
     if (y < depthHeight) {
       // A reference line crossing the pack must not hide a thin layer's density.
       let thickness = 0;
@@ -736,7 +834,7 @@ export function SnowModelDialog({
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       fullWidth
       maxWidth="sm"
@@ -815,6 +913,16 @@ export function SnowModelDialog({
               />
             </Stack>
           )}
+          {!seasonal && (
+            <Typography variant="body2">
+              {snowpack.cover === 'glacier' ? (
+                <Trans>Glacier: only fresh snow is shown.</Trans>
+              ) : (
+                <Trans>Older snow may remain. Only fresh snow is shown.</Trans>
+              )}
+            </Typography>
+          )}
+          <FreshSnowTable snowpack={snowpack} />
           <Stack
             direction="row"
             spacing={1.5}
@@ -1132,12 +1240,22 @@ export function SnowModelDialog({
                   />
                   <Typography variant="caption">{formatNumber(550, i18n)}+</Typography>
                 </LegendItem>
-                <LegendItem>
-                  <LegendSwatch kind="dashed" color={gridColor} />
-                  <Typography variant="caption">
-                    <Trans>IFS grid</Trans>
+                {hasGrid ? (
+                  <LegendItem>
+                    <LegendSwatch kind="dashed" color={gridColor} />
+                    <Typography variant="caption">
+                      <Trans>IFS grid</Trans>
+                    </Typography>
+                  </LegendItem>
+                ) : (
+                  <Typography variant="caption" role="status" color="text.secondary">
+                    {grid === undefined ? (
+                      <Trans>Loading IFS snow depth…</Trans>
+                    ) : (
+                      <Trans>IFS snow depth unavailable.</Trans>
+                    )}
                   </Typography>
-                </LegendItem>
+                )}
                 <LegendItem>
                   <LegendSwatch kind="area" color={forecastShade} />
                   <Typography variant="caption">

@@ -133,6 +133,8 @@ interface CreateTestServicesOptions {
   readonly userData?: UserDataService;
   readonly trailRouter?: TrailRouter | null;
   readonly pointWeatherForecast?: GetPointWeatherForecast;
+  readonly glaciers?: RuntimeServices['glaciers'];
+  readonly snowGrid?: RuntimeServices['snowGrid'];
   /** Defaults to cells without any covered hours, so no snow depth appears. */
   readonly snowForcing?: SnowForcingGateway;
   readonly weatherMap?: WeatherMapControllerConfiguration;
@@ -164,6 +166,7 @@ export function createTestServices(
         coordinates.map(() => ({ cellElevationMeters: 1_000, hours: [] })),
       ),
   };
+  const glaciers = options.glaciers ?? null;
   const pointWeatherForecast =
     options.pointWeatherForecast ??
     new GetPointWeatherForecast(
@@ -173,6 +176,7 @@ export function createTestServices(
       logger,
       idGenerator,
       clock,
+      glaciers,
     );
   const parsedMapProviderConfiguration = parseMapProviderConfiguration(
     defaultMapProviderConfigurationInput,
@@ -269,7 +273,11 @@ export function createTestServices(
       options.findStreetViewPanorama ?? (() => Promise.resolve(null)),
     terrainSampler: null,
     pointWeatherForecast,
+    glaciers,
     snowForcing,
+    snowGrid: options.snowGrid ?? {
+      fetchSnowGrid: () => Promise.resolve(new Map<string, number>()),
+    },
     geocodingProviderConfiguration: {
       status: 'valid',
       value: defaultGeocodingProviderConfiguration,

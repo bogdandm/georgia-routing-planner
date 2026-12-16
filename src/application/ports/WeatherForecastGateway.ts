@@ -71,14 +71,8 @@ export interface WeatherForecastGateway {
   ): Promise<WeatherForecastData>;
 }
 
-/** Weather models whose season history drives the route snow model. */
+/** Weather models whose hourly conditions drive the snow model. */
 export type SnowForcingModel = 'ecmwf_ifs' | 'icon_eu';
-
-/** One hour of a model grid cell, at the cell's own elevation. */
-export interface SnowForcingHour extends PointSnowWeatherHour {
-  /** The model's own snow depth in the cell; null where the model omits it. */
-  readonly snowDepthCm: number | null;
-}
 
 export interface SnowForcingSeries {
   readonly cellElevationMeters: number;
@@ -86,7 +80,7 @@ export interface SnowForcingSeries {
    * Consecutive hours from the first the model covers until its first gap, so a model
    * whose archive starts late or whose forecast ends early yields a shorter series.
    */
-  readonly hours: readonly SnowForcingHour[];
+  readonly hours: readonly PointSnowWeatherHour[];
 }
 
 /** Fetches raw hourly history and forecast of the model cells nearest several points. */

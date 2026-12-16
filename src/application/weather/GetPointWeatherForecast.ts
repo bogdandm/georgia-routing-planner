@@ -8,6 +8,7 @@ import type { IdGenerator } from '@/application/ports/IdGenerator';
 import {
   PointWeatherForecastError,
   type CurrentWeatherForecast,
+  type GlacierGateway,
   type HourlyWeatherForecast,
   type SnowForcingGateway,
   type SnowForcingSeries,
@@ -22,9 +23,11 @@ import {
 } from '@/domain/weather/aggregateWeatherPeriodStatus';
 import {
   simulatePointSnowpack,
-  snowSeasonStartDate,
+  type FreshSnow,
+  type SnowCover,
   type SnowLayer,
 } from '@/domain/weather/pointSnowModel';
+import { loadSnowHistory, type SnowHistory } from '@/application/weather/snowHistory';
 
 export const DEFAULT_WEATHER_MODEL: WeatherModel = 'ecmwf_ifs';
 
@@ -41,6 +44,8 @@ export interface PointWeatherForecastPeriod {
   readonly precipitationMm: number;
   /** Deepest modelled snow cover in the period; null without a snow model run. */
   readonly snowDepthMaxCm: number | null;
+  /** Retained snow from the preceding 72 h, instead of an unknown total. */
+  readonly freshSnowMaxCm?: number | null;
   readonly status: WeatherPeriodStatus;
 }
 
@@ -54,6 +59,7 @@ export interface PointWeatherForecastDay {
 export interface PointWeatherHour extends HourlyWeatherForecast {
   /** Modelled snow on the ground; null when the snow model did not reach this hour. */
   readonly snowDepthCm: number | null;
+  readonly freshSnowCm?: number | null;
 }
 
 /** The modelled snowpack at one moment. */
@@ -75,12 +81,15 @@ export interface PointSnowpackDay extends PointSnowpackState {
   /** The point's temperature range, after the height adjustment. */
   readonly temperatureMinCelsius: number;
   readonly temperatureMaxCelsius: number;
-  /** The model grid's own depth after the date's last hour. */
-  readonly gridDepthCm: number | null;
+  /** Timestamp for joining the separately requested IFS reference. */
+  readonly endTime: string;
 }
 
 /** How the snow model reached the point's depths from the grid cell's season weather. */
 export interface PointSnowpack {
+  readonly cover: SnowCover;
+  readonly fresh: readonly FreshSnow[];
+  readonly gridCoordinate: ElevationCoordinate;
   readonly cellElevationMeters: number;
   /** Range of hourly temperature adjustments over the covered series. */
   readonly temperatureShiftMinCelsius: number;
@@ -88,7 +97,7 @@ export interface PointSnowpack {
   readonly precipitationFactor: number;
   /** The state in the forecast's current hour; null when the history misses it. */
   readonly current: PointSnowpackState | null;
-  /** Each local date from 1 September through the last modelled hour. */
+  /** Daily profiles only for a seasonal cover with a known starting state. */
   readonly days: readonly PointSnowpackDay[];
 }
 
@@ -148,9 +157,14 @@ export function summarizeWeatherPeriod(
   const temperatures = hours.map((hour) => hour.temperatureCelsius);
   const windSpeeds = hours.map((hour) => hour.windSpeedMetresPerSecond);
   const windGusts = hours.map((hour) => hour.windGustsMetresPerSecond);
-  const snowDepths = hours.flatMap((hour) =>
-    hour.snowDepthCm === null ? [] : [hour.snowDepthCm],
-  );
+  let snowDepthMaxCm: number | null = null;
+  let freshSnowMaxCm: number | null = null;
+  for (const { snowDepthCm, freshSnowCm } of hours) {
+    if (snowDepthCm !== null)
+      snowDepthMaxCm = Math.max(snowDepthMaxCm ?? 0, snowDepthCm);
+    if (freshSnowCm != null)
+      freshSnowMaxCm = Math.max(freshSnowMaxCm ?? 0, freshSnowCm);
+  }
   const status = aggregateWeatherPeriodStatus(hours, kind);
   return {
     temperatureMinCelsius: Math.min(...temperatures),
@@ -160,7 +174,8 @@ export function summarizeWeatherPeriod(
     windGustsMinMetresPerSecond: Math.min(...windGusts),
     windGustsMaxMetresPerSecond: Math.max(...windGusts),
     precipitationMm: status.debug.precipTotal,
-    snowDepthMaxCm: snowDepths.length === 0 ? null : Math.max(...snowDepths),
+    snowDepthMaxCm,
+    freshSnowMaxCm,
     status,
   };
 }
@@ -249,11 +264,20 @@ export function modelPointSnowpack(
   series: SnowForcingSeries,
   elevationMeters: number,
   currentTime: string,
-): { readonly depthCm: ReadonlyMap<string, number>; readonly snowpack: PointSnowpack } {
+  cover: SnowCover,
+  gridCoordinate: ElevationCoordinate,
+): {
+  readonly depthCm: ReadonlyMap<string, number>;
+  readonly freshSnowCm: ReadonlyMap<string, number>;
+  readonly snowpack: PointSnowpack;
+} {
+  const currentHour = `${currentTime.slice(0, 13)}:00`;
+  const currentIndex = series.hours.findIndex((hour) => hour.time === currentHour);
   const run = simulatePointSnowpack(
     series.hours,
     elevationMeters,
     series.cellElevationMeters,
+    currentIndex,
   );
   const stateAt = (index: number): PointSnowpackState => {
     const waterMm = run.waterMm[index] ?? 0;
@@ -264,10 +288,11 @@ export function modelPointSnowpack(
     };
   };
   const depthCm = new Map<string, number>();
+  const freshSnowCm = new Map<string, number>();
   const days: PointSnowpackDay[] = [];
   const firstDate = series.hours[0]?.time.slice(0, 10) ?? '';
-  const currentHour = `${currentTime.slice(0, 13)}:00`;
-  let current: PointSnowpackState | null = null;
+  const current =
+    cover === 'seasonal' && currentIndex >= 0 ? stateAt(currentIndex) : null;
   let temperatureShiftMinCelsius = 0;
   let temperatureShiftMaxCelsius = 0;
   let snowfallMm = 0;
@@ -275,14 +300,19 @@ export function modelPointSnowpack(
   let temperatureMinCelsius = Infinity;
   let temperatureMaxCelsius = -Infinity;
   for (const [index, hour] of series.hours.entries()) {
-    depthCm.set(hour.time, run.depthCm[index] ?? 0);
-    if (hour.time === currentHour && current === null) current = stateAt(index);
     const adjusted = run.temperatureCelsius[index] ?? 0;
     const shift = adjusted - hour.temperatureCelsius;
     temperatureShiftMinCelsius =
       index === 0 ? shift : Math.min(temperatureShiftMinCelsius, shift);
     temperatureShiftMaxCelsius =
       index === 0 ? shift : Math.max(temperatureShiftMaxCelsius, shift);
+    if (cover !== 'seasonal') {
+      const fresh = run.fresh72Cm[index];
+      if (fresh !== undefined && Number.isFinite(fresh))
+        freshSnowCm.set(hour.time, fresh);
+      continue;
+    }
+    depthCm.set(hour.time, run.depthCm[index] ?? 0);
     // The first midnight closes the day before the history starts.
     if (index === 0 && intervalDate(hour.time) < firstDate) continue;
     snowfallMm += run.snowfallMm[index] ?? 0;
@@ -299,7 +329,7 @@ export function modelPointSnowpack(
       meltMm,
       temperatureMinCelsius,
       temperatureMaxCelsius,
-      gridDepthCm: hour.snowDepthCm,
+      endTime: hour.time,
     });
     snowfallMm = 0;
     meltMm = 0;
@@ -308,7 +338,11 @@ export function modelPointSnowpack(
   }
   return {
     depthCm,
+    freshSnowCm,
     snowpack: {
+      cover,
+      fresh: run.fresh,
+      gridCoordinate,
       cellElevationMeters: series.cellElevationMeters,
       temperatureShiftMinCelsius,
       temperatureShiftMaxCelsius,
@@ -324,16 +358,23 @@ function toResult(
   selectedCoordinate: ElevationCoordinate,
   elevationMeters: number | null,
   elevationSource: ForecastElevationSource,
-  snowForcing: SnowForcingSeries | null,
+  snowForcing: SnowHistory | null,
 ): PointWeatherForecast {
   const pointElevationMeters = elevationMeters ?? data.elevationMeters;
   const snow =
     snowForcing === null
       ? null
-      : modelPointSnowpack(snowForcing, pointElevationMeters, data.current.time);
+      : modelPointSnowpack(
+          snowForcing,
+          pointElevationMeters,
+          data.current.time,
+          snowForcing.cover,
+          selectedCoordinate,
+        );
   const hourly = data.hourly.map((hour): PointWeatherHour => ({
     ...hour,
     snowDepthCm: snow?.depthCm.get(hour.time) ?? null,
+    freshSnowCm: snow?.freshSnowCm.get(hour.time) ?? null,
   }));
   return {
     selectedCoordinate: { ...selectedCoordinate },
@@ -366,11 +407,12 @@ export class GetPointWeatherForecast {
     private readonly logger: DiagnosticLogger,
     private readonly idGenerator: IdGenerator,
     private readonly clock: Clock,
+    private readonly glaciers: GlacierGateway | null = null,
   ) {}
 
   /**
-   * `snowpack` adds the snow model; it costs a season-long request, so only callers
-   * that show snow depth ask for it.
+   * Only point views ask for additional weather history. Route cards share their
+   * chart's history; marker forecasts need none.
    */
   public async execute(
     input: {
@@ -407,11 +449,6 @@ export class GetPointWeatherForecast {
           'The forecast elevation is outside the supported range.',
         );
       }
-      // Requested alongside the forecast; it settles without rejecting.
-      const snowForcing =
-        input.snowpack === true
-          ? this.fetchSnowForcing(input.coordinate, model, operationId, signal)
-          : Promise.resolve(null);
       if (input.elevationMeters === undefined && this.elevationProvider !== null) {
         try {
           const sample = await this.elevationProvider.sample(input.coordinate, signal);
@@ -425,15 +462,27 @@ export class GetPointWeatherForecast {
         }
       }
 
-      const data = await this.gateway.fetch(
-        {
-          coordinate: input.coordinate,
-          elevationMeters,
-          model,
-        },
-        signal,
-      );
-      const forcing = await snowForcing;
+      // Resolve mapped ice while the forecast supplies local dates and fallback height.
+      const [data, mask] = await Promise.all([
+        this.gateway.fetch(
+          { coordinate: input.coordinate, elevationMeters, model },
+          signal,
+        ),
+        input.snowpack === true
+          ? this.glaciers?.glacierMask([input.coordinate], signal)
+          : undefined,
+      ]);
+      signal.throwIfAborted();
+      const forcing =
+        input.snowpack === true
+          ? await this.fetchSnowForcing(
+              input.coordinate,
+              mask?.[0] ? null : (elevationMeters ?? data.elevationMeters),
+              data,
+              operationId,
+              signal,
+            )
+          : null;
       signal.throwIfAborted();
       const result = toResult(
         data,
@@ -477,28 +526,24 @@ export class GetPointWeatherForecast {
     }
   }
 
-  /**
-   * The grid cell's hourly weather from 1 September through the forecast's last date,
-   * or null when it cannot be loaded; the forecast then shows no snow depth.
-   */
   private async fetchSnowForcing(
     coordinate: ElevationCoordinate,
-    model: WeatherModel,
+    elevationMeters: number | null,
+    data: WeatherForecastData,
     operationId: string,
     signal: AbortSignal,
-  ): Promise<SnowForcingSeries | null> {
-    const now = this.clock.now();
-    const utcDate = (offsetDays: number) =>
-      new Date(now.getTime() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+  ): Promise<SnowHistory | null> {
+    const lastHour = data.hourly.at(-1);
+    if (!lastHour) return null;
     try {
-      const [series] = await this.snowForcing.fetchSnowForcing(
+      const [series] = await loadSnowHistory(
+        this.snowForcing,
         {
           coordinates: [coordinate],
-          model,
-          // The forecast's local dates run from a day behind UTC to eight days ahead;
-          // the model starts afresh at each local 1 September inside the series.
-          startDate: snowSeasonStartDate(utcDate(-1)),
-          endDate: utcDate(8),
+          elevations: [elevationMeters],
+          model: data.model,
+          firstDate: data.current.time.slice(0, 10),
+          endDate: lastHour.time.slice(0, 10),
         },
         signal,
       );

@@ -453,10 +453,7 @@ describe('OpenMeteoWeatherForecastGateway', () => {
 
   describe('snow history', () => {
     /** One location's hourly cell values; null marks hours outside the model's range. */
-    function snowLocation(
-      elevation: number,
-      temperatures: readonly (number | null)[],
-    ): Record<string, unknown> {
+    function snowLocation(elevation: number, temperatures: readonly (number | null)[]) {
       const time = temperatures.map(
         (_, index) => `2026-12-01T${String(index).padStart(2, '0')}:00`,
       );
@@ -469,16 +466,18 @@ describe('OpenMeteoWeatherForecastGateway', () => {
           time: 'iso8601',
           temperature_2m: '°C',
           precipitation: 'mm',
-          wind_speed_10m: 'm/s',
+          relative_humidity_2m: '%',
+          direct_radiation: 'W/m²',
+          diffuse_radiation: 'W/m²',
           snow_depth: 'm',
         },
         hourly: {
           time,
           temperature_2m: temperatures,
           precipitation: temperatures.map((value) => (value === null ? null : 1.5)),
-          wind_speed_10m: temperatures.map((value, index) =>
-            value === null || index === 1 ? null : 4,
-          ),
+          relative_humidity_2m: temperatures.map((): number | null => 90),
+          direct_radiation: temperatures.map((_, i): number | null => (i ? 180 : 0)),
+          diffuse_radiation: temperatures.map((_, i): number | null => (i ? 40 : 0)),
           snow_depth: temperatures.map((value, index) =>
             value === null || index === 2 ? null : 0.25,
           ),
@@ -486,70 +485,117 @@ describe('OpenMeteoWeatherForecastGateway', () => {
       };
     }
 
-    it('asks for each coordinate cell as is and keeps each covered run of hours', async () => {
-      const requestUrl = vi.fn<(url: URL) => void>();
-      mswServer.use(
-        http.get(weatherProviderConfiguration.historicalForecastUrl, ({ request }) => {
-          requestUrl(new URL(request.url));
-          return HttpResponse.json([
-            snowLocation(1_260, [-2, -3, -4, -5]),
-            // ICON-EU-like: no archive at first, then its forecast ends.
-            snowLocation(1_576, [null, -1, -2, null]),
-          ]);
-        }),
-      );
-      const { services, gateway } = createGateway();
+    it.each(['icon_eu', 'ecmwf_ifs'] as const)(
+      'requests raw %s cells and preserves each covered run',
+      async (model) => {
+        const requestUrl = vi.fn<(url: URL) => void>();
+        mswServer.use(
+          http.get(
+            weatherProviderConfiguration.historicalForecastUrl,
+            ({ request }) => {
+              requestUrl(new URL(request.url));
+              return HttpResponse.json([
+                snowLocation(1_260, [-2, -3, -4, -5]),
+                // ICON-EU-like: no archive at first, then its forecast ends.
+                snowLocation(1_576, [null, -1, -2, null]),
+              ]);
+            },
+          ),
+        );
+        const { services, gateway } = createGateway();
 
-      const result = await gateway.fetchSnowForcing(
-        {
-          coordinates: [
-            { longitude: 43.332_88, latitude: 41.836_31 },
-            { longitude: 43.29, latitude: 41.82 },
-          ],
-          model: 'icon_eu',
-          startDate: '2026-09-01',
-          endDate: '2026-12-17',
-        },
-        new AbortController().signal,
-      );
+        const result = await gateway.fetchSnowForcing(
+          {
+            coordinates: [
+              { longitude: 43.332_88, latitude: 41.836_31 },
+              { longitude: 43.29, latitude: 41.82 },
+            ],
+            model,
+            startDate: '2026-09-01',
+            endDate: '2026-12-17',
+          },
+          new AbortController().signal,
+        );
 
-      expect(
-        Object.fromEntries(requestUrl.mock.calls[0]?.[0].searchParams ?? []),
-      ).toEqual({
-        latitude: '41.83631,41.82000',
-        longitude: '43.33288,43.29000',
-        elevation: 'nan,nan',
-        cell_selection: 'nearest',
-        models: 'icon_eu',
-        start_date: '2026-09-01',
-        end_date: '2026-12-17',
-        timezone: 'auto',
-        timeformat: 'iso8601',
-        temperature_unit: 'celsius',
-        precipitation_unit: 'mm',
-        wind_speed_unit: 'ms',
-        hourly: 'temperature_2m,precipitation,wind_speed_10m,snow_depth',
-      });
-      expect(result.map((series) => series.cellElevationMeters)).toEqual([
-        1_260, 1_576,
-      ]);
-      expect(result[0]?.hours).toHaveLength(4);
-      expect(result[0]?.hours[0]).toEqual({
-        time: '2026-12-01T00:00',
-        temperatureCelsius: -2,
-        precipitationMm: 1.5,
-        windSpeedMetresPerSecond: 4,
-        snowDepthCm: 25,
-      });
-      // A missing grid depth or wind stays unknown without ending the series.
-      expect(result[0]?.hours[2]?.snowDepthCm).toBeNull();
-      expect(result[0]?.hours[1]?.windSpeedMetresPerSecond).toBeNull();
-      expect(result[1]?.hours.map((hour) => hour.time)).toEqual([
-        '2026-12-01T01:00',
-        '2026-12-01T02:00',
-      ]);
-      services.dispose();
-    });
+        expect(
+          Object.fromEntries(requestUrl.mock.calls[0]?.[0].searchParams ?? []),
+        ).toEqual({
+          latitude: '41.83631,41.82000',
+          longitude: '43.33288,43.29000',
+          elevation: 'nan,nan',
+          cell_selection: 'nearest',
+          models: model,
+          start_date: '2026-09-01',
+          end_date: '2026-12-17',
+          timezone: 'auto',
+          timeformat: 'iso8601',
+          temperature_unit: 'celsius',
+          precipitation_unit: 'mm',
+          hourly:
+            'temperature_2m,precipitation,relative_humidity_2m,direct_radiation,diffuse_radiation,snow_depth',
+        });
+        expect(result.map((series) => series.cellElevationMeters)).toEqual([
+          1_260, 1_576,
+        ]);
+        expect(result[0]?.hours).toHaveLength(4);
+        expect(result[0]?.hours[0]).toEqual({
+          time: '2026-12-01T00:00',
+          temperatureCelsius: -2,
+          precipitationMm: 1.5,
+          relativeHumidityPercent: 90,
+          shortwaveRadiationWattsPerSquareMeter: 0,
+          snowDepthCm: 25,
+        });
+        expect(result[0]?.hours[2]).toMatchObject({
+          snowDepthCm: null,
+          shortwaveRadiationWattsPerSquareMeter: 220,
+        });
+        expect(result[1]?.hours.map((hour) => hour.time)).toEqual([
+          '2026-12-01T01:00',
+          '2026-12-01T02:00',
+        ]);
+        services.dispose();
+      },
+    );
+
+    const singleCell = {
+      coordinates: [{ longitude: 43.3, latitude: 41.8 }],
+      model: 'ecmwf_ifs',
+      startDate: '2026-09-01',
+      endDate: '2026-12-17',
+    } as const;
+
+    it.each(['relative_humidity_2m', 'direct_radiation', 'diffuse_radiation'] as const)(
+      'requires contiguous %s coverage and validates its unit and length',
+      async (field) => {
+        const cell = snowLocation(1456, [-2, -3, -4, -5]);
+        mswServer.use(
+          http.get(weatherProviderConfiguration.historicalForecastUrl, () =>
+            HttpResponse.json(cell),
+          ),
+        );
+        const { services, gateway } = createGateway();
+        const fetchCell = () =>
+          gateway.fetchSnowForcing(singleCell, new AbortController().signal);
+        const values = cell.hourly[field];
+        values[0] = null;
+        values[2] = null;
+        expect((await fetchCell())[0]?.hours.map(({ time }) => time)).toEqual([
+          '2026-12-01T01:00',
+        ]);
+        values[2] = 0;
+        values[3] = null;
+        expect((await fetchCell())[0]?.hours).toHaveLength(2);
+        values.fill(null);
+        expect((await fetchCell())[0]?.hours).toEqual([]);
+        values.pop();
+        await expect(fetchCell()).rejects.toMatchObject({ code: 'invalid-response' });
+        values.push(0);
+        cell.hourly_units[field] = 'm/s';
+        await expect(fetchCell()).rejects.toMatchObject({ code: 'invalid-response' });
+        services.dispose();
+      },
+    );
 
     it('makes one attempt, so an unavailable provider does not hold the forecast', async () => {
       const handler = vi.fn(() => new HttpResponse(null, { status: 503 }));

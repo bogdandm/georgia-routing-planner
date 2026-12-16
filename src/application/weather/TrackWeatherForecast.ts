@@ -25,7 +25,7 @@ import {
   type HikingTimeEstimate,
   type HikingTimeParameters,
 } from '@/domain/tracks/hikingTime';
-import { simulatePointSnowpack } from '@/domain/weather/pointSnowModel';
+import { simulateSnowDepth } from '@/domain/weather/pointSnowModel';
 import {
   geodesicDistanceMeters,
   type TrackMetrics,
@@ -913,11 +913,11 @@ export function simulateTrackSnowDepth(
     }
     return {
       hourIndex,
-      modelledCm: simulatePointSnowpack(
+      modelledCm: simulateSnowDepth(
         series.hours,
         location.elevationMeters ?? series.cellElevationMeters,
         series.cellElevationMeters,
-      ).depthCm,
+      ),
       gridCm: series.hours.map((hour) => hour.snowDepthCm),
     };
   });

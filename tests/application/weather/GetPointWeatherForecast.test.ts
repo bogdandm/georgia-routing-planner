@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { GetPointWeatherForecast } from '@/application/weather/GetPointWeatherForecast';
+import {
+  GetPointWeatherForecast,
+  modelPointSnowpack,
+} from '@/application/weather/GetPointWeatherForecast';
 import type {
   DiagnosticInput,
   DiagnosticLogger,
@@ -108,7 +111,8 @@ function seasonForcing(
       time: localTimestamp(firstDay + Math.floor(index / 24), index % 24),
       temperatureCelsius,
       precipitationMm: index === precipitationIndex ? precipitationMm : 0,
-      windSpeedMetresPerSecond: 0,
+      relativeHumidityPercent: 90,
+      shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
       snowDepthCm: 7,
     })),
   };
@@ -453,7 +457,7 @@ describe('GetPointWeatherForecast', () => {
     });
 
     it("models snow at the point's own height from the cell's season weather", async () => {
-      // +3 °C rain at the 1,000 m cell is -3.5 °C snow at 2,000 m, with 50% more
+      // +3 °C rain at the 1,000 m cell is 0 °C snow at 2,000 m, with 50% more
       // precipitation: 15 mm of water in the hour to 01:00, then dry and cold.
       const fetchSnowForcing = vi
         .fn<SnowForcingGateway['fetchSnowForcing']>()
@@ -479,7 +483,8 @@ describe('GetPointWeatherForecast', () => {
       });
       expect(result.snowpack).toMatchObject({
         cellElevationMeters: 1_000,
-        temperatureShiftCelsius: -6.5,
+        temperatureShiftMinCelsius: -5,
+        temperatureShiftMaxCelsius: -3,
         precipitationFactor: 1.5,
         current: { waterMm: 0, densityKgPerM3: null },
       });
@@ -489,11 +494,17 @@ describe('GetPointWeatherForecast', () => {
         waterMm: 15,
         snowfallMm: 15,
         meltMm: 0,
-        temperatureMinCelsius: -3.5,
-        temperatureMaxCelsius: -3.5,
+        temperatureMinCelsius: -2,
+        temperatureMaxCelsius: 0,
         gridDepthCm: 7,
       });
       const firstDay = result.snowpack?.days[0];
+      expect(firstDay?.layers).toEqual([
+        { thicknessCm: firstDay?.depthCm, densityKgPerM3: firstDay?.densityKgPerM3 },
+      ]);
+      expect(result.snowpack?.days.at(-1)?.depthCm).toBe(
+        result.hourly.at(-1)?.snowDepthCm,
+      );
       expect(firstDay?.densityKgPerM3).toBeGreaterThan(50);
       expect(firstDay?.depthCm).toBeCloseTo(
         (15 / (firstDay?.densityKgPerM3 ?? 1)) * 100,
@@ -503,6 +514,66 @@ describe('GetPointWeatherForecast', () => {
       expect(result.hourly[6]?.snowDepthCm).toBeGreaterThan(
         result.hourly[19]?.snowDepthCm ?? Infinity,
       );
+    });
+
+    it('includes the interval ending at 00:30 in the preceding day', () => {
+      const series = seasonForcing(18, -5, 10, 24);
+      const hours = series.hours.slice(23, 26).map((hour) => ({
+        ...hour,
+        time: `${hour.time.slice(0, 14)}30`,
+      }));
+      const { snowpack, depthCm } = modelPointSnowpack(
+        { ...series, hours },
+        1000,
+        '2026-07-19T01:30',
+      );
+      expect(snowpack.days).toMatchObject([
+        {
+          date: '2026-07-18',
+          snowfallMm: 10,
+          layers: [{ thicknessCm: depthCm.get('2026-07-19T00:30') }],
+        },
+        { date: '2026-07-19', snowfallMm: 0, waterMm: 10 },
+      ]);
+    });
+
+    it('closes partial dates without a midnight and keeps the current hour separate', () => {
+      const series = seasonForcing(18, -5, 10, 23);
+      const hours = series.hours
+        .slice(22, 27)
+        .filter((hour) => !hour.time.endsWith('T00:00'))
+        .map((hour) => ({
+          ...hour,
+          snowDepthCm: hour.time.endsWith('T23:00') ? null : 7,
+        }));
+      const { snowpack, depthCm } = modelPointSnowpack(
+        { ...series, hours },
+        1000,
+        '2026-07-18T22:47',
+      );
+      expect(snowpack.current).toMatchObject({ depthCm: 0, densityKgPerM3: null });
+      expect(snowpack.days).toMatchObject([
+        {
+          date: '2026-07-18',
+          gridDepthCm: null,
+          snowfallMm: 10,
+          layers: [{ thicknessCm: depthCm.get(localTimestamp(18, 23)) }],
+        },
+        {
+          date: '2026-07-19',
+          gridDepthCm: 7,
+          snowfallMm: 0,
+          layers: [{ thicknessCm: depthCm.get(localTimestamp(19, 2)) }],
+        },
+      ]);
+      expect(
+        modelPointSnowpack({ ...series, hours: [] }, 2000, '2026-07-18T22:47').snowpack,
+      ).toMatchObject({
+        current: null,
+        days: [],
+        temperatureShiftMinCelsius: 0,
+        temperatureShiftMaxCelsius: 0,
+      });
     });
 
     it('counts snowfall in the hour to midnight on the day it fell', async () => {

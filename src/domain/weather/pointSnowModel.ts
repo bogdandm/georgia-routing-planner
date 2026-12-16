@@ -1,74 +1,43 @@
-/**
- * A single-layer snowpack at one point, driven by the hourly weather of the model grid
- * cell around it. Grid cells average the terrain over kilometres, so a valley and the
- * ridge above it share one cell height; this model moves the cell's weather to the
- * point's own elevation and keeps its own snowpack there.
- *
- * Snow mass gains the solid share of precipitation and loses a degree-day melt. Snow
- * density follows the ECMWF IFS land surface scheme (IFS Cy49r1 documentation, Part IV,
- * section 8.4.3, after Anderson 1976 and Boone and Etchevers 2001): fresh snow density
- * from temperature and wind (Brun et al. 1989), settling under the overlying snow's
- * weight, thermal metamorphism, and compaction by meltwater. Against daily snow depth and
- * water equivalent at 11 SNOTEL stations at US ski areas over the 2024–2026 seasons, on
- * ECMWF IFS forcing, its bulk density is 18 kg/m³ too low on average; model
- * precipitation, not density, leaves the remaining depth error.
- */
-export const pointSnowModelParameters = {
-  /** Air cools this much per metre of height, as Open-Meteo's own correction. */
-  temperatureLapseCelsiusPerMeter: 0.0065,
-  /** Precipitation grows by this share per metre above the cell: 5% per 100 m. */
-  precipitationGradientPerMeter: 0.0005,
-  /** Far below the cell, precipitation shrinks to no less than this share. */
-  minimumPrecipitationFactor: 0.3,
-  /** Precipitation is all snow at or below this temperature, all rain at or above the next. */
-  allSnowCelsius: 0.5,
-  allRainCelsius: 2.5,
-  /** Water melted per day and degree above freezing. */
-  meltMmPerDegreeDay: 3,
-  /** Fresh snow density a + b·T + c·√wind, in kg/m³, °C and m/s. */
-  freshSnowDensityBase: 109,
-  freshSnowDensityPerCelsius: 6,
-  freshSnowDensityPerSqrtWind: 26,
-  minimumDensityKgPerM3: 50,
-  maximumDensityKgPerM3: 500,
-  /** Snow viscosity η₀·exp(a·(0 °C − T) + b·ρ), in Pa·s. */
-  viscosityPascalSeconds: 3.7e7,
-  viscosityPerCelsius: 0.081,
-  viscosityPerDensity: 0.018,
-  /** Thermal metamorphism a·exp(−b·(0 °C − T) − c·max(0, ρ − ρ₀)), per second. */
-  metamorphismPerSecond: 2.8e-6,
-  metamorphismPerCelsius: 0.042,
-  metamorphismPerDensity: 0.046,
-  metamorphismDensityKgPerM3: 150,
-} as const;
-
-const gravity = 9.81;
-const secondsPerHour = 3_600;
-
 export interface PointSnowWeatherHour {
   /** Local `YYYY-MM-DDTHH:mm`; local 1 September 00:00 starts a new snow season. */
   readonly time: string;
   readonly temperatureCelsius: number;
   /** The hour ending at `time`. */
   readonly precipitationMm: number;
-  /** Null where the model omits it; the last known wind stands in. */
-  readonly windSpeedMetresPerSecond: number | null;
+  readonly relativeHumidityPercent: number;
+  /** Global horizontal irradiance, without terrain shading. */
+  readonly shortwaveRadiationWattsPerSquareMeter: number;
+}
+
+export interface SnowLayer {
+  readonly thicknessCm: number;
+  /** Includes retained liquid water. */
+  readonly densityKgPerM3: number;
 }
 
 /** The snowpack after each input hour; arrays share the input's indexes. */
 export interface PointSnowpackRun {
-  /** How the cell's weather was moved to the point. */
-  readonly temperatureShiftCelsius: number;
+  /** Air temperature at the point after the hourly height adjustment. */
+  readonly temperatureCelsius: Float64Array;
   readonly precipitationFactor: number;
   readonly depthCm: Float64Array;
   /** Snow water equivalent in mm, which is also kg per m². */
   readonly waterMm: Float64Array;
   /** Bulk density; 0 without snow. */
   readonly densityKgPerM3: Float64Array;
-  /** Water that fell as snow in the hour, after the height adjustment. */
   readonly snowfallMm: Float64Array;
+  /** Gross ice melt before refreezing, retention and drainage. */
   readonly meltMm: Float64Array;
+  /** Ground first, after the last covered interval of each local day. */
+  readonly layersByHour: ReadonlyMap<number, readonly SnowLayer[]>;
 }
+
+type SnowRunDetails = Omit<
+  PointSnowpackRun,
+  'depthCm' | 'precipitationFactor' | 'layersByHour'
+> & {
+  layersByHour: Map<number, readonly SnowLayer[]>;
+};
 
 /**
  * 1 September of the snow season holding a local `YYYY-MM-DD` date, where the snow
@@ -80,106 +49,278 @@ export function snowSeasonStartDate(date: string): string {
   return `${String(month >= 9 ? year : year - 1)}-09-01`;
 }
 
-/**
- * The snowpack after each hour, starting without snow and again at each local
- * 1 September, at a point `elevationMeters` high whose weather comes from a cell
- * `cellElevationMeters` high.
- */
+function precipitationFactor(riseKm: number): number {
+  return 1 + 0.5 * Math.max(0, riseKm);
+}
+
 export function simulatePointSnowpack(
   hours: readonly PointSnowWeatherHour[],
   elevationMeters: number,
   cellElevationMeters: number,
 ): PointSnowpackRun {
-  const parameters = pointSnowModelParameters;
-  const rise = elevationMeters - cellElevationMeters;
-  const temperatureShift = -rise * parameters.temperatureLapseCelsiusPerMeter;
-  const precipitationFactor = Math.max(
-    parameters.minimumPrecipitationFactor,
-    1 + rise * parameters.precipitationGradientPerMeter,
-  );
-  const rainRange = parameters.allRainCelsius - parameters.allSnowCelsius;
-  const run: PointSnowpackRun = {
-    temperatureShiftCelsius: temperatureShift,
-    precipitationFactor,
-    depthCm: new Float64Array(hours.length),
+  const details: SnowRunDetails = {
+    temperatureCelsius: new Float64Array(hours.length),
     waterMm: new Float64Array(hours.length),
     densityKgPerM3: new Float64Array(hours.length),
     snowfallMm: new Float64Array(hours.length),
     meltMm: new Float64Array(hours.length),
+    layersByHour: new Map(),
   };
-  let waterMm = 0;
-  let density = 0;
-  let windSpeed = 0;
-  for (const [index, hour] of hours.entries()) {
-    if (index > 0 && hour.time.slice(5, 16) === '09-01T00:00') {
-      waterMm = 0;
-      density = 0;
+  return {
+    ...details,
+    depthCm: runSnowColumn(hours, elevationMeters, cellElevationMeters, details),
+    precipitationFactor: precipitationFactor(
+      (elevationMeters - cellElevationMeters) / 1000,
+    ),
+  };
+}
+
+/** Route histories need hourly depth, not the diagnostic series or daily profiles. */
+export function simulateSnowDepth(
+  hours: readonly PointSnowWeatherHour[],
+  elevationMeters: number,
+  cellElevationMeters: number,
+): Float64Array {
+  return runSnowColumn(hours, elevationMeters, cellElevationMeters, null);
+}
+
+const layerLimit = 10;
+const iceDensity = 917;
+const heatOfFusion = 334_000;
+
+/** Masses in kg/m², height in m. The last three fields are thermal scratch space. */
+interface LayerSlot {
+  ice: number;
+  water: number;
+  height: number;
+  temperature: number;
+  resistance: number;
+  a: number;
+  b: number;
+}
+
+/** Active indices always refer to a preallocated slot, including during a merge. */
+function slot(layers: readonly LayerSlot[], index: number): LayerSlot {
+  const layer = layers[index];
+  if (!layer) throw new RangeError('Invalid snow layer index');
+  return layer;
+}
+
+function mix(
+  layer: LayerSlot,
+  ice: number,
+  water: number,
+  height: number,
+  temperature: number,
+) {
+  layer.temperature =
+    (layer.temperature * layer.ice + temperature * ice) / (layer.ice + ice);
+  layer.ice += ice;
+  layer.water += water;
+  layer.height += height;
+}
+
+/** Merge the thinnest similar neighbours, penalizing disturbance near the surface. */
+function mergeLayers(layers: LayerSlot[]) {
+  let best = 0;
+  let minimum = Infinity;
+  for (let j = 0; j < layers.length - 1; j++) {
+    const lower = slot(layers, j);
+    const upper = slot(layers, j + 1);
+    const contrast = Math.abs(lower.ice / lower.height - upper.ice / upper.height);
+    const cost =
+      (lower.height + upper.height) *
+      (1 + contrast / 100) *
+      (j >= layers.length - 3 ? 5 : 1);
+    if (cost < minimum) {
+      minimum = cost;
+      best = j;
     }
-    windSpeed = hour.windSpeedMetresPerSecond ?? windSpeed;
-    const temperature = hour.temperatureCelsius + temperatureShift;
-    const snowShare = Math.min(
-      1,
-      Math.max(0, (parameters.allRainCelsius - temperature) / rainRange),
-    );
-    const snowfallMm = hour.precipitationMm * precipitationFactor * snowShare;
-    run.snowfallMm[index] = snowfallMm;
-    if (snowfallMm > 0) {
-      const freshDensity = Math.min(
-        parameters.maximumDensityKgPerM3,
-        Math.max(
-          parameters.minimumDensityKgPerM3,
-          parameters.freshSnowDensityBase +
-            parameters.freshSnowDensityPerCelsius * temperature +
-            parameters.freshSnowDensityPerSqrtWind * Math.sqrt(Math.max(0, windSpeed)),
-        ),
-      );
-      // New snow joins the pack at its own density, so the bulk density is volume-weighted.
-      const volume = (waterMm > 0 ? waterMm / density : 0) + snowfallMm / freshDensity;
-      waterMm += snowfallMm;
-      density = waterMm / volume;
-    }
-    if (temperature > 0 && waterMm > 0) {
-      const meltMm = Math.min(
-        waterMm,
-        (parameters.meltMmPerDegreeDay / 24) * temperature,
-      );
-      run.meltMm[index] = meltMm;
-      // Meltwater held in the pack compacts it by the share of mass that melted.
-      density = Math.min(
-        parameters.maximumDensityKgPerM3,
-        density * (1 + meltMm / waterMm),
-      );
-      waterMm -= meltMm;
-    }
-    if (waterMm <= 0) {
-      waterMm = 0;
-      continue;
-    }
-    // Overburden from half the pack's weight, and metamorphism, at the snow's
-    // temperature, which cannot exceed 0 °C.
-    const coldness = -Math.min(0, temperature);
-    const viscosity =
-      parameters.viscosityPascalSeconds *
-      Math.exp(
-        parameters.viscosityPerCelsius * coldness +
-          parameters.viscosityPerDensity * density,
-      );
-    const metamorphism =
-      parameters.metamorphismPerSecond *
-      Math.exp(
-        -parameters.metamorphismPerCelsius * coldness -
-          parameters.metamorphismPerDensity *
-            Math.max(0, density - parameters.metamorphismDensityKgPerM3),
-      );
-    const overburden = (0.5 * waterMm * gravity) / viscosity;
-    density = Math.min(
-      parameters.maximumDensityKgPerM3,
-      density * Math.exp((overburden + metamorphism) * secondsPerHour),
-    );
-    run.waterMm[index] = waterMm;
-    run.densityKgPerM3[index] = density;
-    // mm of water over kg/m³ is metres of snow; centimetres are a hundred times that.
-    run.depthCm[index] = (waterMm / density) * 100;
   }
-  return run;
+  const lower = slot(layers, best);
+  const upper = slot(layers, best + 1);
+  mix(lower, upper.ice, upper.water, upper.height, upper.temperature);
+  layers.copyWithin(best + 1, best + 2);
+  layers[layerLimit - 1] = upper;
+}
+
+/** Implicit hourly heat conduction between 0 °C ground and the air-capped surface. */
+function conductHeat(layers: readonly LayerSlot[], count: number, air: number) {
+  for (let j = 0; j < count; j++) {
+    const layer = slot(layers, j);
+    const conductivity = 2.24 * (layer.ice / layer.height / iceDensity) ** 1.88;
+    layer.resistance = (0.5 * layer.height) / conductivity;
+  }
+  // Eliminate the lower neighbour bottom-up, then solve back down from the top.
+  for (let j = 0; j < count; j++) {
+    const layer = slot(layers, j);
+    const below = layers[j - 1];
+    const above = j + 1 < count ? layers[j + 1] : undefined;
+    const lo = 1 / (layer.resistance + (below?.resistance ?? 0));
+    const hi = 1 / (layer.resistance + (above?.resistance ?? 0.1));
+    const capacity = (2100 * layer.ice + 4180 * layer.water) / 3600;
+    const diagonal = capacity + lo + hi - lo * (below?.a ?? 0);
+    layer.a = hi / diagonal;
+    layer.b =
+      (capacity * layer.temperature +
+        lo * (below?.b ?? 0) +
+        (above ? 0 : hi * Math.min(0, air))) /
+      diagonal;
+  }
+  let next = 0;
+  for (let j = count - 1; j >= 0; j--) {
+    const layer = slot(layers, j);
+    layer.temperature = layer.b + layer.a * next;
+    next = layer.temperature;
+  }
+}
+
+function runSnowColumn(
+  hours: readonly PointSnowWeatherHour[],
+  elevationMeters: number,
+  cellElevationMeters: number,
+  details: SnowRunDetails | null,
+): Float64Array {
+  const depthCm = new Float64Array(hours.length);
+  const riseKm = (elevationMeters - cellElevationMeters) / 1000;
+  const factor = precipitationFactor(riseKm);
+  const layers: LayerSlot[] = Array.from({ length: layerLimit }, () => ({
+    ice: 0,
+    water: 0,
+    height: 0,
+    temperature: 0,
+    resistance: 0,
+    a: 0,
+    b: 0,
+  }));
+  let count = 0;
+  let snowfallDate = '';
+  let albedo = 0.85;
+  for (const [index, hour] of hours.entries()) {
+    if (hour.time.endsWith('09-01T00:00')) {
+      count = 0;
+      snowfallDate = '';
+      albedo = 0.85;
+    }
+    const radiation = hour.shortwaveRadiationWattsPerSquareMeter;
+    const lapse = (riseKm < 0 ? 5 : 4) + 2 * Math.min(1, radiation / 300) - 1;
+    const air = hour.temperatureCelsius - riseKm * lapse;
+    const precipitation = hour.precipitationMm * factor;
+    // Empirical phase proxy, not a psychrometric wet-bulb calculation.
+    const phaseTemperature = air - 0.06 * (100 - hour.relativeHumidityPercent);
+    const snowfall =
+      precipitation * Math.min(1, Math.max(0, (1.5 - phaseTemperature) / 2));
+    let snapshot: SnowLayer[] | undefined;
+    if (details) {
+      details.temperatureCelsius[index] = air;
+      details.snowfallMm[index] = snowfall;
+      const next = hours[index + 1];
+      // An hour ending at 00:mm started on the previous date. Also close a
+      // partial day when the next date's 00:mm sample is missing.
+      if (
+        !next ||
+        hour.time.startsWith('T00:', 10) ||
+        (!next.time.startsWith('T00:', 10) &&
+          !next.time.startsWith(hour.time.slice(0, 10)))
+      ) {
+        snapshot = [];
+        details.layersByHour.set(index, snapshot);
+      }
+    }
+    if (snowfall > 0) {
+      const date = hour.time.slice(0, 10);
+      const height = snowfall / (50 + 1.7 * Math.max(0, air + 15) ** 1.5);
+      const temperature = Math.min(0, air);
+      if (count === 0 || date !== snowfallDate) {
+        if (count === 0) albedo = 0.85;
+        if (count === layerLimit) {
+          mergeLayers(layers);
+          count--;
+        }
+        const top = slot(layers, count);
+        top.ice = snowfall;
+        top.water = 0;
+        top.height = height;
+        top.temperature = temperature;
+        count++;
+        snowfallDate = date;
+      } else {
+        mix(slot(layers, count - 1), snowfall, 0, height, temperature);
+      }
+    }
+    if (count === 0) continue;
+    albedo = 0.5 + (albedo - 0.5) * Math.exp(-1 / (air > 0 ? 72 : 240));
+    albedo += (0.85 - albedo) * (1 - Math.exp(-snowfall / 5));
+    conductHeat(layers, count, air);
+
+    // Available heat and cold content are expressed as equivalent mm of melt.
+    let energy = air > 1 ? 0.04 * air + 0.004 * (1 - albedo) * radiation : 0;
+    let flow = precipitation - snowfall;
+    let load = 0;
+    let melted = 0;
+    let height = 0;
+    for (let j = count - 1; j >= 0; j--) {
+      const layer = slot(layers, j);
+      const oldIce = layer.ice;
+      let cold =
+        (-layer.temperature * (2100 * oldIce + 4180 * layer.water)) / heatOfFusion;
+      const warming = Math.min(energy, cold);
+      energy -= warming;
+      cold -= warming;
+      const melt = Math.min(energy, oldIce);
+      energy -= melt;
+      melted += melt;
+      flow += layer.water + melt;
+      if (melt === oldIce) {
+        count--;
+        continue;
+      }
+      const oldDensity = oldIce / layer.height;
+      layer.ice = oldIce - melt;
+      layer.height = layer.ice / Math.min(600, oldDensity * (1 + melt / oldIce));
+      const frozen = Math.min(
+        flow,
+        cold,
+        Math.max(0, iceDensity * layer.height - layer.ice),
+      );
+      flow -= frozen;
+      cold -= frozen;
+      layer.ice += frozen;
+      layer.temperature = (-cold * heatOfFusion) / (2100 * layer.ice);
+
+      // Wet snow settles faster under the load above. Excess liquid drains down.
+      const density = layer.ice / layer.height;
+      const stress = 9.81 * (load + 0.5 * layer.ice);
+      const wet = Math.min(0.05, flow / (1000 * layer.height));
+      const viscosity =
+        (7_622_370 *
+          (density / 250) *
+          Math.exp(-0.1 * layer.temperature + 0.023 * density)) /
+        (1 + 60 * wet);
+      const settled = Math.min(
+        Math.max(550, density),
+        density * Math.exp((3600 * stress) / viscosity),
+      );
+      layer.height = layer.ice / settled;
+      layer.water = Math.min(
+        flow,
+        30 * Math.max(0, layer.height - layer.ice / iceDensity),
+      );
+      flow -= layer.water;
+      load += layer.ice + layer.water;
+      height += layer.height;
+      if (snapshot)
+        snapshot[j] = {
+          thicknessCm: 100 * layer.height,
+          densityKgPerM3: (layer.ice + layer.water) / layer.height,
+        };
+    }
+    depthCm[index] = 100 * height;
+    if (details) {
+      details.meltMm[index] = melted;
+      details.waterMm[index] = load;
+      details.densityKgPerM3[index] = height > 0 ? load / height : 0;
+    }
+  }
+  return depthCm;
 }

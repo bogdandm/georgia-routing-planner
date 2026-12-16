@@ -14,6 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-id: jV1Vwn
+#: src/presentation/weather/SnowModelDialog.tsx
 #: src/presentation/weather/weatherFormatters.ts
 msgid "{centimetres} cm"
 msgstr "{centimetres} см"
@@ -180,11 +181,6 @@ msgstr "{sky, select, clear {Малооблачно, временами дожд
 msgid "{snowDepthLabel}. Show the snow model"
 msgstr "{snowDepthLabel}. Показать модель снега"
 
-#. js-lingui-id: 6JRilB
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "{temperatureShift} °C · precipitation ×{precipitationFactor}"
-msgstr "{temperatureShift} °C · осадки ×{precipitationFactor}"
-
 #. js-lingui-id: XdCytn
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} cloud cover {cloudCover} percent"
@@ -244,6 +240,11 @@ msgstr "{time}: ветер {speed} м/с, опасный"
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "{time} wind {speed} metres per second, strong"
 msgstr "{time}: ветер {speed} м/с, сильный"
+
+#. js-lingui-id: dc9wZI
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "{visibleShift} °C · precipitation ×{precipitationFactor}"
+msgstr "{visibleShift} °C · осадки ×{precipitationFactor}"
 
 #. js-lingui-id: USukLP
 #: src/presentation/weather/WeatherPanel.tsx
@@ -334,11 +335,6 @@ msgstr "Сильная переохлаждённая морось"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Density"
 msgstr "Плотность"
-
-#. js-lingui-id: m7MmpT
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Density, kg/m³"
-msgstr "Плотность, кг/м³"
 
 #. js-lingui-id: TGPSD2
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -445,6 +441,16 @@ msgstr "Временами туман"
 msgid "Intermittent reduced visibility"
 msgstr "Временами ухудшение видимости"
 
+#. js-lingui-id: eencNL
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Layer density, kg/m³"
+msgstr "Плотность слоёв, кг/м³"
+
+#. js-lingui-id: 4aIC23
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Layers from ground up: {layers}"
+msgstr "Слои от земли вверх: {layers}"
+
 #. js-lingui-id: na3eOk
 #: src/presentation/weather/weatherConditionLabels.ts
 msgid "Light drizzle"
@@ -499,11 +505,6 @@ msgstr "таяние"
 #: src/presentation/weather/WeatherTimeControl.tsx
 msgid "mm"
 msgstr "мм"
-
-#. js-lingui-id: I0EGvV
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Model at this point"
-msgstr "Модель в этой точке"
 
 #. js-lingui-id: QfriLd
 #: src/presentation/weather/weatherConditionLabels.ts
@@ -686,20 +687,15 @@ msgstr "снегопад"
 msgid "snowfall {snowfall}, melt {melt}"
 msgstr "снегопад {snowfall}, таяние {melt}"
 
-#. js-lingui-id: vS0xOe
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Snowfall and melt, mm of water a day"
-msgstr "Снегопад и таяние, мм воды в сутки"
-
 #. js-lingui-id: U42huV
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Temp (°C)"
 msgstr "t (°C)"
 
-#. js-lingui-id: Sg8XjC
+#. js-lingui-id: yank86
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "Temperature at this point, °C"
-msgstr "Температура в этой точке, °C"
+msgid "Temperature, °C"
+msgstr "Температура, °C"
 
 #. js-lingui-id: IXA31I
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -760,6 +756,11 @@ msgstr "Видим. (км)"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Water in the snow"
 msgstr "Вода в снегу"
+
+#. js-lingui-id: or1N7n
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Water, mm/day"
+msgstr "Вода, мм/сут"
 
 #. js-lingui-id: mJZLtT
 #: src/presentation/weather/HourlyForecastTable.tsx

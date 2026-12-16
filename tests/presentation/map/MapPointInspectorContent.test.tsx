@@ -305,7 +305,8 @@ describe('MapPointInspectorContent', () => {
               time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
               temperatureCelsius: -5,
               precipitationMm: index === 1 ? 20 : 0,
-              windSpeedMetresPerSecond: 0,
+              relativeHumidityPercent: 90,
+              shortwaveRadiationWattsPerSquareMeter: index % 24 === 12 ? 300 : 0,
               snowDepthCm: 30,
             })),
           })),
@@ -364,5 +365,9 @@ describe('MapPointInspectorContent', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Snow model at 1,234 m' });
     expect(dialog).toHaveAccessibleDescription('Korsa · 41.71235, 44.80123');
+    expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
+    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toContain(
+      'Layers from ground up:',
+    );
   });
 });

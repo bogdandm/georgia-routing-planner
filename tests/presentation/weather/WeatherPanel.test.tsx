@@ -6,11 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_WEATHER_MODEL,
   type PointWeatherForecast,
+  type PointSnowpackDay,
 } from '@/application/weather/GetPointWeatherForecast';
-import {
-  PointWeatherForecastError,
-  type SnowForcingGateway,
-} from '@/application/ports/WeatherForecastGateway';
+import { PointWeatherForecastError } from '@/application/ports/WeatherForecastGateway';
+import { SnowModelDialog } from '@/presentation/weather/SnowModelDialog';
 import { RuntimeServicesProvider } from '@/bootstrap/RuntimeServicesProvider';
 import { activateAppLocale } from '@/presentation/localization/appI18n';
 import {
@@ -404,7 +403,8 @@ describe('WeatherPanel', () => {
       ...baseline,
       snowpack: {
         cellElevationMeters: 1_000,
-        temperatureShiftCelsius: 0,
+        temperatureShiftMinCelsius: -0.04,
+        temperatureShiftMaxCelsius: 0,
         precipitationFactor: 1,
         current: null,
         days: [],
@@ -464,29 +464,73 @@ describe('WeatherPanel', () => {
         within(firstDailyRow).getByRole('article', { name: 'Night forecast' }),
       ).queryByLabelText(/snow depth/u),
     ).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(
+        within(currentSummary).getByRole('button', { name: /Show the snow model/u }),
+      );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('slider')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Layer density, kg/m³')).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('group', { name: /: 0 °C, precipitation/u }),
+    ).toBeVisible();
   });
 
-  it('opens the snow model behind the current snow depth', async () => {
-    // A 1,000 m cell at -5 °C with 20 mm in the hour to 01:00 on the first forecast
-    // date. The test DEM puts the point at 1,234 m: 1.5 °C colder and 11.7% more
-    // precipitation, so 22 mm.
-    const snowForcing: SnowForcingGateway = {
-      fetchSnowForcing: ({ coordinates }) =>
-        Promise.resolve(
-          coordinates.map(() => ({
-            cellElevationMeters: 1_000,
-            hours: Array.from({ length: 8 * 24 }, (_, index) => ({
-              time: `2026-07-${String(18 + Math.floor(index / 24))}T${String(index % 24).padStart(2, '0')}:00`,
-              temperatureCelsius: -5,
-              precipitationMm: index === 1 ? 20 : 0,
-              windSpeedMetresPerSecond: 0,
-              snowDepthCm: 30,
-            })),
-          })),
-        ),
-    };
+  const layeredDay: PointSnowpackDay = {
+    date: '2026-07-18',
+    depthCm: 30,
+    waterMm: 60,
+    densityKgPerM3: 200,
+    layers: [
+      { thicknessCm: 10, densityKgPerM3: 400 },
+      { thicknessCm: 20, densityKgPerM3: 100 },
+    ],
+    temperatureMinCelsius: -8,
+    temperatureMaxCelsius: -2,
+    gridDepthCm: 60,
+    snowfallMm: 20,
+    meltMm: 0,
+  };
+
+  it('opens one physical depth and density section behind the current snow depth', async () => {
+    const forecast = await testForecast();
+    const services = createTestServices();
+    vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue({
+      ...forecast,
+      elevationMeters: 1234,
+      currentThreeHours: { ...forecast.currentThreeHours, snowDepthMaxCm: 30 },
+      snowpack: {
+        cellElevationMeters: 1000,
+        temperatureShiftMinCelsius: -1.17,
+        temperatureShiftMaxCelsius: -0.702,
+        precipitationFactor: 1.117,
+        current: layeredDay,
+        days: [
+          layeredDay,
+          {
+            ...layeredDay,
+            date: '2026-07-19',
+            gridDepthCm: 30,
+            layers: [...layeredDay.layers].reverse(),
+          },
+          {
+            ...layeredDay,
+            date: '2026-07-20',
+            layers: [],
+            depthCm: 0,
+            waterMm: 0,
+            densityKgPerM3: null,
+            snowfallMm: 0,
+            meltMm: 60,
+            gridDepthCm: null,
+          },
+          { ...layeredDay, date: '2026-07-21', gridDepthCm: 15, meltMm: 1 },
+        ],
+      },
+    });
     const user = userEvent.setup();
-    renderPanel(createTestServices({ snowForcing }));
+    renderPanel(services);
 
     act(() => {
       requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 }, 'Fixture hut');
@@ -501,7 +545,7 @@ describe('WeatherPanel', () => {
     expect(dialog).toHaveAccessibleDescription('Fixture hut · 41.71510, 44.82710');
     expect(
       within(dialog).getByRole('group', {
-        name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.5 °C, precipitation ×1.12',
+        name: 'The IFS cell at 1,000 m moved to this point at 1,234 m: -1.2…-0.7 °C, precipitation ×1.12',
       }),
     ).toBeVisible();
     const season = within(dialog).getByRole('slider', {
@@ -509,19 +553,168 @@ describe('WeatherPanel', () => {
     });
     expect(season).toHaveAttribute('aria-valuenow', '0');
     expect(season.getAttribute('aria-valuetext')).toMatch(
-      /^Sat, Jul 18 · \d+ cm, 22 mm of water, \d+ kg\/m³ · snowfall 22 mm, melt 0 mm · .+ · IFS grid 30 cm$/u,
+      /^Sat, Jul 18 · 30 cm, 60 mm of water, 200 kg\/m³ · snowfall 20 mm, melt 0 mm · .+ · IFS grid 60 cm · Layers from ground up: 10 cm · 400 kg\/m³; 20 cm · 100 kg\/m³$/u,
     );
-
+    expect(within(dialog).getByText('Layer density, kg/m³')).toBeVisible();
+    expect(within(dialog).getByText('550+')).toBeVisible();
+    expect(within(season).getByText('60 cm')).toBeVisible();
+    expect(season.querySelectorAll('svg[preserveAspectRatio="none"]')).toHaveLength(3);
+    const depth = season.querySelector('svg');
+    const fills = depth?.querySelectorAll('g[shape-rendering="crispEdges"] path');
+    expect(fills).toHaveLength(2);
+    // 60 cm spans 120 units. The denser ten centimetres swap from bottom to top.
+    const dark = fills?.[0];
+    const light = fills?.[1];
+    expect(dark?.getAttribute('d')).toBe(
+      'M 0 134 H 1 V 114 H 0 ZM 1 94 H 2 V 74 H 1 ZM 3 134 H 4 V 114 H 3 Z',
+    );
+    expect(light?.getAttribute('d')).toBe(
+      'M 0 114 H 1 V 74 H 0 ZM 1 134 H 2 V 94 H 1 ZM 3 114 H 4 V 74 H 3 Z',
+    );
+    expect(dark?.getAttribute('fill')).toContain(`${appColors.brand.deepSpace} 69.`);
+    expect(dark?.getAttribute('fill')).not.toContain(appColors.surface.panel);
+    expect(light?.getAttribute('fill')).toContain(appColors.surface.panel);
+    const strokes = depth?.querySelectorAll('g[stroke-dasharray="4 3"] path');
+    expect(Array.from(strokes ?? [], (path) => path.getAttribute('d'))).toEqual([
+      'M 0.5 14 L 1.5 74',
+      'M 0.5 14 L 1.5 74',
+      'M 3.48 104 L 3.52 104',
+      'M 3.48 104 L 3.52 104',
+    ]);
+    expect(strokes?.[0]).toHaveAttribute('stroke', appColors.surface.panel);
+    expect(strokes?.[1]).toHaveAttribute('stroke', appColors.text.primary);
     season.focus();
     await user.keyboard('{ArrowRight}');
     expect(season).toHaveAttribute('aria-valuenow', '1');
-    expect(season.getAttribute('aria-valuetext')).toMatch(/^Sun, Jul 19 · /u);
+    expect(season.getAttribute('aria-valuetext')).toMatch(
+      /^Sun, Jul 19 · .+20 cm · 100 kg\/m³; 10 cm · 400 kg\/m³$/u,
+    );
+    expect(within(season).getByText('60 mm')).toBeVisible();
+    expect(within(season).getByText('200 kg/m³')).toBeVisible();
+    await user.keyboard('{End}');
+    expect(season).toHaveAttribute('aria-valuenow', '3');
+    await user.keyboard('{ArrowLeft}');
+    expect(season.getAttribute('aria-valuetext')).toMatch(
+      /^Mon, Jul 20 · no snow · snowfall 0 mm, melt 60 mm/u,
+    );
+    expect(within(season).getByText('no snow')).toBeVisible();
+    expect(season.getAttribute('aria-valuetext')).not.toMatch(/Layers|IFS grid/u);
+    await user.keyboard('{Home}');
+    expect(season).toHaveAttribute('aria-valuenow', '0');
+    // At 125% zoom a 264-unit plot including the month axis is 330 px tall.
+    vi.spyOn(season, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, 40, 500, 330),
+    );
+    const hover = (index: number, y: number) => {
+      fireEvent.pointerMove(season, {
+        clientX: 20 + (index + 0.5) * 125,
+        clientY: 40 + y * 1.25,
+      });
+      return season.querySelector('output');
+    };
+    expect(hover(0, 14)).toHaveTextContent('IFS grid 60 cm');
+    expect(hover(0, 71)).toHaveTextContent('30 cm');
+    expect(hover(0, 96)).toHaveTextContent('100 kg/m³');
+    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
+      bottom: '4px',
+    });
+    expect(hover(0, 127)).toHaveTextContent('400 kg/m³');
+    expect(within(season).getByText('Sat, Jul 18').parentElement).toHaveStyle({
+      top: '4px',
+    });
+    expect(hover(1, 127)).toHaveTextContent('100 kg/m³');
+    expect(hover(3, 104)).toHaveTextContent('100 kg/m³');
+    expect(hover(2, 96)).toHaveTextContent('0 cm');
+    expect(season).toHaveAttribute('aria-valuenow', '2');
+    expect(hover(0, 152)).toHaveTextContent('+20 mm');
+    expect(hover(2, 187)).toHaveTextContent('−60 mm');
+    // Just above zero, the short melt bar is closer than the tall snowfall bar.
+    expect(hover(3, 160)).toHaveTextContent('−1.0 mm');
+    expect(hover(3, 152)).toHaveTextContent('+20 mm');
+    expect(hover(0, 224)).toHaveTextContent('-2 °C');
+    expect(hover(0, 246)).toHaveTextContent('-8 °C');
+    expect(hover(0, 255)).toBeNull();
+    fireEvent.pointerLeave(season);
+    const zero = within(season).getByText('0 °C');
+    const freezingLine = season.querySelector('line[stroke-dasharray="4 3"]');
+    expect(parseFloat(getComputedStyle(zero).top) + 7).toBeCloseTo(
+      Number(freezingLine?.getAttribute('y1')),
+      2,
+    );
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  it.each([1, 365])(
+    'scales %i days into the available width with at most 64 fill paths',
+    (length) => {
+      const days = Array.from({ length }, (_, i) => {
+        const densityKgPerM3 = 40 + i * 2;
+        return {
+          ...layeredDay,
+          date: new Date(Date.UTC(2025, 8, 1 + i)).toISOString().slice(0, 10),
+          densityKgPerM3,
+          waterMm: 0.3 * densityKgPerM3,
+          layers: [{ thicknessCm: 30, densityKgPerM3 }],
+          gridDepthCm: length === 1 ? 0 : null,
+        };
+      });
+      renderWithI18n(
+        <SnowModelDialog
+          open
+          onClose={vi.fn()}
+          snowpack={{
+            cellElevationMeters: 1000,
+            current: null,
+            temperatureShiftMinCelsius: 0,
+            temperatureShiftMaxCelsius: 0,
+            precipitationFactor: 1,
+            days,
+          }}
+          coordinate={{ longitude: 44, latitude: 42 }}
+          placeName={null}
+          currentTime="2025-09-01T13:00"
+          elevationMeters={1000}
+        />,
+      );
+      const slider = screen.getByRole('slider');
+      const depth = slider.querySelector('svg');
+      expect(depth).toHaveAttribute('viewBox', `0 0 ${String(length)} 136`);
+      expect(depth).toHaveStyle({ width: '100%' });
+      const fills = depth?.querySelectorAll('g[shape-rendering] path');
+      expect(fills).toHaveLength(Math.min(64, length));
+      if (length === 365) {
+        // September 2025 starts on Monday. December 1 is also a Monday:
+        // draw one stronger month boundary there instead of two overlapping lines.
+        const panels = slider.querySelectorAll('svg[preserveAspectRatio="none"]');
+        for (const panel of panels) {
+          const guides = panel.querySelectorAll('line[y2="100%"]');
+          expect(
+            Array.from(guides)
+              .slice(0, 5)
+              .map((line) => line.getAttribute('x1')),
+          ).toEqual(['7', '14', '21', '28', '30']);
+          const december = panel.querySelectorAll('line[x1="91"]');
+          expect(december).toHaveLength(1);
+          expect(december[0]).toHaveAttribute('stroke-opacity', '0.6');
+        }
+        // The fixture increases by 2 kg/m³ daily: day 54 is 148, day 55 is 150.
+        for (const path of fills ?? []) {
+          const firstDay = Number(path.getAttribute('d')?.split(' ')[1]);
+          expect(path.getAttribute('fill')?.includes(appColors.surface.panel)).toBe(
+            firstDay < 55,
+          );
+        }
+      }
+      const grid = depth?.querySelector('path[stroke-width="1.5"]');
+      if (length === 1) expect(grid).toHaveAttribute('d', 'M 0.495 134 L 0.505 134');
+      else expect(grid).toBeNull();
+      expect(slider.getAttribute('aria-valuetext')).toContain('30 cm · 40 kg/m³');
+    },
+  );
 
   it('opens reusable 24-hour panels from midnight or six hours before night', async () => {
     const user = userEvent.setup();

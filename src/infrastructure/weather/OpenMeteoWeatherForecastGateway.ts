@@ -163,7 +163,9 @@ const snowForcingTimeoutMs = 8_000;
 const snowForcingVariables = [
   'temperature_2m',
   'precipitation',
-  'wind_speed_10m',
+  'relative_humidity_2m',
+  'direct_radiation',
+  'diffuse_radiation',
   'snow_depth',
 ] as const;
 const nullableNumberArray = z.array(z.number().nullable());
@@ -176,7 +178,9 @@ const snowForcingLocationSchema = z
         time: z.literal('iso8601'),
         temperature_2m: z.literal('°C'),
         precipitation: z.literal('mm'),
-        wind_speed_10m: z.literal('m/s'),
+        relative_humidity_2m: z.literal('%'),
+        direct_radiation: z.literal('W/m²'),
+        diffuse_radiation: z.literal('W/m²'),
         snow_depth: z.literal('m'),
       })
       .loose(),
@@ -185,7 +189,9 @@ const snowForcingLocationSchema = z
         time: z.array(localTimestampSchema),
         temperature_2m: nullableNumberArray,
         precipitation: nullableNumberArray,
-        wind_speed_10m: nullableNumberArray,
+        relative_humidity_2m: nullableNumberArray,
+        direct_radiation: nullableNumberArray,
+        diffuse_radiation: nullableNumberArray,
         snow_depth: nullableNumberArray,
       })
       .loose(),
@@ -201,33 +207,36 @@ const snowForcingSchema = z.union([
 function normalizeSnowForcing(
   location: z.infer<typeof snowForcingLocationSchema>,
 ): SnowForcingSeries {
-  const { time, temperature_2m, precipitation, wind_speed_10m, snow_depth } =
-    location.hourly;
-  if (
-    temperature_2m.length !== time.length ||
-    precipitation.length !== time.length ||
-    wind_speed_10m.length !== time.length ||
-    snow_depth.length !== time.length
-  ) {
+  const { hourly } = location;
+  const { time } = hourly;
+  if (snowForcingVariables.some((field) => hourly[field].length !== time.length)) {
     throw invalidResponse('Open-Meteo returned mismatched hourly arrays.');
   }
   const hours: SnowForcingHour[] = [];
   for (const [index, hourTime] of time.entries()) {
-    const temperatureCelsius = temperature_2m[index];
-    const precipitationMm = precipitation[index];
-    // Outside a model's archive or forecast range these are null. Wind only sets
-    // fresh-snow density, so a missing reading does not end the series.
-    if (typeof temperatureCelsius !== 'number' || typeof precipitationMm !== 'number') {
+    const temperatureCelsius = hourly.temperature_2m[index];
+    const precipitationMm = hourly.precipitation[index];
+    const relativeHumidityPercent = hourly.relative_humidity_2m[index];
+    const direct = hourly.direct_radiation[index];
+    const diffuse = hourly.diffuse_radiation[index];
+    // A snow column needs uninterrupted forcing, but not the reference grid depth.
+    if (
+      typeof temperatureCelsius !== 'number' ||
+      typeof precipitationMm !== 'number' ||
+      typeof relativeHumidityPercent !== 'number' ||
+      typeof direct !== 'number' ||
+      typeof diffuse !== 'number'
+    ) {
       if (hours.length > 0) break;
       continue;
     }
-    const windSpeedMetresPerSecond = wind_speed_10m[index] ?? null;
-    const snowDepthMeters = snow_depth[index];
+    const snowDepthMeters = hourly.snow_depth[index];
     hours.push({
       time: hourTime,
       temperatureCelsius,
       precipitationMm,
-      windSpeedMetresPerSecond,
+      relativeHumidityPercent,
+      shortwaveRadiationWattsPerSquareMeter: direct + diffuse,
       snowDepthCm: typeof snowDepthMeters === 'number' ? snowDepthMeters * 100 : null,
     });
   }
@@ -581,7 +590,6 @@ export class OpenMeteoWeatherForecastGateway
       timeformat: 'iso8601',
       temperature_unit: 'celsius',
       precipitation_unit: 'mm',
-      wind_speed_unit: 'ms',
       hourly: snowForcingVariables.join(','),
     });
     try {

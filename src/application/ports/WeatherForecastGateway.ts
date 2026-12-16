@@ -102,3 +102,24 @@ export interface SnowForcingGateway {
     signal: AbortSignal,
   ): Promise<readonly SnowForcingSeries[]>;
 }
+
+/** Raw IFS cell depth in centimetres by local hour; missing values have no entry. */
+export interface SnowGridGateway {
+  fetchSnowGrid(
+    input: {
+      readonly coordinate: ElevationCoordinate;
+      /** Local dates, both included. */
+      readonly startDate: string;
+      readonly endDate: string;
+    },
+    signal: AbortSignal,
+  ): Promise<ReadonlyMap<string, number>>;
+}
+
+/** Glacier membership in input order. Missing tiles yield false; cancellation rejects. */
+export interface GlacierGateway {
+  glacierMask(
+    coordinates: readonly ElevationCoordinate[],
+    signal: AbortSignal,
+  ): Promise<readonly boolean[]>;
+}

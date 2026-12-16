@@ -882,9 +882,7 @@ function OpenSnowModelDialog({
   // exceptZero also suppresses the sign of a negative value rounded to zero.
   const minimum = shiftFormat.format(snowpack.temperatureShiftMinCelsius);
   const maximum = shiftFormat.format(snowpack.temperatureShiftMaxCelsius);
-  // A break opportunity after the ellipsis lets a narrow caption wrap inside the range.
-  const temperatureShift =
-    minimum === maximum ? minimum : `${minimum}…\u200b${maximum}`;
+  const temperatureShift = minimum === maximum ? minimum : `${minimum}…${maximum}`;
   const precipitationFactor = formatNumber(snowpack.precipitationFactor, i18n, 2);
   // Model provenance, not a reading: a footnote that sits beside the chart legend.
   const ifsNote = (
@@ -893,9 +891,13 @@ function OpenSnowModelDialog({
       color="text.secondary"
       sx={{ mr: 'auto', fontVariantNumeric: 'tabular-nums', ...largeCaptionSx }}
     >
+      {/* The range and its unit never wrap apart. */}
       <Trans>
-        IFS grid cell at {cellElevation}, adjusted to this point: {temperatureShift} °C,
-        precipitation ×{precipitationFactor}
+        IFS grid cell at {cellElevation}, adjusted to this point:{' '}
+        <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+          {temperatureShift} °C
+        </Box>
+        , precipitation ×{precipitationFactor}
       </Trans>
     </Typography>
   );
@@ -1254,14 +1256,16 @@ function OpenSnowModelDialog({
                   </>
                 )}
               </Box>
-              {/* The note and the legend share a line when both fit; otherwise the
-                  legend moves below as one group instead of splitting around the note. */}
+              {/* From 600 px the note and the legend share a line when both fit;
+                  otherwise the legend moves below as one group. A phone shows the
+                  legend first, the density scale on its own line, then the note. */}
               <Stack
-                direction="row"
                 sx={{
-                  flexWrap: 'wrap',
+                  flexDirection: { xs: 'column-reverse', sm: 'row' },
+                  flexWrap: { sm: 'wrap' },
+                  alignItems: { xs: 'flex-start', sm: 'baseline' },
                   columnGap: 1.5,
-                  rowGap: 0.25,
+                  rowGap: { xs: 0.5, sm: 0.25 },
                   mt: 0.75,
                   '& .MuiTypography-caption': largeCaptionSx,
                 }}
@@ -1271,10 +1275,13 @@ function OpenSnowModelDialog({
                   direction="row"
                   sx={{
                     flexWrap: 'wrap',
-                    justifyContent: 'flex-end',
+                    justifyContent: { xs: 'flex-start', sm: 'flex-end' },
                     columnGap: 1.5,
                     rowGap: 0.25,
-                    ml: 'auto',
+                    ml: { sm: 'auto' },
+                    '@media (max-width: 599.95px)': {
+                      '& > :first-of-type': { flexBasis: '100%' },
+                    },
                   }}
                 >
                   <LegendItem>

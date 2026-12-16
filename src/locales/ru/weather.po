@@ -461,10 +461,10 @@ msgstr "Сетка IFS"
 msgid "IFS grid {grid}"
 msgstr "Сетка IFS {grid}"
 
-#. js-lingui-id: NPi3-x
+#. js-lingui-id: sX_CWc
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "IFS grid cell at {cellElevation}, adjusted to this point: {temperatureShift} °C, precipitation ×{precipitationFactor}"
-msgstr "Ячейка сетки IFS на высоте {cellElevation}, поправка для этой точки: {temperatureShift} °C, осадки ×{precipitationFactor}"
+msgid "IFS grid cell at {cellElevation}, adjusted to this point: <0>{temperatureShift} °C</0>, precipitation ×{precipitationFactor}"
+msgstr "Ячейка сетки IFS на высоте {cellElevation}, поправка для этой точки: <0>{temperatureShift} °C</0>, осадки ×{precipitationFactor}"
 
 #. js-lingui-id: v_j_wB
 #: src/presentation/weather/SnowModelDialog.tsx

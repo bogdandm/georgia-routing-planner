@@ -476,7 +476,9 @@ describe('WeatherPanel', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('slider')).not.toBeInTheDocument();
     expect(within(dialog).queryByText('Layer density, kg/m³')).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/: 0 °C, precipitation/u)).toBeVisible();
+    expect(within(dialog).getByText(/^IFS grid cell at /u)).toHaveTextContent(
+      /: 0 °C, precipitation/u,
+    );
   });
 
   const layeredDay: PointSnowpackDay = {
@@ -723,11 +725,9 @@ describe('WeatherPanel', () => {
     expect(
       within(dialog).getByText('Fresh snow, last 3 days').parentElement,
     ).toHaveTextContent('Fresh snow, last 3 days8 cm0 cm left');
-    expect(
-      within(dialog).getByText(
-        'IFS grid cell at 1,000 m, adjusted to this point: -1.2…\u200b-0.7 °C, precipitation ×1.12',
-      ),
-    ).toBeVisible();
+    expect(within(dialog).getByText(/^IFS grid cell at /u)).toHaveTextContent(
+      'IFS grid cell at 1,000 m, adjusted to this point: -1.2…-0.7 °C, precipitation ×1.12',
+    );
     const season = within(dialog).getByRole('slider', {
       name: 'Day of the snow season',
     });

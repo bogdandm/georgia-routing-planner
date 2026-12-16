@@ -461,10 +461,10 @@ msgstr "IFS grid"
 msgid "IFS grid {grid}"
 msgstr "IFS grid {grid}"
 
-#. js-lingui-id: NPi3-x
+#. js-lingui-id: sX_CWc
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "IFS grid cell at {cellElevation}, adjusted to this point: {temperatureShift} °C, precipitation ×{precipitationFactor}"
-msgstr "IFS grid cell at {cellElevation}, adjusted to this point: {temperatureShift} °C, precipitation ×{precipitationFactor}"
+msgid "IFS grid cell at {cellElevation}, adjusted to this point: <0>{temperatureShift} °C</0>, precipitation ×{precipitationFactor}"
+msgstr "IFS grid cell at {cellElevation}, adjusted to this point: <0>{temperatureShift} °C</0>, precipitation ×{precipitationFactor}"
 
 #. js-lingui-id: v_j_wB
 #: src/presentation/weather/SnowModelDialog.tsx

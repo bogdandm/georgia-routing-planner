@@ -461,6 +461,41 @@ describe('TrackWeatherSection', () => {
       ).toEqual([[{ longitude: 44, latitude: 42 }], [{ longitude: 44, latitude: 42 }]]);
     });
 
+    it('keeps both lines with fresh snow only when that reopened cell fails', async () => {
+      const glacierMask: GlacierGateway['glacierMask'] = (coordinates) =>
+        Promise.resolve(
+          coordinates.map(
+            ({ longitude }) =>
+              longitude <= 44.02 && Math.abs(longitude - 44.008) > 0.001,
+          ),
+        );
+      const snowForcing = snowyForcing();
+      services = createTestServices({ snowForcing, glaciers: { glacierMask } });
+      const user = userEvent.setup();
+      renderSection(expandedPreferences);
+
+      const start = screen.getByRole('group', { name: /09:00, Start,/u });
+      await within(start).findByLabelText(/fresh snow remaining from the last 72 h/u);
+      const loaded = snowForcing.fetchSnowForcing.mock.calls.length;
+      snowForcing.fetchSnowForcing.mockRejectedValue(
+        new PointWeatherForecastError('provider-unavailable', 'Unavailable.'),
+      );
+      screen.getByRole('slider', { name: 'Route start' }).focus();
+      await user.keyboard('{ArrowRight}');
+      const moved = screen.getByRole('group', { name: /09:30, Start,/u });
+      expect(
+        await within(moved).findByLabelText(/fresh snow remaining from the last 72 h/u),
+      ).toBeVisible();
+      expect(screen.getByText('IFS')).toBeInTheDocument();
+      expect(screen.getByText('ICON-EU')).toBeInTheDocument();
+      // One failed request per model, without reopening the cell again.
+      expect(
+        snowForcing.fetchSnowForcing.mock.calls
+          .slice(loaded)
+          .map(([input]) => input.model),
+      ).toEqual(['ecmwf_ifs', 'icon_eu']);
+    });
+
     it('cancels a pending mask before loading either model when the section closes', async () => {
       const glacierMask = vi.fn<GlacierGateway['glacierMask']>(
         () => new Promise(() => undefined),

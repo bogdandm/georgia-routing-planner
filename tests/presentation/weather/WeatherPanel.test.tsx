@@ -578,6 +578,43 @@ describe('WeatherPanel', () => {
     },
   );
 
+  it.each([
+    [3, true],
+    [0, false],
+  ])(
+    'keeps a melted seasonal 0 cm reachable only after recent snowfall (%s cm fallen)',
+    async (fallenCm, reachable) => {
+      const forecast = await testForecast();
+      const services = createTestServices();
+      vi.spyOn(services.pointWeatherForecast, 'execute').mockResolvedValue({
+        ...forecast,
+        snowpack: {
+          ...snowpack,
+          fresh: snowpack.fresh.map((row) => ({ ...row, fallenCm, retainedCm: 0 })),
+        },
+        currentThreeHours: { ...forecast.currentThreeHours, snowDepthMaxCm: 0 },
+      });
+      renderPanel(services);
+      act(() => {
+        requestWeatherForecast({ longitude: 44.8271, latitude: 41.7151 });
+      });
+      const summary = await screen.findByRole('region', {
+        name: 'Current, day, and night summary',
+      });
+      const name = 'Now · next 3 h snow depth up to 0 centimetres. Show the snow model';
+      if (!reachable) {
+        expect(
+          within(summary).queryByRole('button', { name: /Show the snow model/u }),
+        ).not.toBeInTheDocument();
+        return;
+      }
+      const open = within(summary).getByRole('button', { name });
+      expect(open).toHaveTextContent('0 cm');
+      await userEvent.setup().click(open);
+      expect(await screen.findByRole('dialog')).toBeVisible();
+    },
+  );
+
   it('cancels the grid comparison on close and keeps the point model after grid failure', async () => {
     const forecast = await testForecast();
     const services = createTestServices();

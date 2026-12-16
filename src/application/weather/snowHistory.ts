@@ -132,10 +132,14 @@ export async function loadSnowHistory(
         const hours = newer ? older.hours.concat(newer.hours) : older.hours;
         const clearedIndex =
           elevation === null
+            ? null
+            : snowClearedIndex(hours, elevation, older.cellElevationMeters, firstDate);
+        const cover =
+          elevation === null
             ? 'glacier'
-            : snowCleared(hours, elevation, older.cellElevationMeters, firstDate)
-              ? 'seasonal'
-              : 'unknown';
+            : clearedIndex === null
+              ? 'unknown'
+              : 'seasonal';
         result[index] = {
           cellElevationMeters: older.cellElevationMeters,
           hours,

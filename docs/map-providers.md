@@ -666,10 +666,11 @@ current runs into one series. Requests send `elevation=nan` and
 unadjusted values; the snow model applies the height difference itself. The temperature
 adjustment varies with global horizontal irradiance, without local terrain shadows.
 Precipitation increases by 5% per 100 m above the cell and stays unchanged below it.
-Neither IFS nor ICON-EU history requests include `snow_depth`. Only opening a seasonal
-report requests `snow_depth` (m) separately for its IFS cell. A missing value breaks
-only the dashed comparison line; an unavailable comparison never suppresses the local
-estimate.
+Neither IFS nor ICON-EU history requests include `snow_depth`. Opening a seasonal report
+requests `snow_depth` (m) separately for its IFS cell. A missing value breaks only the
+dashed comparison line; an unavailable comparison never suppresses the local estimate. A
+cell without a confirmed melt-out in a full year also requests one day of IFS
+`snow_depth` nine months back to start its season, for ICON-EU cells too.
 
 Each location starts at the first hour with all five weather inputs and stops at the
 next missing input, even if later values are available. Zero sunlight is valid. No
@@ -686,9 +687,12 @@ bare. At a local midnight before the forecast, both a bare start and a start wit
 old snow (350 kg/m³, −2 °C) must have melted out, with mean height-adjusted temperature
 over the preceding 720 hours at least +6 °C. Where necessary, requests add earlier
 weather only for unresolved cells, up to 365 days of history. This is a heuristic:
-deeper snow can persist. Missing history, a gap or a year without confirmed melt-out
-cannot establish perennial cover. The model reports only recent snow when it cannot
-establish a starting state.
+deeper snow can persist. After a full year without confirmed melt-out, a sample whose
+warmest 720-hour mean stays at or below 0 °C counts as permanent snow and reports only
+recent snow. Any other sample starts 270 days before the first forecast date from the
+IFS cell depth at that local midnight, changed by 50% per km of height difference to the
+model cell and never below zero, as one layer at 350 kg/m³ and −2 °C. Missing history, a
+gap or an unavailable IFS depth leave only recent snow.
 
 Glacier detection reads the configured basemap's `landcover` polygons with `class=ice`
 at z14 for the actual sample points, even offscreen and with the layer hidden. Missing

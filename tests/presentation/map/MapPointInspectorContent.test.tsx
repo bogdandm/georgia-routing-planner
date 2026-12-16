@@ -294,7 +294,7 @@ describe('MapPointInspectorContent', () => {
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
-  it.each(['seasonal', 'unknown'])(
+  it.each(['seasonal', 'glacier'])(
     'opens the %s snow model at the shown elevation',
     async (cover) => {
       // A warm or freezing history followed by 20 mm on the first forecast night.
@@ -378,9 +378,10 @@ describe('MapPointInspectorContent', () => {
       expect(
         within(dialog).getByRole('rowheader', { name: 'Last 3 days' }),
       ).toBeVisible();
-      if (cover === 'unknown') {
+      if (cover === 'glacier') {
         expect(
-          within(dialog).getByText('Older snow may remain. Only fresh snow is shown.'),
+          // A year below freezing counts as permanent snow.
+          within(dialog).getByText('Glacier: only fresh snow is shown.'),
         ).toBeVisible();
         expect(within(dialog).queryByRole('slider')).not.toBeInTheDocument();
         return;

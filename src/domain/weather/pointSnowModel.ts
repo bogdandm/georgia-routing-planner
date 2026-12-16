@@ -75,11 +75,21 @@ function freshHeight(snowfall: number, air: number) {
   return snowfall / (50 + 1.7 * Math.max(0, air + 15) ** 1.5);
 }
 
+/**
+ * Snow already on the ground at the midnight `hours[index]`, where a run starts
+ * instead of at the first hour. It never counts as fresh snow.
+ */
+export interface SnowStart {
+  readonly index: number;
+  readonly depthCm: number;
+}
+
 export function simulatePointSnowpack(
   hours: readonly PointSnowWeatherHour[],
   elevationMeters: number,
   cellElevationMeters: number,
   currentIndex = hours.length - 1,
+  start?: SnowStart,
 ): PointSnowpackRun {
   const riseKm = (elevationMeters - cellElevationMeters) / 1000;
   const details: SnowRunDetails = {
@@ -94,7 +104,7 @@ export function simulatePointSnowpack(
     meltMm: new Float64Array(hours.length),
     layersByHour: new Map(),
   };
-  runSnowColumn(hours, riseKm, details, currentIndex);
+  runSnowColumn(hours, riseKm, details, currentIndex, start);
   return details;
 }
 
@@ -103,9 +113,16 @@ export function simulateSnowDepth(
   hours: readonly PointSnowWeatherHour[],
   elevationMeters: number,
   cellElevationMeters: number,
+  start?: SnowStart,
 ): Float64Array {
   const depthCm = new Float64Array(hours.length);
-  runSnowColumn(hours, (elevationMeters - cellElevationMeters) / 1000, { depthCm });
+  runSnowColumn(
+    hours,
+    (elevationMeters - cellElevationMeters) / 1000,
+    { depthCm },
+    undefined,
+    start,
+  );
   return depthCm;
 }
 
@@ -162,6 +179,21 @@ function createColumn(shares: Float64Array | null): SnowColumn {
     snowfallDate: null,
     albedo: 0.85,
   };
+}
+
+/** One old layer at a typical settled density, slightly below freezing. */
+function seedColumn(column: SnowColumn, depthCm: number) {
+  if (depthCm <= 0) return;
+  const old = slot(column.layers, 0);
+  old.height = depthCm / 100;
+  old.ice = 350 * old.height;
+  old.water = 0;
+  old.temperature = -2;
+  // Older than every deposition hour, so no fresh-snow window includes it.
+  old.firstSnow = -Infinity;
+  old.lastSnow = -Infinity;
+  column.count = 1;
+  column.albedo = 0.5;
 }
 
 /** Active indices always refer to a preallocated slot, including during a merge. */
@@ -439,6 +471,7 @@ function runSnowColumn(
   riseKm: number,
   output: SnowRunDetails | { depthCm: Float64Array } | { freshWeekCm: Float64Array },
   currentIndex?: number,
+  start?: SnowStart,
 ) {
   const details = 'fresh' in output ? output : undefined;
   const depthCm = 'depthCm' in output ? output.depthCm : null;
@@ -470,6 +503,17 @@ function runSnowColumn(
         details.layersByHour.set(index, snapshot);
       }
     }
+    // Before a seeded start nothing is modelled; its midnight holds the seed.
+    if (start !== undefined && index <= start.index) {
+      if (index === start.index) seedColumn(column, start.depthCm);
+      if (depthCm) depthCm[index] = index === start.index ? start.depthCm : NaN;
+      if (freshWeekCm) freshWeekCm[index] = NaN;
+      // The current hour can be the start's midnight itself.
+      if (details && shares && index === currentIndex)
+        summarizeFresh(details, column, shares, index);
+      index++;
+      continue;
+    }
     const height = advance(
       column,
       index,
@@ -492,6 +536,32 @@ function runSnowColumn(
 }
 
 /**
+ * The warmest 30-day mean of the point's adjusted temperature in hours ending
+ * before `beforeDate`; null with less than 30 days of them.
+ */
+export function warmestMonthCelsius(
+  hours: readonly PointSnowWeatherHour[],
+  elevationMeters: number,
+  cellElevationMeters: number,
+  beforeDate: string,
+): number | null {
+  const month = 30 * 24;
+  const cutoff = `${beforeDate}T00:00`;
+  const riseKm = (elevationMeters - cellElevationMeters) / 1000;
+  let sum = 0;
+  let warmest = -Infinity;
+  for (let index = 0; index < hours.length; index++) {
+    const hour = hours[index];
+    if (!hour || hour.time > cutoff) break;
+    sum += adjustedTemperature(hour, riseKm);
+    const expired = hours[index - month];
+    if (expired) sum -= adjustedTemperature(expired, riseKm);
+    if (index + 1 >= month) warmest = Math.max(warmest, sum / month);
+  }
+  return Number.isFinite(warmest) ? warmest : null;
+}
+
+/**
  * Index of the first confirmed snow-free midnight before `beforeDate`, or null.
  * Never uses that date's forecast: the interval ending at its midnight closes the
  * preceding local day.
@@ -509,12 +579,7 @@ export function snowClearedIndex(
   const factor = precipitationFactor(riseKm);
   const bare = createColumn(null);
   const seeded = createColumn(null);
-  const old = slot(seeded.layers, 0);
-  old.height = 1;
-  old.ice = 350;
-  old.temperature = -2;
-  seeded.count = 1;
-  seeded.albedo = 0.5;
+  seedColumn(seeded, 100);
 
   let sum = 0;
   let simulated = 0;

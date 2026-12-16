@@ -14,6 +14,7 @@ import {
   PointWeatherForecastError,
   type GlacierGateway,
   type SnowForcingGateway,
+  type SnowGridGateway,
   type SnowForcingSeries,
   type WeatherForecastData,
   type WeatherForecastGateway,
@@ -140,6 +141,7 @@ function createUseCase(
   },
   snowForcing: SnowForcingGateway = { fetchSnowForcing: vi.fn() },
   glaciers: GlacierGateway | null = null,
+  snowGrid: SnowGridGateway | null = null,
 ): GetPointWeatherForecast {
   let monotonic = 0;
   return new GetPointWeatherForecast(
@@ -156,6 +158,7 @@ function createUseCase(
       },
     },
     glaciers,
+    snowGrid,
   );
 }
 
@@ -563,6 +566,49 @@ describe('GetPointWeatherForecast', () => {
       ]);
     });
 
+    it('starts a year without melt-out from the IFS depth nine months back', async () => {
+      // A cell at the point's height, +3 °C all year: above freezing, never +6 °C.
+      const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>(
+        ({ startDate, endDate }) => {
+          const start = Date.parse(startDate);
+          const length = (Date.parse(endDate) - start) / 3_600_000 + 24;
+          return Promise.resolve([
+            {
+              cellElevationMeters: 1_000,
+              hours: Array.from({ length }, (_, index) => ({
+                time: new Date(start + index * 3_600_000).toISOString().slice(0, 16),
+                temperatureCelsius: 3,
+                precipitationMm: 0,
+                relativeHumidityPercent: 90,
+                shortwaveRadiationWattsPerSquareMeter: 0,
+              })),
+            },
+          ]);
+        },
+      );
+      const fetchSnowGrid = vi.fn<SnowGridGateway['fetchSnowGrid']>(() =>
+        Promise.resolve(new Map([['2025-10-21T00:00', 80]])),
+      );
+      const result = await createUseCase(
+        { fetch: vi.fn().mockResolvedValue(forecastData()) },
+        null,
+        quietLogger(),
+        { fetchSnowForcing },
+        null,
+        { fetchSnowGrid },
+      ).execute(
+        { coordinate: selectedCoordinate, elevationMeters: 1_000, snowpack: true },
+        new AbortController().signal,
+      );
+      expect(result.snowpack).toMatchObject({
+        cover: 'seasonal',
+        ifsStart: { date: '2025-10-21', depthCm: 80 },
+      });
+      expect(result.snowpack?.days[0]?.date).toBe('2025-10-21');
+      expect(result.snowpack?.days[0]?.depthCm).toBeGreaterThan(60);
+      expect(result.snowpack?.days[0]?.depthCm).toBeLessThan(80);
+    });
+
     it('includes the interval ending at 00:30 in the preceding day', () => {
       const series = seasonForcing(18, -5, 10, 24);
       const hours = series.hours.slice(23, 26).map((hour) => ({
@@ -573,7 +619,7 @@ describe('GetPointWeatherForecast', () => {
         { ...series, hours },
         1000,
         '2026-07-19T01:30',
-        { cover: 'seasonal', clearedIndex: null },
+        { cover: 'seasonal', start: null },
         selectedCoordinate,
       );
       expect(snowpack.days).toMatchObject([
@@ -595,7 +641,7 @@ describe('GetPointWeatherForecast', () => {
         { ...series, hours },
         1000,
         '2026-07-18T22:47',
-        { cover: 'seasonal', clearedIndex: null },
+        { cover: 'seasonal', start: null },
         selectedCoordinate,
       );
       expect(snowpack.current).toMatchObject({ depthCm: 0, densityKgPerM3: null });
@@ -618,7 +664,7 @@ describe('GetPointWeatherForecast', () => {
           { ...series, hours: [] },
           2000,
           '2026-07-18T22:47',
-          { cover: 'seasonal', clearedIndex: null },
+          { cover: 'seasonal', start: null },
           selectedCoordinate,
         ).snowpack,
       ).toMatchObject({
@@ -636,7 +682,7 @@ describe('GetPointWeatherForecast', () => {
         series,
         1000,
         '2026-07-21T10:00',
-        { cover: 'seasonal', clearedIndex: 48 },
+        { cover: 'seasonal', start: { index: 48, depthCm: 0, source: 'melt-out' } },
         selectedCoordinate,
       );
       expect(snowpack.days[0]?.date).toBe('2026-07-20');

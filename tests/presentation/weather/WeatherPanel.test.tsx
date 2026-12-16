@@ -405,6 +405,7 @@ describe('WeatherPanel', () => {
         cellElevationMeters: 1_000,
         gridCoordinate: baseline.forecastCoordinate,
         cover: 'seasonal',
+        ifsStart: null,
         fresh: [],
         temperatureShiftMinCelsius: -0.04,
         temperatureShiftMaxCelsius: 0,
@@ -501,6 +502,7 @@ describe('WeatherPanel', () => {
     cellElevationMeters: 1000,
     gridCoordinate,
     cover: 'seasonal',
+    ifsStart: null,
     fresh: [
       { hours: 24, fallenCm: 3, retainedCm: 0 },
       { hours: 72, fallenCm: 8, retainedCm: 0 },

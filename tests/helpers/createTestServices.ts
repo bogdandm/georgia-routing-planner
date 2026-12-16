@@ -167,6 +167,9 @@ export function createTestServices(
       ),
   };
   const glaciers = options.glaciers ?? null;
+  const snowGrid = options.snowGrid ?? {
+    fetchSnowGrid: () => Promise.resolve(new Map<string, number>()),
+  };
   const pointWeatherForecast =
     options.pointWeatherForecast ??
     new GetPointWeatherForecast(
@@ -177,6 +180,7 @@ export function createTestServices(
       idGenerator,
       clock,
       glaciers,
+      snowGrid,
     );
   const parsedMapProviderConfiguration = parseMapProviderConfiguration(
     defaultMapProviderConfigurationInput,
@@ -275,9 +279,7 @@ export function createTestServices(
     pointWeatherForecast,
     glaciers,
     snowForcing,
-    snowGrid: options.snowGrid ?? {
-      fetchSnowGrid: () => Promise.resolve(new Map<string, number>()),
-    },
+    snowGrid,
     geocodingProviderConfiguration: {
       status: 'valid',
       value: defaultGeocodingProviderConfiguration,

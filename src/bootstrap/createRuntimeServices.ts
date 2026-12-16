@@ -322,6 +322,7 @@ export function createRuntimeServices(): RuntimeServices {
     idGenerator,
     clock,
     glaciers,
+    weatherForecastGateway,
   );
   const geocodingConfiguration = loadGeocodingProviderConfiguration(
     import.meta.env.VITE_GEOCODING_PROVIDER_CONFIGURATION,

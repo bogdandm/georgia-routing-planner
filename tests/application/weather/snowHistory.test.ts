@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { SnowForcingGateway } from '@/application/ports/WeatherForecastGateway';
+import type {
+  SnowForcingGateway,
+  SnowGridGateway,
+} from '@/application/ports/WeatherForecastGateway';
 import { loadSnowHistory, snowClearance } from '@/application/weather/snowHistory';
 
 const input = {
@@ -44,7 +47,12 @@ describe('adaptive snow weather', () => {
           ),
         ),
     );
-    const [warm, cold] = await loadSnowHistory({ fetchSnowForcing }, input, signal);
+    const [warm, cold] = await loadSnowHistory(
+      { fetchSnowForcing },
+      null,
+      input,
+      signal,
+    );
     expect(
       fetchSnowForcing.mock.calls.map(([r]) => [r.startDate, r.endDate, r.coordinates]),
     ).toEqual([
@@ -58,19 +66,21 @@ describe('adaptive snow weather', () => {
     if (!cold) throw new Error('Missing second cell');
     expect(snowClearance(cold, 1500, input.firstDate, true)).toEqual({
       cover: 'glacier',
-      clearedIndex: null,
+      start: null,
     });
+    expect(cold.start?.source).toBe('melt-out');
     expect(snowClearance(cold, 1500, input.firstDate, false).cover).toBe('seasonal');
     expect(snowClearance(cold, 1000, input.firstDate, false).cover).toBe('seasonal');
   });
 
-  it('loads only a month over ice and stops at one year on cold land', async () => {
+  it('loads only a month over ice and treats a year below freezing as a glacier', async () => {
     const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>(
       ({ coordinates, startDate, endDate }) =>
         Promise.resolve(coordinates.map(() => history(startDate, endDate, -5))),
     );
     const [ice, land] = await loadSnowHistory(
       { fetchSnowForcing },
+      null,
       {
         ...input,
         elevations: [null, 4000],
@@ -81,13 +91,74 @@ describe('adaptive snow weather', () => {
     );
     expect(ice?.cover).toBe('glacier');
     expect(ice?.hours).toHaveLength(38 * 24);
-    expect(land?.cover).toBe('unknown');
+    expect(land).toMatchObject({ cover: 'glacier', start: null });
     expect(land?.hours).toHaveLength(373 * 24);
     expect(land?.hours[0]?.time).toBe('2025-02-01T00:00');
     if (!land) throw new Error('Missing land cell');
     expect(snowClearance(land, 3000, '2026-02-01', false)).toEqual({
-      cover: 'unknown',
-      clearedIndex: null,
+      cover: 'glacier',
+      start: null,
+    });
+  });
+
+  describe('a year above freezing without a melt-out', () => {
+    // +3 °C never reaches the +6 °C month that confirms bare ground.
+    const fetchSnowForcing = vi.fn<SnowForcingGateway['fetchSnowForcing']>(
+      ({ coordinates, startDate, endDate }) =>
+        Promise.resolve(coordinates.map(() => history(startDate, endDate, 3))),
+    );
+    const one = { ...input, coordinates: [input.coordinates[0]], elevations: [1000] };
+
+    it('starts nine months back from the height-corrected IFS depth', async () => {
+      const fetchSnowGrid = vi.fn<SnowGridGateway['fetchSnowGrid']>(() =>
+        Promise.resolve(new Map([['2025-10-23T00:00', 80]])),
+      );
+      const [land] = await loadSnowHistory(
+        { fetchSnowForcing },
+        { fetchSnowGrid },
+        one,
+        signal,
+      );
+      expect(fetchSnowGrid.mock.calls.map(([request]) => request)).toEqual([
+        {
+          coordinate: input.coordinates[0],
+          startDate: '2025-10-23',
+          endDate: '2025-10-23',
+        },
+      ]);
+      if (!land) throw new Error('Missing land cell');
+      expect(land.hours[0]?.time).toBe('2025-07-20T00:00');
+      const index = land.hours.findIndex(({ time }) => time === '2025-10-23T00:00');
+      expect(land).toMatchObject({
+        cover: 'seasonal',
+        start: { index, depthCm: 80, source: 'ifs' },
+        ifsStart: { index, depthCm: 80 },
+      });
+      // Half less per km below the cell, half more above it.
+      expect(snowClearance(land, 500, one.firstDate, false).start?.depthCm).toBe(60);
+      expect(snowClearance(land, 1500, one.firstDate, false).start?.depthCm).toBe(100);
+      // Two kilometres up, the same weather never has a month above freezing.
+      expect(snowClearance(land, 3000, one.firstDate, false)).toEqual({
+        cover: 'glacier',
+        start: null,
+      });
+    });
+
+    it('stays fresh-only without the IFS depth', async () => {
+      const [withoutGrid] = await loadSnowHistory(
+        { fetchSnowForcing },
+        null,
+        one,
+        signal,
+      );
+      expect(withoutGrid).toMatchObject({ cover: 'unknown', start: null });
+      const [failed] = await loadSnowHistory(
+        { fetchSnowForcing },
+        { fetchSnowGrid: () => Promise.reject(new Error('offline')) },
+        one,
+        signal,
+      );
+      expect(failed).toMatchObject({ cover: 'unknown', start: null, ifsStart: null });
     });
   });
 
@@ -98,15 +169,15 @@ describe('adaptive snow weather', () => {
           ? Promise.resolve(coordinates.map(() => history(startDate, endDate, -5)))
           : Promise.reject(new Error('rate limited')),
     );
-    const [land] = await loadSnowHistory({ fetchSnowForcing }, input, signal);
+    const [land] = await loadSnowHistory({ fetchSnowForcing }, null, input, signal);
     expect(fetchSnowForcing).toHaveBeenCalledTimes(2);
-    expect(land).toMatchObject({ cover: 'unknown', clearedIndex: null });
+    expect(land).toMatchObject({ cover: 'unknown', start: null });
     expect(land?.hours[0]?.time).toBe('2026-06-20T00:00');
 
     fetchSnowForcing.mockRejectedValue(new Error('rate limited'));
-    await expect(loadSnowHistory({ fetchSnowForcing }, input, signal)).rejects.toThrow(
-      'rate limited',
-    );
+    await expect(
+      loadSnowHistory({ fetchSnowForcing }, null, input, signal),
+    ).rejects.toThrow('rate limited');
   });
 
   it('never transfers a warm start across an archive gap', async () => {
@@ -120,7 +191,7 @@ describe('adaptive snow weather', () => {
           ),
         ),
     );
-    const [land] = await loadSnowHistory({ fetchSnowForcing }, input, signal);
+    const [land] = await loadSnowHistory({ fetchSnowForcing }, null, input, signal);
     expect(land?.cover).toBe('unknown');
     expect(land?.hours[0]?.time).toBe('2026-06-20T00:00');
   });
@@ -136,6 +207,7 @@ describe('adaptive snow weather', () => {
     await expect(
       loadSnowHistory(
         { fetchSnowForcing },
+        null,
         {
           ...input,
           coordinates: [{ latitude: -42, longitude: 170 }],

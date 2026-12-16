@@ -526,25 +526,28 @@ shading. The temperature adjustment varies with height and sunlight; precipitati
 increases above the cell but is not reduced below it. Temperature and humidity determine
 the snow fraction. Rather than clearing snow on a calendar date, the model looks for a
 warm month ending with no snow both on initially bare ground and with a metre of old
-snow. It tracks up to ten layers as snow accumulates, settles and melts. Liquid water
-can refreeze, stay in the snow or drain through it. These are local estimates, not
-measured depths or evidence of safe travel. The chart draws one solid line per model
-with the band between them shaded. The IFS grid comparison is only in the detailed
-report. Mapped glacier samples are highlighted. Where ice or an uncertain starting cover
-prevents a total estimate, the depth line breaks and fresh snow remaining from the last
-7 days is reported separately. ICON-EU forecasts five days, so its line is missing on
-later dates. The chart samples the route about every 2 km (start and finish included, at
-most 16 locations) and reads each in the hour the hiker passes it under **Route
-timing**, for any route length; a location whose model cell has no weather for that hour
-leaves a gap. It appears once both models have answered and there is snow or a
-fresh-snow-only section. A model that fails drops its line and retries alone when the
-app becomes visible again. The forecast cards take their snow depth from the same IFS
-season weather, so they wait for it, and while the other model loads, a skeleton of the
-same size with the progress keeps the chart's room once a card shows snow on the chosen
-date; otherwise nothing is reserved and the chart may push the cards down when it
-appears. Pointing at the chart, or focusing it and moving with the arrow keys, reads out
-the distance and every line's depth and traces the point on the map; a click or Enter
-moves the map there. **By elevation** shows the daytime forecast at the highest,
+snow. Without one in the past year, a point whose 30-day mean never rose above 0 °C is
+treated as permanent snow and shows fresh snow only; any other point starts nine months
+back from the IFS snow depth of that day, adjusted to its height. It tracks up to ten
+layers as snow accumulates, settles and melts. Liquid water can refreeze, stay in the
+snow or drain through it. These are local estimates, not measured depths or evidence of
+safe travel. The chart draws one solid line per model with the band between them shaded.
+The IFS grid comparison is only in the detailed report. Mapped glacier and
+permanent-snow samples are highlighted. Where they or a missing starting state prevent a
+total estimate, the depth line breaks and fresh snow remaining from the last 7 days is
+reported separately. ICON-EU forecasts five days, so its line is missing on later dates.
+The chart samples the route about every 2 km (start and finish included, at most 16
+locations) and reads each in the hour the hiker passes it under **Route timing**, for
+any route length; a location whose model cell has no weather for that hour leaves a gap.
+It appears once both models have answered and there is snow or a fresh-snow-only
+section. A model that fails drops its line and retries alone when the app becomes
+visible again. The forecast cards take their snow depth from the same IFS season
+weather, so they wait for it, and while the other model loads, a skeleton of the same
+size with the progress keeps the chart's room once a card shows snow on the chosen date;
+otherwise nothing is reserved and the chart may push the cards down when it appears.
+Pointing at the chart, or focusing it and moving with the arrow keys, reads out the
+distance and every line's depth and traces the point on the map; a click or Enter moves
+the map there. **By elevation** shows the daytime forecast at the highest,
 median-elevation, and lowest profile points. **Along the route** uses **Route timing**
 to show where the hiker is every three hours and at the finish. Each card summarizes the
 hours from its arrival hour until the next checkpoint; the finish covers its arrival
@@ -976,39 +979,41 @@ period's greatest snow depth, in whole centimetres, when it rounds to at least 1
 depth comes from the same snow model as the track snow-depth chart: the Weather panel
 runs it at the forecast point's elevation on the season weather of its ECMWF IFS cell,
 and track cards run it at their locations on the chart's IFS season weather. When that
-weather cannot be loaded, no snow depth is shown. For mapped ice or an uncertain
-starting cover, the cards show retained fresh snow from the previous 7 days instead of a
-total, even when none remains. This zero does not mean bare ground. Fresh snow carries
-its own icon, a snowflake with a clock, whose tooltip says that the total depth is
-unknown. When the model has no snow on the ground, the track cards show a struck-through
-snowflake, never on fresh-only values. Activating the **Now** snow value opens a dialog
-with the place and coordinates of the point, the model's current depth, water and bulk
-density, the range of hourly temperature adjustments and the precipitation multiplier.
-The same report opens at the highest point of a track. The report distinguishes how much
-snow fell over the last day, 3 days and 7 days from how much of that snow remains after
-settling and melt; where only fresh snow is shown, a 30-day window follows. These
-windows overlap and end at the current hour. Only complete windows are shown. On ice or
-where older snow may remain, the report omits total depth and the seasonal chart.
-Otherwise the season chart shows one slice per local day through the forecast, with
-forecast time shaded. Each slice stacks modelled layers from the ground up at their
-physical thickness. Darker means denser, from 50 to 550+ kg/m³, not older. These are not
-observed strata: thin neighbouring layers can merge, and snow-free days stay blank. The
-dashed line is the unadjusted IFS grid depth and breaks where it is unavailable.
-Separate panels show daily snowfall and melt as water and the point's temperature range,
-with the freezing line labelled 0 °C. Thin vertical lines mark Mondays between month
-boundaries. Midnight closes the preceding day; a partial day ends at its last covered
-hour. Pointing at a snow layer shows its density. Elsewhere the nearest depth, daily
-snowfall or melt, or temperature extreme is labelled next to its marker. The day's
-summary floats above or below the pointer. The arrow keys read out daily bulk values;
-Home and End jump to the first and last days. The accessible day description also lists
-each layer's thickness and density. On a phone the dialog keeps an 8 px margin. On
-screens at least 1000 px wide the report widens to 800 px, giving its season charts more
-room, while text and controls keep their size. Temperatures and metric values in these
-cards stay on one line; a temperature too wide for its column is drawn in a smaller font
-instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
-condition. Condition text wraps only between words and hyphenates a word too long for
-its column in the interface language. Activating a row opens a non-modal floating
-24-hour table for that period that closes on Escape, outside click, or panel scroll.
+weather cannot be loaded, no snow depth is shown. For mapped ice, permanent snow or a
+missing starting state, the cards show retained fresh snow from the previous 7 days
+instead of a total, even when none remains. This zero does not mean bare ground. Fresh
+snow carries its own icon, a snowflake with a clock, whose tooltip says that the total
+depth is unknown. When the model has no snow on the ground, the track cards show a
+struck-through snowflake, never on fresh-only values. Activating the **Now** snow value
+opens a dialog with the place and coordinates of the point, the model's current depth,
+water and bulk density, the range of hourly temperature adjustments and the
+precipitation multiplier. The same report opens at the highest point of a track. The
+report distinguishes how much snow fell over the last day, 3 days and 7 days from how
+much of that snow remains after settling and melt; where only fresh snow is shown, a
+30-day window follows. These windows overlap and end at the current hour. Only complete
+windows are shown. On ice or where older snow may remain, the report omits total depth
+and the seasonal chart. A season started from the IFS depth says so, with that date and
+the adjusted depth. Otherwise the season chart shows one slice per local day through the
+forecast, with forecast time shaded. Each slice stacks modelled layers from the ground
+up at their physical thickness. Darker means denser, from 50 to 550+ kg/m³, not older.
+These are not observed strata: thin neighbouring layers can merge, and snow-free days
+stay blank. The dashed line is the unadjusted IFS grid depth and breaks where it is
+unavailable. Separate panels show daily snowfall and melt as water and the point's
+temperature range, with the freezing line labelled 0 °C. Thin vertical lines mark
+Mondays between month boundaries. Midnight closes the preceding day; a partial day ends
+at its last covered hour. Pointing at a snow layer shows its density. Elsewhere the
+nearest depth, daily snowfall or melt, or temperature extreme is labelled next to its
+marker. The day's summary floats above or below the pointer. The arrow keys read out
+daily bulk values; Home and End jump to the first and last days. The accessible day
+description also lists each layer's thickness and density. On a phone the dialog keeps
+an 8 px margin. On screens at least 1000 px wide the report widens to 800 px, giving its
+season charts more room, while text and controls keep their size. Temperatures and
+metric values in these cards stay on one line; a temperature too wide for its column is
+drawn in a smaller font instead of wrapping. A row narrower than 252 px moves
+precipitation and wind below the condition. Condition text wraps only between words and
+hyphenates a word too long for its column in the interface language. Activating a row
+opens a non-modal floating 24-hour table for that period that closes on Escape, outside
+click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

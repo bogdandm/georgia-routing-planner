@@ -1,4 +1,8 @@
-import { snowClearance, type SnowHistory } from '@/application/weather/snowHistory';
+import {
+  snowClearance,
+  type SeasonStart,
+  type SnowHistory,
+} from '@/application/weather/snowHistory';
 import {
   modelPointSnowpack,
   summarizeWeatherPeriod,
@@ -874,8 +878,8 @@ export interface TrackSnowDepthHistory {
   readonly elevationMeters: number;
   readonly hourIndex: ReadonlyMap<string, number>;
   readonly cover: SnowCover;
-  /** Confirmed bare midnight in `series.hours`; null unless seasonal. */
-  readonly clearedIndex: number | null;
+  /** Where the seasonal run starts in `series.hours`; null unless seasonal. */
+  readonly start: SeasonStart | null;
   /** Seasonal depth, or only the retained snowfall of the preceding 7 days. */
   readonly modelledCm: Float64Array;
 }
@@ -953,22 +957,24 @@ export function simulateTrackSnowDepth(
     const key = `${elevationMeters.toString()}:${String(glacier)}`;
     let history = runs.get(key);
     if (history === undefined) {
-      const { cover, clearedIndex } = snowClearance(
+      const { cover, start } = snowClearance(
         series,
         elevationMeters,
         firstDate,
         glacier,
       );
-      const simulate =
-        cover === 'seasonal' ? simulateSnowDepth : simulateFreshSnowDepth;
+      const { hours, cellElevationMeters } = series;
       history = {
         series,
         forcingCoordinate: point.coordinate,
         elevationMeters,
         hourIndex,
         cover,
-        clearedIndex,
-        modelledCm: simulate(series.hours, elevationMeters, series.cellElevationMeters),
+        start,
+        modelledCm:
+          start === null
+            ? simulateFreshSnowDepth(hours, elevationMeters, cellElevationMeters)
+            : simulateSnowDepth(hours, elevationMeters, cellElevationMeters, start),
       };
       runs.set(key, history);
     }

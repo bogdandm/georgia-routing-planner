@@ -75,7 +75,7 @@ export function useTrackSnowForcing(
   dates: readonly string[],
   active: boolean,
 ): TrackSnowForcing {
-  const { glaciers, snowForcing } = useRuntimeServices();
+  const { glaciers, snowForcing, snowGrid } = useRuntimeServices();
   const locations = useMemo(
     () => selectTrackSnowForcingLocations(timingRoute),
     [timingRoute],
@@ -200,6 +200,7 @@ export function useTrackSnowForcing(
       };
       loadSnowHistory(
         snowForcing,
+        snowGrid,
         { coordinates, model, firstDate, endDate, elevations },
         controller.signal,
       ).then(
@@ -231,14 +232,14 @@ export function useTrackSnowForcing(
               ...old,
               checkedElevation: cell.elevation,
               cover: 'unknown',
-              clearedIndex: null,
+              start: null,
             };
           }
           settle({ status: 'ready', series: updated });
         },
       );
     }
-  }, [active, current, endDate, firstDate, pending, requestKey, snowForcing]);
+  }, [active, current, endDate, firstDate, pending, requestKey, snowForcing, snowGrid]);
 
   useWeatherRetryOnResume(
     active &&

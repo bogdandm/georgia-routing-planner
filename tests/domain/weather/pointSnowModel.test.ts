@@ -235,6 +235,26 @@ describe('fresh snow', () => {
   });
 });
 
+describe('seeded start', () => {
+  it('starts at the seeded midnight, keeps the old layer and never counts it as fresh', () => {
+    const hours = weatherHours(200, (i) => ({
+      temperatureCelsius: -10,
+      precipitationMm: i === 100 ? 2 : 0,
+    }));
+    const start = { index: 24, depthCm: 50 };
+    const run = simulatePointSnowpack(hours, 2000, 2000, 199, start);
+    expect(simulateSnowDepth(hours, 2000, 2000, start)).toEqual(run.depthCm);
+    expect(run.depthCm.slice(0, 24).every(Number.isNaN)).toBe(true);
+    expect(run.depthCm[24]).toBe(50);
+    expect(run.depthCm[99]).toBeGreaterThan(40);
+    expect(run.depthCm[99]).toBeLessThan(50);
+    const week = run.fresh.find(({ hours: window }) => window === 168);
+    expect(week?.retainedCm).toBeGreaterThan(0);
+    // Only the one snowfall remains fresh, not the seeded layer below it.
+    expect(week?.retainedCm).toBeLessThan((run.depthCm[199] ?? 0) - 30);
+  });
+});
+
 describe('snowClearedIndex', () => {
   const start = '2026-07-01T01:00';
 

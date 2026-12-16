@@ -1213,7 +1213,8 @@ describe('route snow depth', () => {
       cellElevationMeters,
       checkedElevation: cellElevationMeters,
       cover: 'seasonal',
-      clearedIndex: 0,
+      start: { index: 0, depthCm: 0, source: 'melt-out' },
+      ifsStart: null,
       hours: Array.from({ length: warmHours + 8 * 24 }, (_, offset) => {
         const index = offset - warmHours;
         return {
@@ -1368,6 +1369,7 @@ describe('route snow depth', () => {
       ...cold,
       hours: cold.hours.slice(warmHours),
       cover: 'unknown' as const,
+      start: null,
     };
     const histories = simulateTrackSnowDepth(
       locations,
@@ -1420,7 +1422,7 @@ describe('route snow depth', () => {
       forcingCoordinate: [44, 42] as const,
       elevationMeters: 1_000,
       cover: 'seasonal' as const,
-      clearedIndex: null,
+      start: null,
       hourIndex,
       modelledCm: Float64Array.from(hours, (_, index) => index),
     };

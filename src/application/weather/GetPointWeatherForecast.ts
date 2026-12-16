@@ -12,6 +12,7 @@ import {
   type HourlyWeatherForecast,
   type SnowForcingGateway,
   type SnowForcingSeries,
+  type SnowGridGateway,
   type WeatherForecastData,
   type WeatherForecastGateway,
   type WeatherModel,
@@ -92,6 +93,8 @@ export interface PointSnowpackDay extends PointSnowpackState {
 /** How the snow model reached the point's depths from the grid cell's season weather. */
 export interface PointSnowpack {
   readonly cover: SnowCover;
+  /** Set when the season starts from the IFS depth instead of a confirmed melt-out. */
+  readonly ifsStart: { readonly date: string; readonly depthCm: number } | null;
   readonly fresh: readonly FreshSnow[];
   readonly gridCoordinate: ElevationCoordinate;
   readonly cellElevationMeters: number;
@@ -275,7 +278,7 @@ export function modelPointSnowpack(
   readonly freshSnowCm: ReadonlyMap<string, number>;
   readonly snowpack: PointSnowpack;
 } {
-  const { cover, clearedIndex } = clearance;
+  const { cover, start } = clearance;
   const currentHour = `${currentTime.slice(0, 13)}:00`;
   const currentIndex = series.hours.findIndex((hour) => hour.time === currentHour);
   const run = simulatePointSnowpack(
@@ -283,6 +286,7 @@ export function modelPointSnowpack(
     elevationMeters,
     series.cellElevationMeters,
     currentIndex,
+    start ?? undefined,
   );
   const stateAt = (index: number): PointSnowpackState => {
     const waterMm = run.waterMm[index] ?? 0;
@@ -317,8 +321,8 @@ export function modelPointSnowpack(
         freshSnowCm.set(hour.time, fresh);
       continue;
     }
-    // Before the confirmed bare midnight, the bare-start run may miss old snow.
-    if (clearedIndex !== null && index <= clearedIndex) continue;
+    // Nothing is modelled before the season's start.
+    if (start !== null && index <= start.index) continue;
     depthCm.set(hour.time, run.depthCm[index] ?? 0);
     // The first midnight closes the day before the history starts.
     if (index === 0 && intervalDate(hour.time) < firstDate) continue;
@@ -348,6 +352,13 @@ export function modelPointSnowpack(
     freshSnowCm,
     snowpack: {
       cover,
+      ifsStart:
+        start?.source === 'ifs'
+          ? {
+              date: series.hours[start.index]?.time.slice(0, 10) ?? '',
+              depthCm: start.depthCm,
+            }
+          : null,
       // The month window stands in for an unknown total, so seasonal points omit it.
       fresh:
         cover === 'seasonal'
@@ -419,6 +430,7 @@ export class GetPointWeatherForecast {
     private readonly idGenerator: IdGenerator,
     private readonly clock: Clock,
     private readonly glaciers: GlacierGateway | null = null,
+    private readonly snowGrid: SnowGridGateway | null = null,
   ) {}
 
   /**
@@ -549,6 +561,7 @@ export class GetPointWeatherForecast {
     try {
       const [series] = await loadSnowHistory(
         this.snowForcing,
+        this.snowGrid,
         {
           coordinates: [coordinate],
           elevations: [elevationMeters],

@@ -687,20 +687,15 @@ msgstr "snowfall"
 msgid "snowfall {snowfall}, melt {melt}"
 msgstr "snowfall {snowfall}, melt {melt}"
 
-#. js-lingui-id: vS0xOe
-#: src/presentation/weather/SnowModelDialog.tsx
-msgid "Snowfall and melt, mm of water a day"
-msgstr "Snowfall and melt, mm of water a day"
-
 #. js-lingui-id: U42huV
 #: src/presentation/weather/HourlyForecastTable.tsx
 msgid "Temp (°C)"
 msgstr "Temp (°C)"
 
-#. js-lingui-id: Sg8XjC
+#. js-lingui-id: yank86
 #: src/presentation/weather/SnowModelDialog.tsx
-msgid "Temperature at this point, °C"
-msgstr "Temperature at this point, °C"
+msgid "Temperature, °C"
+msgstr "Temperature, °C"
 
 #. js-lingui-id: IXA31I
 #: src/presentation/weather/SnowModelDialog.tsx
@@ -761,6 +756,11 @@ msgstr "Visibility (km)"
 #: src/presentation/weather/SnowModelDialog.tsx
 msgid "Water in the snow"
 msgstr "Water in the snow"
+
+#. js-lingui-id: or1N7n
+#: src/presentation/weather/SnowModelDialog.tsx
+msgid "Water, mm/day"
+msgstr "Water, mm/day"
 
 #. js-lingui-id: mJZLtT
 #: src/presentation/weather/HourlyForecastTable.tsx

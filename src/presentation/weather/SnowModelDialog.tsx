@@ -905,7 +905,7 @@ export function SnowModelDialog({
                   {depthChart}
                 </ChartPanel>
                 <ChartPanel
-                  caption={t`Snowfall and melt, mm of water a day`}
+                  caption={t`Water, mm/day`}
                   aside={
                     <Stack direction="row" spacing={1}>
                       <LegendItem>
@@ -956,7 +956,7 @@ export function SnowModelDialog({
                   ))}
                 </ChartPanel>
                 <ChartPanel
-                  caption={t`Temperature at this point, °C`}
+                  caption={t`Temperature, °C`}
                   aside={formatWeatherTemperatureRange(0, 0, i18n)}
                   asideY={temperatureY(0)}
                   height={temperatureHeight}

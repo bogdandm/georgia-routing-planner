@@ -442,9 +442,12 @@ function ReadoutValue({
 function DayReadout({
   day,
   date,
+  maxWidth,
 }: {
   readonly day: ChartDay;
   readonly date: string;
+  /** A definite CSS length, so the value grid can count how many columns fit. */
+  readonly maxWidth: string;
 }): ReactElement {
   const { i18n } = useLingui();
   const iconSx = { fontSize: 14, color: 'text.secondary' } as const;
@@ -460,7 +463,9 @@ function DayReadout({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(2, max-content)',
+          // Two columns where they fit beside the cursor, one on a narrow side.
+          gridTemplateColumns: 'repeat(auto-fit, minmax(7.5rem, max-content))',
+          maxWidth,
           columnGap: 1.5,
           rowGap: 0.25,
         }}
@@ -855,7 +860,8 @@ function OpenSnowModelDialog({
     readoutAnchorY === null ? '0%' : `${String((readoutAnchorY / chartUnits) * 100)}%`;
   const readoutOffsetPx = readoutAnchorY === null ? 4 : 14;
   const cursorLeft = cursorFraction < 0.5;
-  const readoutRoom = `${String(Math.max(cursorFraction, 1 - cursorFraction) * 100)}%`;
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS length.
+  const readoutRoom = `${String(Math.max(cursorFraction, 1 - cursorFraction) * 100)}cqw`;
   const stepWithKeys = (event: KeyboardEvent<HTMLElement>) => {
     const next =
       event.key === 'ArrowLeft'
@@ -1027,6 +1033,8 @@ function OpenSnowModelDialog({
                   position: 'relative',
                   cursor: 'crosshair',
                   touchAction: 'pan-y',
+                  // Lets the day readout size itself in cqw against the chart's width.
+                  containerType: 'inline-size',
                   outline: (theme) => `1px solid ${theme.palette.divider}`,
                   borderRadius: 1.25,
                   overflow: 'hidden',
@@ -1241,7 +1249,6 @@ function OpenSnowModelDialog({
                           ? undefined
                           : `calc(${String((1 - cursorFraction) * 100)}% + 8px)`,
                         width: 'max-content',
-                        maxWidth: `min(280px, calc(${readoutRoom} - 12px))`,
                         '& .MuiTypography-caption': largeCaptionSx,
                         px: 0.75,
                         py: 0.25,
@@ -1251,7 +1258,12 @@ function OpenSnowModelDialog({
                         pointerEvents: 'none',
                       }}
                     >
-                      <DayReadout day={shownDay} date={shownDate} />
+                      <DayReadout
+                        day={shownDay}
+                        date={shownDate}
+                        // The room beside the cursor, less its 8 px gap and 12 px padding.
+                        maxWidth={`min(268px, calc(${readoutRoom} - 24px))`}
+                      />
                     </Box>
                   </>
                 )}

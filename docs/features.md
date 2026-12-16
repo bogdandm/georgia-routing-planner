@@ -1004,18 +1004,21 @@ point's temperature range, with the freezing line labelled 0 °C. Thin vertical 
 mark Mondays between month boundaries. Midnight closes the preceding day; a partial day
 ends at its last covered hour. Pointing at a snow layer shows its density. Elsewhere the
 nearest depth, daily snowfall or melt, or temperature extreme is labelled next to its
-marker. The day's summary floats above or below the pointer. The arrow keys read out
-daily bulk values; Home and End jump to the first and last days. The accessible day
-description also lists each layer's thickness and density. On a phone the dialog keeps
-an 8 px margin. On screens at least 1000 px wide the report widens to 800 px, giving its
-season charts more room. On screens at least 1400 × 900 px it widens to 1200 px, its
-chart panels grow half again in height, and its captions, chart labels and legend use
-body-text size instead of caption size. Temperatures and metric values in these cards
-stay on one line; a temperature too wide for its column is drawn in a smaller font
-instead of wrapping. A row narrower than 252 px moves precipitation and wind below the
-condition. Condition text wraps only between words and hyphenates a word too long for
-its column in the interface language. Activating a row opens a non-modal floating
-24-hour table for that period that closes on Escape, outside click, or panel scroll.
+marker. The day's summary hangs off that marker on the roomier side of the cursor: below
+a marker in the upper half of the chart and above one in the lower half, in one column
+where two do not fit. The arrow keys read out daily bulk values; Home and End jump to
+the first and last days. The accessible day description also lists each layer's
+thickness and density. On a phone the dialog keeps an 8 px margin and lists the chart
+legend before the footnote, with the density scale on its own line. On screens at least
+1000 px wide the report widens to 800 px, giving its season charts more room. On screens
+at least 1400 × 900 px it widens to 1200 px, its chart panels grow half again in height,
+and its captions, chart labels and legend use body-text size instead of caption size.
+Temperatures and metric values in these cards stay on one line; a temperature too wide
+for its column is drawn in a smaller font instead of wrapping. A row narrower than 252
+px moves precipitation and wind below the condition. Condition text wraps only between
+words and hyphenates a word too long for its column in the interface language.
+Activating a row opens a non-modal floating 24-hour table for that period that closes on
+Escape, outside click, or panel scroll.
 
 Only the latest point request updates the panel; Retry and the header's **Refresh
 forecast** repeat the current point. A failed forecast is retried automatically once the

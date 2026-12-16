@@ -531,40 +531,40 @@ treated as permanent snow and shows fresh snow only; any other point starts nine
 back from the IFS snow depth of that day, adjusted from the IFS cell's elevation to its
 height. Both rules need a full year of weather up to the forecast. A gap in archived
 weather keeps the hours after it, so the forecast is never lost, but the model never
-bridges the gap; a point whose year is cut short shows fresh snow only. It tracks up to
-ten layers as snow accumulates, settles and melts. Liquid water can refreeze, stay in
-the snow or drain through it. These are local estimates, not measured depths or evidence
-of safe travel. The chart draws one solid line per model with the band between them
-shaded. The IFS grid comparison is only in the detailed report. Mapped glacier and
-permanent-snow samples are highlighted. Where they or a missing starting state prevent a
-total estimate, the depth line breaks and fresh snow remaining from the last 7 days is
-reported separately. ICON-EU forecasts five days, so its line is missing on later dates.
-The chart samples the route about every 2 km (start and finish included, at most 16
-locations) and reads each in the hour the hiker passes it under **Route timing**, for
-any route length; a location whose model cell has no weather for that hour leaves a gap.
-It appears once both models have answered and there is snow or a fresh-snow-only
-section. A model that fails drops its line and retries alone when the app becomes
-visible again. The forecast cards take their snow depth from the same IFS season
-weather, so they wait for it, and while the other model loads, a skeleton of the same
-size with the progress keeps the chart's room once a card shows snow on the chosen date;
-otherwise nothing is reserved and the chart may push the cards down when it appears.
-Pointing at the chart, or focusing it and moving with the arrow keys, reads out the
-distance and every line's depth and traces the point on the map; a click or Enter moves
-the map there. **By elevation** shows the daytime forecast at the highest,
-median-elevation, and lowest profile points. **Along the route** uses **Route timing**
-to show where the hiker is every three hours and at the finish. Each card summarizes the
-hours from its arrival hour until the next checkpoint; the finish covers its arrival
-hour. Every hour is forecast at the highest point the hiker passes during that hour, so
-a window that climbs or descends shows the weather along the way rather than at one
-point, and a summit between two full hours is not missed. Hours after midnight use the
-next date's forecast. Forecast checkpoints are offered only for day hikes shorter than
-30 km and 12 hours; slowing a track past 12 hours hides them until the pace is reduced.
-This restriction does not hide the timing controls or map labels. Cards reuse the 7-day
-forecast rows from Weather and request each location with its profile elevation. A route
-card shows the highest elevation of its hours. Clicking a loaded forecast row opens
-Weather with the full forecast at that location and elevation (for a route card, its
-highest point), labelled with the card's point or time. Failed track forecasts retry
-automatically as in Weather when the app becomes visible again.
+bridges the gap; without a melt-out after the gap, a point whose year is cut short shows
+fresh snow only. It tracks up to ten layers as snow accumulates, settles and melts.
+Liquid water can refreeze, stay in the snow or drain through it. These are local
+estimates, not measured depths or evidence of safe travel. The chart draws one solid
+line per model with the band between them shaded. The IFS grid comparison is only in the
+detailed report. Mapped glacier and permanent-snow samples are highlighted. Where they
+or a missing starting state prevent a total estimate, the depth line breaks and fresh
+snow remaining from the last 7 days is reported separately. ICON-EU forecasts five days,
+so its line is missing on later dates. The chart samples the route about every 2 km
+(start and finish included, at most 16 locations) and reads each in the hour the hiker
+passes it under **Route timing**, for any route length; a location whose model cell has
+no weather for that hour leaves a gap. It appears once both models have answered and
+there is snow or a fresh-snow-only section. A model that fails drops its line and
+retries alone when the app becomes visible again. The forecast cards take their snow
+depth from the same IFS season weather, so they wait for it, and while the other model
+loads, a skeleton of the same size with the progress keeps the chart's room once a card
+shows snow on the chosen date; otherwise nothing is reserved and the chart may push the
+cards down when it appears. Pointing at the chart, or focusing it and moving with the
+arrow keys, reads out the distance and every line's depth and traces the point on the
+map; a click or Enter moves the map there. **By elevation** shows the daytime forecast
+at the highest, median-elevation, and lowest profile points. **Along the route** uses
+**Route timing** to show where the hiker is every three hours and at the finish. Each
+card summarizes the hours from its arrival hour until the next checkpoint; the finish
+covers its arrival hour. Every hour is forecast at the highest point the hiker passes
+during that hour, so a window that climbs or descends shows the weather along the way
+rather than at one point, and a summit between two full hours is not missed. Hours after
+midnight use the next date's forecast. Forecast checkpoints are offered only for day
+hikes shorter than 30 km and 12 hours; slowing a track past 12 hours hides them until
+the pace is reduced. This restriction does not hide the timing controls or map labels.
+Cards reuse the 7-day forecast rows from Weather and request each location with its
+profile elevation. A route card shows the highest elevation of its hours. Clicking a
+loaded forecast row opens Weather with the full forecast at that location and elevation
+(for a route card, its highest point), labelled with the card's point or time. Failed
+track forecasts retry automatically as in Weather when the app becomes visible again.
 
 #### Time markers
 
@@ -988,7 +988,7 @@ instead of a total, even when none remains. This zero does not mean bare ground.
 snow carries its own icon, a snowflake with a clock, whose tooltip says that the total
 depth is unknown. When the model has no snow on the ground, the track cards show a
 struck-through snowflake, never on fresh-only values; Weather forecast rows show nothing
-then. The **Now** row also shows a seasonal depth below 1 cm, as 0 cm, when snow fell in
+then. The **Now** row also shows a seasonal depth that rounds to 0 cm when snow fell in
 the last 7 days and has since melted. Where only fresh snow is shown but less than a
 week of weather precedes the hour, **Now** shows the remaining snow of the longest
 complete shorter window, named by its length. Activating the **Now** snow value opens a

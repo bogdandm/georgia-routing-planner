@@ -672,14 +672,15 @@ dashed comparison line; an unavailable comparison never suppresses the local est
 cell without a confirmed melt-out in a full year also requests one day of IFS
 `snow_depth` nine months back to start its season, for ICON-EU cells too.
 
-Each location starts at the first hour with all five weather inputs and stops at the
-next missing input, even if later values are available. Zero sunlight is valid. No
-covered hours means no estimate. Precipitation belongs to the hour ending at the local
-timestamp. The report counts midnight toward the previous day's totals and shows the
-state after that hour, or after the last covered hour for a partial day. Fresh layers
-group snowfall by timestamp date. Each deposition's share of layer thickness is diluted
-when mixed with other snow and follows that layer through settling and melt. The fresh
-snow figures are estimates, not a measurement of distinct recent strata.
+Each location keeps its latest run of consecutive hours with all five weather inputs: a
+missing input restarts the run, so archived hours before a gap are dropped while the
+forecast after it is kept, and missing trailing hours end the run. Zero sunlight is
+valid. No covered hours means no estimate. Precipitation belongs to the hour ending at
+the local timestamp. The report counts midnight toward the previous day's totals and
+shows the state after that hour, or after the last covered hour for a partial day. Fresh
+layers group snowfall by timestamp date. Each deposition's share of layer thickness is
+diluted when mixed with other snow and follows that layer through settling and melt. The
+fresh snow figures are estimates, not a measurement of distinct recent strata.
 
 The initial history window depends on elevation, latitude and time since local summer
 solstice. A shorter window is a request optimization, not a claim that the ground was
@@ -687,12 +688,14 @@ bare. At a local midnight before the forecast, both a bare start and a start wit
 old snow (350 kg/m³, −2 °C) must have melted out, with mean height-adjusted temperature
 over the preceding 720 hours at least +6 °C. Where necessary, requests add earlier
 weather only for unresolved cells, up to 365 days of history. This is a heuristic:
-deeper snow can persist. After a full year without confirmed melt-out, a sample whose
-warmest 720-hour mean stays at or below 0 °C counts as permanent snow and reports only
-recent snow. Any other sample starts 270 days before the first forecast date from the
-IFS cell depth at that local midnight, changed by 50% per km of height difference to the
-model cell and never below zero, as one layer at 350 kg/m³ and −2 °C. Missing history, a
-gap or an unavailable IFS depth leave only recent snow.
+deeper snow can persist. After a full year without confirmed melt-out, with weather
+reaching the first forecast date, a sample whose warmest 720-hour mean stays at or below
+0 °C counts as permanent snow and reports only recent snow. Any other sample starts 270
+days before the first forecast date from the IFS cell depth at that local midnight,
+changed by 50% per km of height difference to that IFS cell, whose elevation comes with
+the depth even when the weather comes from an ICON-EU cell, and never below zero, as one
+layer at 350 kg/m³ and −2 °C. Without a melt-out, missing history, a gap or an
+unavailable IFS depth leave only recent snow.
 
 Glacier detection reads the configured basemap's `landcover` polygons with `class=ice`
 at z14 for the actual sample points, even offscreen and with the layer hidden. Missing

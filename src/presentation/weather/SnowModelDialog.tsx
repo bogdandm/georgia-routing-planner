@@ -20,7 +20,9 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
@@ -855,11 +857,28 @@ function OpenSnowModelDialog({
   // The day readout hangs off the labelled marker, beside the cursor on its roomier
   // side: below an upper-half marker and above a lower-half one, so it never covers it.
   const readoutAnchorY = marker?.y ?? pointerY;
-  const readoutBelow = readoutAnchorY === null || readoutAnchorY < chartHeight / 2;
-  const readoutAnchor =
-    readoutAnchorY === null ? '0%' : `${String((readoutAnchorY / chartUnits) * 100)}%`;
-  const readoutOffsetPx = readoutAnchorY === null ? 4 : 14;
   const cursorLeft = cursorFraction < 0.5;
+  const chartRef = useRef<HTMLDivElement>(null);
+  const readoutRef = useRef<HTMLDivElement>(null);
+  // Its height depends on the day and on how many columns fit, so the vertical place
+  // is measured after layout and clamped to the chart, which clips overflow. Runs
+  // before paint on every render; React never sets `top` itself.
+  useLayoutEffect(() => {
+    const readout = readoutRef.current;
+    const chart = chartRef.current;
+    if (!readout || !chart) return;
+    const chartPx = chart.getBoundingClientRect().height;
+    const readoutPx = readout.getBoundingClientRect().height;
+    let wantedPx = 4;
+    if (readoutAnchorY !== null) {
+      const anchorPx = (readoutAnchorY / chartUnits) * chartPx;
+      wantedPx =
+        readoutAnchorY < chartHeight / 2 ? anchorPx + 14 : anchorPx - 14 - readoutPx;
+    }
+    const topPx = Math.min(Math.max(0, wantedPx), Math.max(0, chartPx - readoutPx));
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS length.
+    readout.style.top = `${String(topPx)}px`;
+  });
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS length.
   const readoutRoom = `${String(Math.max(cursorFraction, 1 - cursorFraction) * 100)}cqw`;
   const stepWithKeys = (event: KeyboardEvent<HTMLElement>) => {
@@ -1014,6 +1033,7 @@ function OpenSnowModelDialog({
           {days.length === 0 ? null : (
             <Box>
               <Box
+                ref={chartRef}
                 role="slider"
                 tabIndex={0}
                 aria-label={t`Day of the snow season`}
@@ -1234,15 +1254,10 @@ function OpenSnowModelDialog({
                     )}
                     {/* Floats over the chart, so pointing never moves the layout. */}
                     <Box
+                      ref={readoutRef}
                       aria-hidden="true"
                       sx={{
                         position: 'absolute',
-                        top: readoutBelow
-                          ? `calc(${readoutAnchor} + ${String(readoutOffsetPx)}px)`
-                          : undefined,
-                        bottom: readoutBelow
-                          ? undefined
-                          : `calc(100% - ${readoutAnchor} + ${String(readoutOffsetPx)}px)`,
                         left: cursorLeft
                           ? `calc(${String(cursorFraction * 100)}% + 8px)`
                           : undefined,

@@ -837,17 +837,29 @@ describe('WeatherPanel', () => {
     const readout = () => {
       const box = within(season).getByText('Sat, Jul 18').parentElement;
       if (box === null) throw new Error('The day readout has no box');
-      return getComputedStyle(box);
+      return box;
     };
+    /** The marker's and the readout's tops in the 395 px chart. */
+    const tops = (label: HTMLElement | null) => ({
+      marker: (parseFloat(label?.parentElement?.style.top ?? '') / 100) * 395,
+      readout: parseFloat(readout().style.top),
+    });
     expect(hover(0, 17)).toHaveTextContent('IFS grid 60 cm');
     expect(hover(0, 85)).toHaveTextContent('30 cm');
+    // The readout hangs 14 px below a marker in the upper half and 14 px above one in
+    // the lower half (jsdom gives it no height).
+    let placed = tops(hover(0, 115));
+    expect(placed.readout).toBeCloseTo(placed.marker + 14, 3);
+    placed = tops(hover(0, 152));
+    expect(placed.readout).toBeCloseTo(placed.marker - 14, 3);
+    // A readout taller than the room it wants stays inside the chart, which clips.
+    vi.spyOn(readout(), 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 120, 300),
+    );
+    expect(tops(hover(0, 152)).readout).toBe(0);
+    expect(tops(hover(0, 115)).readout).toBe(95);
     expect(hover(0, 115)).toHaveTextContent('100 kg/m³');
-    // The readout hangs below a marker in the upper half and above one in the lower half.
-    expect(readout().bottom).toBe('auto');
-    expect(readout().top).toMatch(/^calc\(\d+(\.\d+)?% \+ 14px\)$/u);
     expect(hover(0, 152)).toHaveTextContent('400 kg/m³');
-    expect(readout().top).toBe('auto');
-    expect(readout().bottom).toMatch(/^calc\(\d+(\.\d+)?% \+ 14px\)$/u);
     expect(hover(1, 152)).toHaveTextContent('100 kg/m³');
     expect(hover(3, 124)).toHaveTextContent('100 kg/m³');
     expect(hover(2, 115)).toHaveTextContent('0 cm');

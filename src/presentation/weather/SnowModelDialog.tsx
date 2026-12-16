@@ -695,11 +695,17 @@ function OpenSnowModelDialog({
       : [],
   );
 
-  const depthMaximumCm = useMemo(
+  /** The scale's top and the first day reaching it, where its guide line starts. */
+  const { depthMaximumCm, deepestIndex } = useMemo(
     () =>
       days.reduce(
-        (maximum, day, index) => Math.max(maximum, day.depthCm, gridDepths[index] ?? 0),
-        1,
+        (deepest, day, index) => {
+          const depthCm = Math.max(day.depthCm, gridDepths[index] ?? 0);
+          return depthCm > deepest.depthMaximumCm
+            ? { depthMaximumCm: depthCm, deepestIndex: index }
+            : deepest;
+        },
+        { depthMaximumCm: 1, deepestIndex: 0 },
       ),
     [days, gridDepths],
   );
@@ -1068,11 +1074,23 @@ function OpenSnowModelDialog({
                 <ChartPanel
                   caption={t`Snow depth`}
                   aside={depthMaximum}
+                  asideY={depthY(depthMaximumCm)}
                   height={depthHeight}
                   dayCount={dayCount}
                   nowX={nowX}
                   timeGrid={timeGrid}
                 >
+                  {/* Leads from the deepest snow to its label at the right edge. */}
+                  <line
+                    x1={deepestIndex + 0.5}
+                    x2={dayCount}
+                    y1={depthY(depthMaximumCm)}
+                    y2={depthY(depthMaximumCm)}
+                    stroke={appColors.border.strong}
+                    strokeWidth={1}
+                    strokeDasharray={dash}
+                    vectorEffect="non-scaling-stroke"
+                  />
                   {depthChart}
                 </ChartPanel>
                 <ChartPanel

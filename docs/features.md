@@ -1002,14 +1002,15 @@ the IFS cell's elevation, the range of hourly temperature adjustments to this po
 the precipitation multiplier. On ice or where older snow may remain, the report omits
 total depth and the seasonal chart. A season started from the IFS depth says so, with
 that date and the adjusted depth. Otherwise the season chart shows one slice per local
-day through the forecast, with forecast time shaded. Each slice stacks modelled layers
-from the ground up at their physical thickness. Darker means denser, from 50 to 550+
-kg/m³, not older. These are not observed strata: thin neighbouring layers can merge, and
-snow-free days stay blank. The dashed line is the unadjusted IFS grid depth and breaks
-where it is unavailable. Separate panels show daily snowfall and melt as water and the
-point's temperature range, with the freezing line labelled 0 °C. Thin vertical lines
-mark Mondays between month boundaries. Midnight closes the preceding day; a partial day
-ends at its last covered hour. Pointing at a snow layer shows its density. Elsewhere the
+day through the forecast, with forecast time shaded; a dashed lead runs from the deepest
+day to its depth label at the right edge. Each slice stacks modelled layers from the
+ground up at their physical thickness. Darker means denser, from 50 to 550+ kg/m³, not
+older. These are not observed strata: thin neighbouring layers can merge, and snow-free
+days stay blank. The dashed line is the unadjusted IFS grid depth and breaks where it is
+unavailable. Separate panels show daily snowfall and melt as water and the point's
+temperature range, with the freezing line labelled 0 °C. Thin vertical lines mark
+Mondays between month boundaries. Midnight closes the preceding day; a partial day ends
+at its last covered hour. Pointing at a snow layer shows its density. Elsewhere the
 nearest depth, daily snowfall or melt, or temperature extreme is labelled next to its
 marker. The day's summary hangs off that marker on the roomier side of the cursor: below
 a marker in the upper half of the chart and above one in the lower half, in one column

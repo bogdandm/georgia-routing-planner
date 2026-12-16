@@ -873,13 +873,26 @@ describe('WeatherPanel', () => {
     expect(hover(0, 294)).toHaveTextContent('-8 °C');
     expect(hover(0, 305)).toBeNull();
     fireEvent.pointerLeave(season);
-    const zero = within(season).getByText('0 °C');
-    const freezingLine = season.querySelector('line[stroke-dasharray="4 3"]');
-    // The label's top is a percent of its 68-unit panel; its 18-unit line centres on 0 °C.
-    expect((parseFloat(getComputedStyle(zero).top) / 100) * 68 + 9).toBeCloseTo(
-      Number(freezingLine?.getAttribute('y1')),
-      2,
+    // Each guide label's top is a percent of its panel; its 18-unit line centres on the
+    // dashed line: the deepest snow in the 160-unit depth panel, 0 °C in the 68-unit one.
+    const [depthPanel, , temperaturePanel] = season.querySelectorAll(
+      'svg[preserveAspectRatio="none"]',
     );
+    for (const [panel, label, height] of [
+      [depthPanel, '60 cm', 160],
+      [temperaturePanel, '0 °C', 68],
+    ] as const) {
+      const guide = panel?.querySelector('line[stroke-dasharray="4 3"]');
+      const top = parseFloat(getComputedStyle(within(season).getByText(label)).top);
+      expect((top / 100) * height + 9).toBeCloseTo(
+        Number(guide?.getAttribute('y1')),
+        2,
+      );
+    }
+    // The depth guide starts at the deepest day, the IFS grid's 60 cm on day one.
+    expect(
+      depthPanel?.querySelector('line[stroke-dasharray="4 3"]')?.getAttribute('x1'),
+    ).toBe('0.5');
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => {

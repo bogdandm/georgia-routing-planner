@@ -2325,6 +2325,37 @@ describe('MapWorkspace', () => {
     expect(miniMapMarker).toHaveAttribute('data-rotation', String(panorama.heading));
     expect(miniMapMarker).toHaveAttribute('data-rotation-alignment', 'map');
 
+    // Keys pressed in Google's viewer never reach the page. Tab from the dialog enters the
+    // viewer for its own keys, even when the page blurs a task later, as it can for a
+    // cross-origin frame; that Tab's keyup goes to the viewer, not the page.
+    const panoramaFrame = within(dialog).getByTitle('Google Street View panorama');
+    const nextTask = () =>
+      act(
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve);
+          }),
+      );
+    await waitFor(() => {
+      expect(dialog).toHaveFocus();
+    });
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(panoramaFrame).toHaveFocus();
+    await nextTask();
+    fireEvent.blur(window);
+    await nextTask();
+    expect(panoramaFrame).toHaveFocus();
+
+    // Once the page has focus again, focus that a pointer moves into the viewer returns
+    // to the dialog, so Escape keeps working after a click or drag in the panorama.
+    dialog.focus();
+    fireEvent.focus(window);
+    panoramaFrame.focus();
+    fireEvent.blur(window);
+    await waitFor(() => {
+      expect(dialog).toHaveFocus();
+    });
+
     // The dialog handles the first press. The map can handle the next one during the fade.
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(streetViewButton).toHaveAttribute('aria-pressed', 'true');

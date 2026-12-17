@@ -1258,9 +1258,11 @@ are session-only. ECMWF IFS values are model forecasts, not station observations
   says so. Street View and the ruler are mutually exclusive, so turning one on ends the
   other. Like the ruler, it takes clicks from route planning and an enabled weather map,
   while marker placement and a one-shot weather pick keep precedence. Escape closes an
-  open panorama until focus moves into Google's viewer, whose keys the page cannot see;
-  the close button always works. A separate Escape on the map ends the mode and hides
-  the coverage layer, even while the panorama is fading out.
+  open panorama: when a click or drag moves focus into Google's viewer, focus returns
+  straight to the dialog, because the page cannot see keys pressed inside the viewer.
+  Tab still moves focus into the viewer for its own keyboard controls; while focus is
+  there, the close button closes the panorama. A separate Escape on the map ends the
+  mode and hides the coverage layer, even while the panorama is fading out.
 - **Point actions:** right-click opens copy coordinates, **Copy link**, **Share…**,
   **Create marker**, **Plan route** from that point, **Search satellite scenes**, open
   the current view in Google Maps, Yandex Maps, or **Wikiloc**, show the weather

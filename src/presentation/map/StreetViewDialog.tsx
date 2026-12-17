@@ -2,6 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Dialog, IconButton } from '@mui/material';
 import type { StyleSpecification } from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre';
 
 import type { StreetViewPanorama } from '@/infrastructure/streetView/googleStreetView';
@@ -70,9 +71,56 @@ export function StreetViewDialog({
   readonly onExited: () => void;
 }) {
   const { t } = useLingui();
+  const shown = open && panorama !== null;
+  const panoramaFrame = useRef<HTMLIFrameElement>(null);
+
+  // Keys pressed inside Google's cross-origin viewer never reach this page, so a click or
+  // drag in the panorama would leave Escape unable to close the dialog. Focus that a
+  // pointer moves into the viewer returns to the dialog right away; mouse drags and
+  // wheel zoom keep working because they follow the pointer, not focus. Tab still moves
+  // into the viewer for its keyboard controls.
+  useEffect(() => {
+    if (!shown) return undefined;
+    // Set from a Tab keydown until its keyup or until the page has focus again. A Tab
+    // that enters the viewer sends its keyup there, so the flag outlasts however late
+    // the browser hands focus to the cross-origin frame.
+    let tabbing = false;
+    let pendingReturn: number | undefined;
+    const noteTabDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') tabbing = true;
+    };
+    const noteTabUp = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') tabbing = false;
+    };
+    const endTabbing = () => {
+      tabbing = false;
+    };
+    const returnFocus = () => {
+      if (tabbing) return;
+      // Checked after the blur event, once the document has settled on the new focus.
+      pendingReturn = window.setTimeout(() => {
+        const frame = panoramaFrame.current;
+        if (frame === null || document.activeElement !== frame) return;
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- DOM selector.
+        frame.closest<HTMLElement>('[role="dialog"]')?.focus();
+      });
+    };
+    window.addEventListener('keydown', noteTabDown, true);
+    window.addEventListener('keyup', noteTabUp, true);
+    window.addEventListener('focus', endTabbing);
+    window.addEventListener('blur', returnFocus);
+    return () => {
+      window.removeEventListener('keydown', noteTabDown, true);
+      window.removeEventListener('keyup', noteTabUp, true);
+      window.removeEventListener('focus', endTabbing);
+      window.removeEventListener('blur', returnFocus);
+      window.clearTimeout(pendingReturn);
+    };
+  }, [shown]);
+
   return (
     <Dialog
-      open={open && panorama !== null}
+      open={shown}
       onClose={onClose}
       maxWidth={false}
       fullScreen={fullScreen}
@@ -98,7 +146,11 @@ export function StreetViewDialog({
       {panorama === null ? null : (
         <Box
           component="iframe"
+          ref={panoramaFrame}
           src={panorama.embedUrl}
+          // Lists the frame among the dialog's tab stops, so Tab from the dialog itself
+          // enters the viewer instead of the mini map's collapsed attribution links.
+          tabIndex={0}
           title={t`Google Street View panorama`}
           allowFullScreen
           // Google's embed sends no CORP header, so the cross-origin isolated dev and

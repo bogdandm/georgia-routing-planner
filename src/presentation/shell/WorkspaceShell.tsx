@@ -247,6 +247,7 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
     saveTrackEdit,
     setActiveName,
     startRoutePlan,
+    startTrackEdit,
     editActivePath,
     undoPathEdit,
     borderZoneWarningReveals,
@@ -618,6 +619,13 @@ function WorkspaceShellContent({ mapSurface }: WorkspaceShellProps) {
         break;
       case 'fit-track':
         refocusActiveTrack();
+        break;
+      case 'edit-track':
+        // Point editing is desktop-only, like the Edit points action.
+        if (smartphoneViewport || !startTrackEdit()) return;
+        // The editor and its Save and Cancel controls live in the track details.
+        openSection('tracks');
+        if (navigationCollapsed) handleNavigationCollapsedChange(false);
         break;
       case 'save':
         // Never the browser's Save page, even when nothing can be saved.

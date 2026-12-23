@@ -163,6 +163,7 @@ function keyGuide(): {
       title: msg`Tracks`,
       rows: [
         shortcutRow(msg`Fit the map to the track`, 'fit-track'),
+        shortcutRow(msg`Edit the track points`, 'edit-track'),
         shortcutRow(msg`Undo the last edit`, 'undo'),
         shortcutRow(msg`Save the track`, 'save'),
         shortcutRow(msg`Open a track file`, 'import-track'),

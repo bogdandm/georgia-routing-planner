@@ -540,6 +540,11 @@ msgstr "Питьевая вода"
 msgid "Edit preset"
 msgstr "Редактировать пресет"
 
+#. js-lingui-id: GmfURQ
+#: src/presentation/shell/HelpScreen.tsx
+msgid "Edit the track points"
+msgstr "Редактировать точки трека"
+
 #. js-lingui-id: 2LsxCB
 #: src/presentation/shell/AboutDialog.tsx
 msgid "Elevation data"

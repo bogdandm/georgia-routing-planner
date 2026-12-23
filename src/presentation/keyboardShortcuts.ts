@@ -12,6 +12,7 @@ export type KeyboardShortcutAction =
   | 'select-forecast-point'
   | 'search-satellite'
   | 'fit-track'
+  | 'edit-track'
   | 'north-up'
   | 'toggle-terrain'
   | 'toggle-ruler'
@@ -129,6 +130,7 @@ const bindings: readonly ShortcutBinding[] = [
   plain('KeyW', 'W', 'select-forecast-point'),
   plain('KeyS', 'S', 'search-satellite'),
   plain('KeyM', 'M', 'fit-track'),
+  plain('KeyE', 'E', 'edit-track'),
   plain('KeyN', 'N', 'north-up'),
   plain('KeyO', 'O', 'toggle-terrain'),
   plain('KeyR', 'R', 'toggle-ruler'),

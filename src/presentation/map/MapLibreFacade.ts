@@ -6,6 +6,7 @@ import {
   type Map as MapLibreMap,
   type MapMouseEvent,
   type MapSourceDataEvent,
+  type MapStyleDataEvent,
 } from 'maplibre-gl';
 
 import type { DiagnosticLogger } from '@/application/ports/DiagnosticLogger';
@@ -242,6 +243,58 @@ function isSatelliteSourceId(sourceId: string): boolean {
   );
 }
 
+/** Layer types MapLibre draws over 3D terrain directly, never into its drape textures. */
+const undrapedLayerTypes: Readonly<Record<string, true>> = {
+  circle: true,
+  symbol: true,
+  'fill-extrusion': true,
+  heatmap: true,
+};
+
+/** The private MapLibre handler that discards cached drapes when tile data changes. */
+interface TerrainDrapeDataHandler {
+  _handleTerrainDataEvent?: (
+    event: MapSourceDataEvent | MapStyleDataEvent,
+    terrainSourceId: string,
+  ) => void;
+}
+
+/**
+ * In 3D, MapLibre renders fills, lines, and rasters into cached textures draped over each
+ * terrain tile, and discards every drape under a tile whenever any source reloads that
+ * tile, even a source drawn only as circles or symbols outside the drapes. Moving the
+ * chart hover point updates such a source on every pointer move, so each move re-rendered
+ * every visible drape with all its imagery. Tile updates from sources without a draped
+ * layer keep the cached drapes; every other event still reaches MapLibre's handler.
+ * Returns the cleanup that restores MapLibre's own handler.
+ */
+function keepDrapesOnUndrapedSourceData(map: MapLibreMap): () => void {
+  // The handler is private in MapLibre's types; it is an ordinary prototype method.
+  const native = map as unknown as TerrainDrapeDataHandler;
+  const handleTerrainData = native._handleTerrainDataEvent;
+  // Test fakes have no MapLibre internals to wrap.
+  if (handleTerrainData === undefined) return () => undefined;
+  native._handleTerrainDataEvent = (event, terrainSourceId) => {
+    if (
+      event.dataType === 'source' &&
+      event.tile !== undefined &&
+      event.sourceId !== terrainSourceId &&
+      !map.getLayersOrder().some((layerId) => {
+        const layer = map.getLayer(layerId);
+        return (
+          layer?.source === event.sourceId && undrapedLayerTypes[layer.type] !== true
+        );
+      })
+    ) {
+      return;
+    }
+    handleTerrainData.call(map, event, terrainSourceId);
+  };
+  return () => {
+    delete native._handleTerrainDataEvent;
+  };
+}
+
 function idsEqual(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
@@ -429,6 +482,7 @@ export class MapLibreFacade implements MapFacade {
   #trackBendHoverElement: HTMLDivElement | null = null;
   /** A captured press publishes its stationary click itself, never through MapLibre. */
   #suppressTrackPointClick = false;
+  #restoreTerrainDataHandler: () => void = () => undefined;
 
   public constructor(
     private readonly logger: DiagnosticLogger,
@@ -450,6 +504,7 @@ export class MapLibreFacade implements MapFacade {
     }
     this.detach();
     this.#map = map;
+    this.#restoreTerrainDataHandler = keepDrapesOnUndrapedSourceData(map);
     this.applyInteractionCursor();
     this.#pointerGestures.attach(map.getCanvasContainer(), map);
     this.#pointerGestures.setTerrainOrbitEnabled(
@@ -2628,6 +2683,7 @@ export class MapLibreFacade implements MapFacade {
     map.off('sourcedata', this.handleSourceData);
     map.off('error', this.handleError);
     map.off('terrain', this.handleTerrainChange);
+    this.#restoreTerrainDataHandler();
     map.getCanvas().removeEventListener('webglcontextlost', this.handleContextLost);
     map
       .getCanvas()

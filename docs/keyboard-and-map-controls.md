@@ -20,6 +20,7 @@ pair must not be held. Ctrl+F, Ctrl+E, and Ctrl+O stay text-editing keys on macO
 | `W`                              | `W`                   | Opens Weather and starts or cancels forecast-point selection                                                                                                                                            | —                                                                          |
 | `S`                              | `S`                   | Leaves Mosaic, searches Sentinel scenes at the current viewport center, and opens Satellite                                                                                                             | —                                                                          |
 | `M`                              | `M`                   | Fits the camera to the open track, the multi-track selection, or the route or edit draft                                                                                                                | Nothing is open                                                            |
+| `E`                              | `E`                   | On desktop, opens Tracks, expands a collapsed navigation, and starts editing the open saved track's points, like **Edit points**                                                                        | No saved track is open, it is being edited, or several tracks are selected |
 | `N`                              | `N`                   | Turns the map north; 2D also resets the pitch, 3D keeps the 45° pitch of a track fit                                                                                                                    | —                                                                          |
 | `O`                              | `O`                   | Switches between 2D and 3D                                                                                                                                                                              | Terrain is changing, the map is loading, or Mosaic blocks 3D               |
 | `R`                              | `R`                   | Turns the ruler on or off                                                                                                                                                                               | —                                                                          |
@@ -66,23 +67,23 @@ page**, even where shortcuts are inactive.
 
 Buttons with a shortcut show its keys as keycaps in their tooltip: 2D and 3D, the layer
 chooser, the sun-shadow button, the ruler, **Plan route**, **New marker**,
-forecast-point selection, **Undo**, **Save** and **Save a copy**, **Browse track file**,
-**Download GPX**, and the navigation collapse and restore buttons. MapLibre's own zoom,
-compass, and **Find my location** buttons use the same tooltip instead of the browser's,
-with `+`, `−`, N, and L. Every tooltip of the map control column opens to the left of
-its button, vertically centered on it. The layer-chooser menu shows each row's key in
-one column at its right edge, and the empty map search shows Ctrl/⌘+F. The map's
-right-click menu hints Ctrl/⌘+C, P, T, S, W, G, and Y beside **Copy link**, **Create
-marker**, **Plan route**, **Search satellite scenes**, **Show weather forecast**,
-**Google Maps**, and **Yandex Maps**; these are reminders of the related global
-shortcuts, which act on the current view, through the next map click, or at the map
-center, not keys of the menu. External maps use a supported integer zoom converted from
-MapLibre's zoom scale. Their view URLs preserve the center, not exact viewport bounds,
-rotation, or pitch. Google's view mode has no point marker; Yandex's point action can
-mark the clicked point without recentering, while the global shortcut opens only the
-view. Devices whose primary pointer is coarse, such as phones and tablets, usually have
-no keyboard and show no keycaps. The [help screen](./features.md#help-screen) lists
-every shortcut with its keys.
+forecast-point selection, **Edit points**, **Undo**, **Save** and **Save a copy**,
+**Browse track file**, **Download GPX**, and the navigation collapse and restore
+buttons. MapLibre's own zoom, compass, and **Find my location** buttons use the same
+tooltip instead of the browser's, with `+`, `−`, N, and L. Every tooltip of the map
+control column opens to the left of its button, vertically centered on it. The
+layer-chooser menu shows each row's key in one column at its right edge, and the empty
+map search shows Ctrl/⌘+F. The map's right-click menu hints Ctrl/⌘+C, P, T, S, W, G, and
+Y beside **Copy link**, **Create marker**, **Plan route**, **Search satellite scenes**,
+**Show weather forecast**, **Google Maps**, and **Yandex Maps**; these are reminders of
+the related global shortcuts, which act on the current view, through the next map click,
+or at the map center, not keys of the menu. External maps use a supported integer zoom
+converted from MapLibre's zoom scale. Their view URLs preserve the center, not exact
+viewport bounds, rotation, or pitch. Google's view mode has no point marker; Yandex's
+point action can mark the clicked point without recentering, while the global shortcut
+opens only the view. Devices whose primary pointer is coarse, such as phones and
+tablets, usually have no keyboard and show no keycaps. The
+[help screen](./features.md#help-screen) lists every shortcut with its keys.
 
 ## Map controls
 

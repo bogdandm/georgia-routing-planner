@@ -32,6 +32,7 @@ import {
 import { useStore } from 'zustand';
 
 import type { TrackCoordinate } from '@/domain/tracks/gpx';
+import { ShortcutTooltipTitle } from '@/presentation/KeyboardShortcutKeys';
 import { mapVisualPalette } from '@/presentation/map/mapVisualPalette';
 import {
   setHoveredTrackPoint,
@@ -973,7 +974,15 @@ export function TrackPointsSection(props: TrackPointsSectionProps): ReactElement
           }}
         />
         {variant === 'track' && !editing && onStartEditing !== undefined ? (
-          <Tooltip title={t`Edit points`}>
+          <Tooltip
+            describeChild
+            title={
+              <ShortcutTooltipTitle
+                label={t`Edit points`}
+                shortcut={{ action: 'edit-track' }}
+              />
+            }
+          >
             <span>
               <IconButton
                 size="small"

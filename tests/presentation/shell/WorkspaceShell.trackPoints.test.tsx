@@ -162,6 +162,41 @@ describe('WorkspaceShell track points', () => {
     ]);
   }, 30_000);
 
+  it('starts editing the open saved track with E from another section and collapsed navigation', async () => {
+    const summary = {
+      ...savedTrackSummary('local:shortcut-points', 'Shortcut trail'),
+      pointCount: 4,
+    };
+    await services.database.saveLocalTrack(summary, {
+      schemaVersion: LOCAL_TRACK_SCHEMA_VERSION,
+      trackId: summary.id,
+      trackPoints: [points],
+      markers: [],
+    });
+    useUiStore.setState({ activeTab: 'tracks', navigationCollapsed: false });
+    const facade = new FakeMapFacade();
+    const user = userEvent.setup();
+    renderWorkspaceShell(<MapWorkspace facade={facade} />);
+    await user.click(await screen.findByRole('button', { name: /^Shortcut trail/u }));
+    await screen.findByRole('complementary', { name: 'Track details' });
+    act(() => {
+      useUiStore.setState({ activeTab: 'markers', navigationCollapsed: true });
+    });
+
+    await user.keyboard('e');
+
+    expect(useUiStore.getState().activeTab).toBe('tracks');
+    expect(useUiStore.getState().navigationCollapsed).toBe(false);
+    const details = await screen.findByRole('complementary', { name: 'Track details' });
+    await waitFor(() => {
+      expect(facade.interactionModes.at(-1)).toBe('track-editing');
+    });
+    expect(within(details).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(
+      within(details).queryByRole('button', { name: 'Edit points' }),
+    ).not.toBeInTheDocument();
+  }, 30_000);
+
   it('previews drags without saving them, commits bends once, and deletes the shared selection with Delete', async () => {
     const summary = {
       ...savedTrackSummary('local:drag-points', 'Draggable trail'),

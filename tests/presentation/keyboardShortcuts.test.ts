@@ -56,6 +56,13 @@ describe('keyboard shortcut matching', () => {
     expect(matchOn(document.body, { code: 'KeyN', key: 'т' })).toEqual({
       action: 'north-up',
     });
+    // Plain E edits the track; Ctrl+E stays the GPX download.
+    expect(matchOn(document.body, { code: 'KeyE', key: 'у' })).toEqual({
+      action: 'edit-track',
+    });
+    expect(matchOn(document.body, { code: 'KeyE', key: 'у', ctrlKey: true })).toEqual({
+      action: 'download-gpx',
+    });
   });
 
   it('copies the map link with Ctrl+C unless page text is selected', () => {

@@ -563,7 +563,8 @@ interface TracksWorkspaceValue {
   /** Deletes the points and selects the two that now meet across the joined leg. */
   readonly deletePathSelection: (selection: TrackPointsSelection) => void;
   readonly undoPathEdit: () => void;
-  readonly startTrackEdit: () => void;
+  /** Starts editing the open saved track's points; false when no edit could start. */
+  readonly startTrackEdit: () => boolean;
   readonly cancelTrackEdit: () => void;
   readonly saveTrackEdit: () => Promise<void>;
   readonly activeStatsMetrics: TrackStatsMetrics | null;
@@ -3451,7 +3452,9 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
   }, [active, activePath]);
 
   const startTrackEdit = useCallback(() => {
-    if (active?.kind !== 'saved' || active.edit !== null || multiTrackMode) return;
+    if (active?.kind !== 'saved' || active.edit !== null || multiTrackMode) {
+      return false;
+    }
     const { content, summary } = active;
     // DEM-promoted elevation is recomputed after edits, so it never counts as recorded.
     const path = trackPathFromSegments(content.trackPoints, {
@@ -3481,6 +3484,7 @@ export function TracksWorkspaceProvider({ children }: PropsWithChildren) {
         ? { ...current, edit }
         : current,
     );
+    return true;
   }, [active, multiTrackMode, savedTrackProfile]);
 
   const cancelTrackEdit = useCallback(() => {

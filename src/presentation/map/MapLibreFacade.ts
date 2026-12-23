@@ -2684,6 +2684,7 @@ export class MapLibreFacade implements MapFacade {
     map.off('error', this.handleError);
     map.off('terrain', this.handleTerrainChange);
     this.#restoreTerrainDataHandler();
+    this.#restoreTerrainDataHandler = () => undefined;
     map.getCanvas().removeEventListener('webglcontextlost', this.handleContextLost);
     map
       .getCanvas()

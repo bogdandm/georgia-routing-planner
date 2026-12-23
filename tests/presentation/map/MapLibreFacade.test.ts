@@ -939,6 +939,51 @@ describe('MapLibreFacade', () => {
     facade.destroy();
   });
 
+  it('keeps 3D terrain drapes when a tile reloads only in a source drawn above them', () => {
+    const released: string[] = [];
+    const layers: Readonly<Record<string, { source: string; type: string }>> = {
+      'hover-point': { source: 'hover', type: 'circle' },
+      'route-line': { source: 'route', type: 'line' },
+      'route-labels': { source: 'route', type: 'symbol' },
+    };
+    class DrapingNativeMap extends FakeNativeMap {
+      public getLayersOrder(): string[] {
+        return Object.keys(layers);
+      }
+
+      public override getLayer(id: string): unknown {
+        return layers[id] ?? super.getLayer(id);
+      }
+
+      public _handleTerrainDataEvent(
+        event: {
+          readonly dataType: string;
+          readonly sourceId?: string;
+          readonly tile?: object;
+        },
+        _terrainSourceId: string,
+      ): void {
+        released.push(event.sourceId ?? event.dataType);
+      }
+    }
+    const services = createTestServices();
+    const nativeMap = new DrapingNativeMap();
+    const facade = new MapLibreFacade(services.logger);
+    facade.attach(nativeMap as unknown as MapLibreMap);
+    const tile = {};
+
+    for (const sourceId of ['hover', 'route', 'terrain-dem']) {
+      nativeMap._handleTerrainDataEvent(
+        { dataType: 'source', sourceId, tile },
+        'terrain-dem',
+      );
+    }
+    nativeMap._handleTerrainDataEvent({ dataType: 'style' }, 'terrain-dem');
+
+    expect(released).toEqual(['route', 'terrain-dem', 'style']);
+    facade.destroy();
+  });
+
   it('categorizes and aggregates recoverable source failures without retaining raw errors', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_721_260_800_000);
     const services = createTestServices();
